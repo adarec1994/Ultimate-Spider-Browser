@@ -118,6 +118,7 @@ static std::vector<LegoPlacementRecord> FindLegoPlacementRecords(
     return records;
 }
 
+#ifndef USM_WORLD_READERS_ONLY
 static void QueueLegoPlacementsFromBlock(
     SpiderManTool& tool,
     const std::vector<uint8_t>& blockData,
@@ -226,3 +227,4 @@ static void FlushLegoBatches(
     (void)legoBatchSourcesLoaded;
     (void)loadedLegoRecords;
 }
+#endif

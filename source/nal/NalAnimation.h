@@ -355,24 +355,13 @@ static inline void nal_decode_anim_components(
     }
 }
 
-inline NalAnimFile ParseNalAnimation(const std::string& filepath,
-                                     const std::vector<NalSkeletonRef>& skeletons,
-                                     const NalSkeletonData* skel = nullptr,
-                                     bool decode = true) {
+inline NalAnimFile ParseNalAnimationBytes(const std::vector<uint8_t>& blob,
+                                          const std::vector<NalSkeletonRef>& skeletons,
+                                          const NalSkeletonData* skel = nullptr,
+                                          bool decode = true,
+                                          bool matchedOnly = false) {
     NalAnimFile result;
-
-    std::ifstream f(filepath, std::ios::binary | std::ios::ate);
-    if (!f.is_open()) {
-        result.warnings.push_back("Failed to open: " + filepath);
-        return result;
-    }
-
-    size_t file_size = f.tellg();
-    f.seekg(0);
-    std::vector<uint8_t> blob(file_size);
-    f.read(reinterpret_cast<char*>(blob.data()), file_size);
-    f.close();
-    result.source_bytes = blob;
+    if (!matchedOnly) result.source_bytes = blob;
 
     if (blob.size() < 64) {
         result.warnings.push_back("File too small");
@@ -455,7 +444,7 @@ inline NalAnimFile ParseNalAnimation(const std::string& filepath,
         result.animations.push_back(anim);
         count++;
 
-        if (anim.next_anim_rel == 0) break;
+        if (anim.next_anim_rel <= 0 || anim.next_anim_rel > (int)blob.size() - cur) break;
 
         cur = cur + anim.next_anim_rel;
     }
@@ -494,6 +483,7 @@ inline NalAnimFile ParseNalAnimation(const std::string& filepath,
                 }
             }
 
+            if (matchedOnly && (!anim.skeleton || anim.frame_count <= 0 || anim.frame_count > 65536)) continue;
             if (anim.is_gen_anim()) {
                 if (skelData && skelData->skeleton_kind == "generic") {
                     anim.generic_decoded = nal_decode_generic_animation(
@@ -519,6 +509,26 @@ inline NalAnimFile ParseNalAnimation(const std::string& filepath,
     }
 
     return result;
+}
+
+inline NalAnimFile ParseNalAnimation(const std::string& filepath,
+                                     const std::vector<NalSkeletonRef>& skeletons,
+                                     const NalSkeletonData* skel = nullptr,
+                                     bool decode = true) {
+    NalAnimFile result;
+
+    std::ifstream f(filepath, std::ios::binary | std::ios::ate);
+    if (!f.is_open()) {
+        result.warnings.push_back("Failed to open: " + filepath);
+        return result;
+    }
+
+    size_t file_size = f.tellg();
+    f.seekg(0);
+    std::vector<uint8_t> blob(file_size);
+    f.read(reinterpret_cast<char*>(blob.data()), file_size);
+    f.close();
+    return ParseNalAnimationBytes(blob, skeletons, skel, decode);
 }
 
 inline NalAnimFile ParseNalAnimation(const std::string& filepath, const NalSkeletonData* skel = nullptr, bool decode = true) {

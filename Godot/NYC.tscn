@@ -1,0 +1,44 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Models/CityWorld.cs" id="1_city"]
+[ext_resource type="Script" path="res://src/World/CityCamera.gd" id="2_camera"]
+
+[node name="NYC" type="Node3D"]
+script = ExtResource("1_city")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.85, -2.51159265, 0)
+shadow_enabled = true
+shadow_bias = 0.035
+shadow_normal_bias = 1.25
+directional_shadow_mode = 1
+directional_shadow_max_distance = 145.0
+directional_shadow_blend_splits = true
+
+[node name="Districts" type="Node3D" parent="."]
+
+[node name="Interiors" type="Node3D" parent="."]
+
+[node name="Entities" type="Node3D" parent="."]
+
+[node name="Conglomerates" type="Node3D" parent="."]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="DistantBuildings" type="Node3D" parent="."]
+
+[node name="Water" type="Node3D" parent="."]
+
+[node name="Skybox" type="Node3D" parent="."]
+
+[node name="Tokens" type="Node3D" parent="."]
+
+[node name="Collision" type="Node3D" parent="."]
+
+[node name="FlyCamera" type="Camera3D" parent="."]
+position = Vector3(-682, 39, 584)
+rotation = Vector3(-0.20, -1.65359265, 0)
+current = true
+near = 0.15
+far = 12000.0
+script = ExtResource("2_camera")

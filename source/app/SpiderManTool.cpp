@@ -435,26 +435,12 @@ void SpiderManTool::LoadSkeletonForCurrentPack() {
     }
 
     for (const auto& src : sources) {
-        std::string tempPath = "temp_skel.pcskel";
-        {
-            std::ofstream tmp(tempPath, std::ios::binary);
-            if (!tmp.is_open()) continue;
-            tmp.write((const char*)&pcPackData[src.offset], src.size);
-        }
-
         auto skel = std::make_shared<NalSkeletonData>();
         try {
-            *skel = ParseNalSkeleton(tempPath);
-        } catch (const std::exception&) {
-
-            std::remove(tempPath.c_str());
-            continue;
+            *skel = ParseNalSkeletonBytes(pcPackData.data() + src.offset, src.size);
         } catch (...) {
-
-            std::remove(tempPath.c_str());
             continue;
         }
-        std::remove(tempPath.c_str());
 
         SkeletonCandidate cand;
         cand.data = skel;
@@ -685,21 +671,11 @@ std::shared_ptr<NalSkeletonData> SpiderManTool::LoadSkeletonFromLocation(const S
     f.read((char*)data.data(), loc.size);
     if (!f.good()) return nullptr;
 
-    std::string tempPath = "temp_skel.pcskel";
-    {
-        std::ofstream tmp(tempPath, std::ios::binary);
-        if (!tmp.is_open()) return nullptr;
-        tmp.write((const char*)data.data(), data.size());
-    }
-    auto skel = std::make_shared<NalSkeletonData>();
     try {
-        *skel = ParseNalSkeleton(tempPath);
+        return std::make_shared<NalSkeletonData>(ParseNalSkeletonBytes(data.data(), data.size()));
     } catch (...) {
-        std::remove(tempPath.c_str());
         return nullptr;
     }
-    std::remove(tempPath.c_str());
-    return skel;
 }
 
 void SpiderManTool::LoadVisemeStreamsForCurrentPack() {
@@ -824,16 +800,7 @@ void SpiderManTool::LoadAnimationForCurrentPack() {
             const uint8_t* d = sourceData(src);
             const size_t n = sourceSize(src);
             if (!d || n == 0) continue;
-            std::string tempPath = "temp_anim.pcanim";
-            {
-                std::ofstream tmp(tempPath, std::ios::binary);
-                if (!tmp.is_open()) continue;
-                tmp.write((const char*)d, n);
-            }
-
-            NalSkeletonData* fallbackSkel = loadedSkeleton ? loadedSkeleton.get() : nullptr;
-            NalAnimFile animFile = ParseNalAnimation(tempPath, skelRefs, fallbackSkel, true);
-            std::remove(tempPath.c_str());
+            NalAnimFile animFile = ParseNalAnimationBytes({d, d + n}, skelRefs, loadedSkeleton.get());
 
             animFile.animations.erase(
                 std::remove_if(animFile.animations.begin(), animFile.animations.end(),

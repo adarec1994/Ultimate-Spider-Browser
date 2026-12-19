@@ -1,13 +1,14 @@
+#ifndef USM_WORLD_READERS_ONLY
 #include "SpiderManTool.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+#endif
 #include <algorithm>
 #include <fstream>
 #include <cstring>
 #include <set>
 #include <sstream>
 #include <array>
-
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
 
 static void MultiplyMatrix4x4(const float* A, const float* B, float* C) {
     for (int i = 0; i < 4; i++) {

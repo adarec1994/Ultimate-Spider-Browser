@@ -1,0 +1,22 @@
+<Project Sdk="Godot.NET.Sdk/4.7.1">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <NalSources Include="native/NalBridge.cpp;native/*.h;../source/nal/*.h;../source/core/Helpers.h" />
+    <WorldSources Include="native/WorldBridge.cpp;../source/world/*.cpp;../source/core/Helpers.h" />
+  </ItemGroup>
+  <Target Name="BuildNalBridge" BeforeTargets="CoreCompile"
+          Inputs="@(NalSources);$(MSBuildProjectFullPath)" Outputs="$(TargetDir)SpiderNal.dll">
+    <MakeDir Directories="$(TargetDir)" />
+    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/NalBridge.cpp&quot; -o &quot;$(TargetDir)SpiderNal.dll&quot;" />
+  </Target>
+  <Target Name="BuildWorldBridge" BeforeTargets="CoreCompile"
+          Inputs="@(WorldSources);$(MSBuildProjectFullPath)" Outputs="$(TargetDir)SpiderWorld.dll">
+    <MakeDir Directories="$(TargetDir)" />
+    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/WorldBridge.cpp&quot; -o &quot;$(TargetDir)SpiderWorld.dll&quot;" />
+  </Target>
+</Project>

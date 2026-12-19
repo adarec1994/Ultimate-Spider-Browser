@@ -8,6 +8,7 @@
 #include <map>
 #include <array>
 #include <fstream>
+#include <sstream>
 #include <algorithm>
 #include <functional>
 
@@ -248,7 +249,7 @@ static inline bool nal_skeleton_pose_compatible(const NalSkeletonData* a,
     return true;
 }
 
-static inline std::pair<uint32_t, std::string> nal_read_fixed_string(std::ifstream& f) {
+static inline std::pair<uint32_t, std::string> nal_read_fixed_string(std::istream& f) {
     uint32_t hash = 0;
     char buf[28] = {};
     f.read(reinterpret_cast<char*>(&hash), 4);
@@ -257,7 +258,7 @@ static inline std::pair<uint32_t, std::string> nal_read_fixed_string(std::ifstre
     return {hash, name};
 }
 
-static inline std::array<float,3> nal_read_vec3(std::ifstream& f) {
+static inline std::array<float,3> nal_read_vec3(std::istream& f) {
     std::array<float,3> v;
     f.read(reinterpret_cast<char*>(v.data()), 12);
     return v;
@@ -309,14 +310,8 @@ static inline int nal_get_pose_index(const std::vector<std::pair<int,int>>& meta
     return pose_ix;
 }
 
-inline NalSkeletonData ParseNalSkeleton(const std::string& filepath) {
+inline NalSkeletonData ParseNalSkeleton(std::istream& f) {
     NalSkeletonData result;
-    std::ifstream f(filepath, std::ios::binary);
-    if (!f.is_open()) {
-        result.warnings.push_back("Failed to open: " + filepath);
-        return result;
-    }
-
     f.seekg(0, std::ios::end);
     size_t total_file_size = (size_t)f.tellg();
     f.seekg(0);
@@ -1186,6 +1181,23 @@ inline NalSkeletonData ParseNalSkeleton(const std::string& filepath) {
     }
 
     return result;
+}
+
+inline NalSkeletonData ParseNalSkeletonBytes(const uint8_t* data, size_t size) {
+    std::istringstream input(std::string(reinterpret_cast<const char*>(data), size),
+                             std::ios::binary | std::ios::in);
+    return ParseNalSkeleton(input);
+}
+
+inline NalSkeletonData ParseNalSkeleton(const std::string& filepath) {
+    NalSkeletonData result;
+    std::ifstream f(filepath, std::ios::binary);
+    if (!f.is_open()) {
+        result.warnings.push_back("Failed to open: " + filepath);
+        return result;
+    }
+
+    return ParseNalSkeleton(f);
 }
 
 inline std::string FindSkeletonInPacks(const std::vector<std::string>& pack_paths,
