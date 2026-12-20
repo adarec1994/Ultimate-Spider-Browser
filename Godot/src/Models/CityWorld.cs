@@ -7,14 +7,11 @@ using System.Linq;
 
 namespace SpiderBrowser.Models;
 
-// The authored scene owns the camera and layer controls only. Children made
-// here have no scene owner and are rebuilt from the live mount on each load.
 [Tool]
 public partial class CityWorld : Node3D
 {
     public enum SkyType { Day, Sunset, Night, Rainy }
     public enum LodMode { Automatic, FullDetail, Distant }
-    private SkyType _sky;
     private LodMode _detail;
     private int _version;
     private bool _collision = true;
@@ -32,14 +29,33 @@ public partial class CityWorld : Node3D
     }
     private float PropRange => 400f * Mathf.Sqrt(DetailScale);
 
+    internal static readonly Vector4 CoastMap = new(1600, -1900, -3500, 4400);
     public float WaterLevel { get; private set; } = -3f;
+    private Image? _coast;
+
+    public bool HasOceanAt(Vector3 position)
+    {
+        if (_coast == null || !GetNode<Node3D>("Water").IsVisibleInTree()) return false;
+        float u = (position.X - CoastMap.X) / CoastMap.Z;
+        float v = (-position.Z - CoastMap.Y) / CoastMap.W;
+        if (u < 0 || v < 0 || u > 1 || v > 1) return false;
+
+        int width = _coast.GetWidth(), height = _coast.GetHeight();
+        float x = Mathf.Clamp(u * width - 0.5f, 0f, width - 1f);
+        float y = Mathf.Clamp(v * height - 0.5f, 0f, height - 1f);
+        for (int j = (int)y; j <= Mathf.CeilToInt(y); ++j)
+            for (int i = (int)x; i <= Mathf.CeilToInt(x); ++i)
+                if (_coast.GetPixel(i, j).A > 0) return true;
+        return false;
+    }
 
     [Export] public bool BuildCollision
     {
         get => _collision;
         set { if (_collision != value) { _collision = value; Reload(); } }
     }
-    [Export] public SkyType Sky { get => _sky; set { if (_sky != value) { _sky = value; Reload(); } } }
+    [Export] public SkyType Sky { get; set; }
+    [Export] public RainMode Rain { get; set; }
     [Export] public LodMode Detail { get => _detail; set { if (_detail != value) { _detail = value; Reload(); } } }
     [Export(PropertyHint.Range, "0,2,1")] public int DistrictVersion
     {
@@ -48,7 +64,9 @@ public partial class CityWorld : Node3D
     }
 
     public bool Loaded { get; private set; }
-    private IEnumerator<int>? _steps;
+    public float LoadProgress { get; private set; }
+    public string LoadError { get; private set; } = "";
+    private IEnumerator<float>? _steps;
     private readonly List<Node3D> _layers = [];
     private GameAssets? _runtime;
     private Texture2D[] _waves = [];
@@ -58,29 +76,27 @@ public partial class CityWorld : Node3D
     private bool _restart;
     private int _meshes, _surfaces;
     private Node3D? _physics;
-    private Material _street = null!;
+    private ShaderMaterial _street = null!;
     private ShaderMaterial _upper = null!;
-    private Label? _loading;
+    internal void UseMount(GameMount mount) => _runtime = new GameAssets(mount);
 
-    private void Status(string stage)
+    private static void Status(string stage) => GD.Print($"[NYC] {stage}");
+
+    private void FailLoading(string message)
     {
-        GD.Print($"[NYC] {stage}");
-        if (Engine.IsEditorHint()) return;
-        if (!IsInstanceValid(_loading))
-        {
-            _loading = new Label { Position = new Vector2(24, 20) };
-            _loading.AddThemeConstantOverride("outline_size", 5);
-            AddChild(_loading);
-        }
-        _loading!.Text = stage;
+        LoadError = message;
+        Status(message);
+        if (Engine.IsEditorHint() || _runtime != null) return;
+        var label = new Label { Position = new Vector2(24, 20), Text = message };
+        label.AddThemeConstantOverride("outline_size", 5);
+        AddChild(label);
     }
 
     public override void _EnterTree()
     {
         if (Engine.IsEditorHint()) GameModel.Changed += Reload;
-        else
+        else if (_runtime == null)
         {
-            // F6 runs in a separate process, without the editor plugin.
             var args = OS.GetCmdlineUserArgs();
             int option = Array.IndexOf(args, "--usm-dir");
             using var cfg = new ConfigFile();
@@ -97,17 +113,37 @@ public partial class CityWorld : Node3D
         Reload();
     }
 
+    public override void _Ready()
+    {
+        if (!Engine.IsEditorHint() && GetTree().CurrentScene == this && _runtime != null)
+            Frontend.MainMenu.AttachToCity(this, _runtime.Mount);
+    }
+
     public override void _ExitTree()
     {
         GameModel.Changed -= Reload;
         _steps?.Dispose();
         _steps = null;
+        _coast?.Dispose();
+        _coast = null;
+        _rain = null;
         _runtime = null;
+        _cityAssets = null;
+        _damage = null;
+        _ocean = null;
+    }
+
+    internal void NewCity()
+    {
+        FreshTokens = true;
+        Reload();
     }
 
     private void Reload()
     {
         Loaded = false;
+        LoadProgress = 0;
+        LoadError = "";
         _restart = true;
     }
 
@@ -128,18 +164,34 @@ public partial class CityWorld : Node3D
                 _restart = false;
                 _steps?.Dispose();
                 _steps = null;
+                if (_hero != null)
+                {
+                    SetPlayerMode(false);
+                    _hero.QueueFree();
+                    _hero = null;
+                }
                 foreach (var layer in _layers)
                 {
                     if (!IsInstanceValid(layer)) continue;
                     layer.Free();
                 }
                 _layers.Clear();
+                Tokens = null;
+                _damage = null;
+                _coast?.Dispose();
+                _coast = null;
+                _audioStarted = false;
+                _rain = null;
                 _sea = null;
+                _cityAssets = null;
+                _ocean = null;
+                _textureFrame = -1;
                 _waves = [];
                 _meshes = _surfaces = 0;
                 var assets = _runtime ?? GameModel.Assets;
                 if (assets != null) _steps = LoadCity(assets).GetEnumerator();
-                else Status("Choose the Ultimate Spider-Man folder in the FileSystem dock to load NYC.");
+                else FailLoading("Choose the Ultimate Spider-Man folder in the FileSystem dock to load NYC.");
+                if (!Engine.IsEditorHint()) return;
             }
             if (_steps != null)
             {
@@ -151,17 +203,17 @@ public partial class CityWorld : Node3D
                         _steps.Dispose();
                         _steps = null;
                         foreach (var layer in _layers) layer.Visible = true;
-                        if (IsInstanceValid(_loading)) _loading!.QueueFree();
-                        _loading = null;
+                        LoadProgress = 1;
                         Loaded = true;
                         break;
                     }
+                    LoadProgress = _steps.Current;
                 } while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < (Engine.IsEditorHint() ? 48 : 25));
             }
+            _clock += delta;
+            UpdateWeather(delta);
             if (_sea != null && _waves.Length > 0)
             {
-                _clock += delta;
-                // 76C871 and 77CFED round elapsed seconds at 30 fps.
                 int frame = (int)(Math.Round(_clock * 30) % _waves.Length);
                 if (frame != _frame) _sea.SetShaderParameter("diffuse", _waves[frame]);
                 _frame = frame;
@@ -171,15 +223,16 @@ public partial class CityWorld : Node3D
         {
             _steps?.Dispose();
             _steps = null;
-            Status("NYC could not finish loading. See Output for details.");
+            FailLoading("NYC could not finish loading. See Output for details.");
             GD.PushError($"[NYC] {e}");
         }
     }
 
-    private IEnumerable<int> LoadCity(GameAssets assets)
+    private IEnumerable<float> LoadCity(GameAssets assets)
     {
         var sw = Stopwatch.StartNew();
         assets = assets.ForCity(Sky);
+        _cityAssets = assets;
         assets.Materials.DetailScale = DetailScale;
         assets.Materials.LoadLights(assets);
         _street = assets.Materials.Create("streets", "streets", "smsimple", null, null, true);
@@ -187,15 +240,18 @@ public partial class CityWorld : Node3D
         _upper.SetShaderParameter("layer", 1);
         Status("Indexing NYC packs…");
         var world = new WorldIndex();
-        foreach (int i in world.Scan(assets, DistrictVersion)) yield return i;
+        foreach (float fraction in world.Scan(assets, DistrictVersion)) yield return 0.15f * fraction;
         int detail = (int)Detail;
-        string sky = "SKY_" + Sky.ToString().ToUpperInvariant();
-        AddGeometry(Layer("Skybox"), world.Shared[sky], sky, 0);
+        string sky = "SKY_" + assets.Materials.Sky.ToString().ToUpperInvariant();
+        BuildSkies(world, assets);
         var sea = Layer("Water");
-        AddGeometry(sea, world.Shared["OCEANMESH"], "Ocean", 0);
+        _ocean = world.Shared["OCEANMESH"];
+        AddGeometry(sea, _ocean, "Ocean", 0);
         _sea = sea.GetChild<MeshInstance3D>(0).Mesh.SurfaceGetMaterial(0) as ShaderMaterial;
         if (_sea != null && _sea.HasMeta("water_level"))
             WaterLevel = _sea.GetMeta("water_level").AsSingle();
+        if (_sea != null && _sea.GetShaderParameter("coast").AsGodotObject() is Texture2D mask)
+            _coast = mask.GetImage();
         sea.Position = Vector3.Up * WaterLevel;
         _frame = -1;
         var ocean = world.Shared["OCEANMESH"].Entry;
@@ -207,10 +263,9 @@ public partial class CityWorld : Node3D
         }
         var lod = CityLod.Build(Layer("DistantBuildings"), world, assets, detail);
         GD.Print($"[NYC] {sky}, {_waves.Length} ocean frames, {lod.Boxes} boxes, {lod.Landmarks} landmarks");
-        if (!Engine.IsEditorHint())
-            foreach (var layer in _layers) layer.Visible = true;
         Status("Loading streets, buildings and interiors…");
-        yield return 0;
+        yield return 0.20f;
+        int finished = 0, geometry = world.Regions.Count + world.Interiors.Count;
 
         _physics = BuildCollision ? Layer("Collision") : null;
         var city = Layer("Districts");
@@ -218,20 +273,39 @@ public partial class CityWorld : Node3D
         foreach (var (district, pcm) in world.Regions)
         {
             AddGeometry(city, pcm, district, -1);
-            yield return 0;
+            yield return 0.20f + 0.60f * ++finished / geometry;
         }
         foreach (var (district, pcm) in world.Interiors)
         {
             AddGeometry(inside, pcm, district, 0);
-            yield return 0;
+            yield return 0.20f + 0.60f * ++finished / geometry;
         }
 
         Status("Placing city objects…");
         world.Resolve();
-        Node3D[] roots = [Layer("Entities"), Layer("Conglomerates"), Layer("Props")];
-        int levels = 0;
-        foreach (var ((pcm, part, kind), poses) in world.Props)
+        if (_physics != null && PlayAsSpiderMan && !Engine.IsEditorHint())
         {
+            var effects = new Node3D { Name = "Destruction" };
+            AddChild(effects);
+            _layers.Add(effects);
+            _damage = new PropDamage(effects, assets, world, () => _effectsGain);
+        }
+        Node3D[] roots = [Layer("Entities"), Layer("Conglomerates"), Layer("Props")];
+        int levels = 0, hidden = 0, authored = 0, generated = 0;
+        var collisionShapes = new Dictionary<GameEntry, ConcavePolygonShape3D?>();
+        finished = 0;
+        foreach (var ((pcm, part, kind, visible), poses) in world.Props)
+        {
+            ++finished;
+            string model = System.IO.Path.GetFileNameWithoutExtension(pcm.Entry.Name);
+            var collision = _physics == null ? null : PropCollision(assets, pcm, part, collisionShapes);
+            if (_physics != null && collision != null)
+                authored += PlaceCollision(_physics, collision, poses, visible ? model : null);
+            if (!visible)
+            {
+                hidden += poses.Count;
+                continue;
+            }
             var lods = pcm.Levels(part).ToArray();
             levels += lods.Length-1;
             for (int i=0; i<lods.Length; ++i)
@@ -241,20 +315,31 @@ public partial class CityWorld : Node3D
                 if (begin >= PropRange) break;
                 var batch = new WorldBatch(detail);
                 pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)));
-                string model = System.IO.Path.GetFileNameWithoutExtension(pcm.Entry.Name);
+                if (_physics != null && collision == null && i == 0)
+                {
+                    collision = batch.PropShape(model);
+                    if (collision != null)
+                        generated += PlaceCollision(_physics, collision, poses, model);
+                }
                 foreach (var mesh in batch.Finish(model))
                 {
                     Count(mesh);
                     AddInstances(roots[kind], mesh, model, poses, begin, end);
+                    if (_physics != null && i == 0)
+                        _damage?.AddHitShapes(_physics, model, mesh, poses, collision);
                 }
                 if (Detail == LodMode.FullDetail) break;
             }
-            yield return 0;
+            yield return 0.80f + 0.15f * finished / world.Props.Count;
         }
-        if (_physics != null) Status("Building collision shapes…");
+        yield return 0.95f;
         int tokens = AddTokens(Layer("Tokens"), assets, world);
-        int colliders = _physics == null ? 0 : AddPropCollision(_physics, assets, world);
-        GD.Print($"[NYC] {tokens} tokens, {colliders} prop collision meshes.");
+        GD.Print($"[NYC] {tokens} tokens, {authored} COLL and {generated} mesh colliders, {hidden} hidden placements, {_damage?.Count ?? 0} damageable props.");
+        yield return 0.97f;
+        BuildPlayer();
+        BuildCityAudio(assets.Mount);
+        yield return 0.99f;
+        assets.Materials.FinishCity(_street, _upper);
         var c = world.Counts;
         GD.Print($"[NYC] Ready in {sw.Elapsed.TotalSeconds:F1}s. {world.Regions.Count} districts, {world.Interiors.Count} interiors, " +
             $"{c[0]} entities, {c[1]} members, {c[2]} props, {levels} prop LODs, {_meshes} batches, {_surfaces} surfaces.");
@@ -263,10 +348,6 @@ public partial class CityWorld : Node3D
     private void AddInstances(Node3D root, ArrayMesh mesh, string model, List<Transform3D> poses,
         float begin = 0, float end = 140)
     {
-        // Avoid a city-sized MultiMesh bounding box for common street props.
-        // Cull each spatial batch before the per-instance shader selects its LOD.
-        // Preserve the original 400-unit coverage for small objects. Reserve
-        // the extended range for large props that still occupy screen space.
         float size = mesh.GetAabb().Size.Length();
         float range = Mathf.Lerp(400f, PropRange, Mathf.SmoothStep(10f, 42f, size));
         if (begin >= range) return;
@@ -295,6 +376,7 @@ public partial class CityWorld : Node3D
                 node.VisibilityRangeEnd = Mathf.Min(end, range) + radius;
             }
             root.AddChild(node);
+            _damage?.Register(model, node, mesh, locations, begin <= 0);
         }
     }
 
@@ -304,8 +386,7 @@ public partial class CityWorld : Node3D
     {
         var batch = new WorldBatch((int)Detail);
         foreach (int part in pcm.WorldParts) pcm.Emit(batch, part, layer);
-        // Waterfalls, ponds and moving signs retain the original material
-        // even when the surrounding streets switch to a cheaper surface.
+        if (layer == -1) batch.ResolveGrass();
         var meshes = layer == -1
             ? batch.Finish(name, false).Concat(batch.Finish(name, true)).ToArray()
             : batch.Finish(name).ToArray();
@@ -322,8 +403,6 @@ public partial class CityWorld : Node3D
             });
         }
         else streets = false;
-        // At high altitude Godot can cull a district in 3D while the game's
-        // horizontal LOD still expects the nearby upper floors.
         if (streets && Detail == LodMode.Automatic && batch.Distant(_upper, true) is { } upper)
         {
             root.AddChild(new MeshInstance3D
@@ -348,10 +427,9 @@ public partial class CityWorld : Node3D
             if (_physics != null && (layer == -1 || root.GetParent().Name == "Interiors"))
             {
                 var body = new StaticBody3D { Name = name };
-                // A district includes single-sided streets, rooftops and wall panels.
-                // Keep collision independent of the current visual LOD.
                 var shape = mesh.CreateTrimeshShape();
                 shape.BackfaceCollision = true;
+                body.SetMeta("usm_surface_mesh", mesh);
                 body.AddChild(new CollisionShape3D { Shape = shape });
                 _physics.AddChild(body);
             }

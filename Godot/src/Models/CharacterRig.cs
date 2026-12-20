@@ -7,18 +7,16 @@ using SpiderBrowser.Archive;
 
 namespace SpiderBrowser.Models;
 
-// PCM matrices are global bind transforms in mesh order. NAL and the entity
-// skeleton interface supply logical names and parents, not replacement poses.
 internal sealed class CharacterRig
 {
     private readonly Dictionary<int, (string Name, int Parent)> _nodes = new();
 
     public static Skeleton3D Create(GameAssets assets, GameEntry model, Transform3D[] poses,
-        out int[] logical, out bool hasChains)
+        out int[] logical, out bool hasChains, GameEntry? entity = null)
     {
         var rig = new CharacterRig();
         var skel = assets.Find(model, 2, model.Hash);
-        var entity = assets.Find(model, 4, model.Hash);
+        entity ??= assets.Find(model, 4, model.Hash);
         logical = Enumerable.Range(0, poses.Length).ToArray();
         if (skel != null)
         {
@@ -56,7 +54,6 @@ internal sealed class CharacterRig
         return skeleton;
     }
 
-    // source/core/EntityBoneMapping.h: accept only an unambiguous permutation.
     private static int[]? MeshMapping(byte[] data, int count)
     {
         if (data.Length < 0x154 || BitConverter.ToUInt16(data, 12) != 5 ||
@@ -83,7 +80,6 @@ internal sealed class CharacterRig
         return result;
     }
 
-    // Component layouts from source/nal/NalSkeleton.h.
     private void Read(byte[] data)
     {
         int Int(int at) => BitConverter.ToInt32(data, at);
@@ -140,7 +136,7 @@ internal sealed class CharacterRig
             }
             switch (kind)
             {
-                case 0xC5E45DCF: // arbitrary position/orientation nodes
+                case 0xC5E45DCF:
                     int offset = block + Int(block+24);
                     for (int j = 0; j < Math.Min(Int(block), 256); j++)
                     {

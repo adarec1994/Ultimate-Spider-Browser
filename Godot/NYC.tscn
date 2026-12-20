@@ -35,6 +35,9 @@ directional_shadow_blend_splits = true
 
 [node name="Collision" type="Node3D" parent="."]
 
+[node name="HeroSpawn" type="Marker3D" parent="."]
+position = Vector3(20, 72.75, -616)
+
 [node name="FlyCamera" type="Camera3D" parent="."]
 position = Vector3(-682, 39, 584)
 rotation = Vector3(-0.20, -1.65359265, 0)

@@ -4,8 +4,6 @@ using Godot;
 
 namespace SpiderBrowser.Models;
 
-// The mounted PCM owns its generated rig while it is being inspected.
-// Keep the editor's scene file independent of the generated data.
 [Tool]
 public partial class GameModel : Node3D
 {
@@ -25,7 +23,6 @@ public partial class GameModel : Node3D
         }
     }
 
-    /// <summary>Keep the PCM's original coordinates for world assembly.</summary>
     [Export]
     public bool UseSourcePivot
     {
@@ -51,8 +48,6 @@ public partial class GameModel : Node3D
     private AnimationPlayer? _player;
 
 #if TOOLS
-    // Give the virtual PackedScene its own baseline. This keeps the decoded
-    // library and skin from becoming local overrides when the rig is exposed.
     internal void PrepareSourceRig()
     {
         if (Assets == null || !Assets.TryGet(GamePath, out var model) ||
@@ -92,8 +87,6 @@ public partial class GameModel : Node3D
 
     public override void _Notification(int what)
     {
-        // Remove ownership only for the duration of editor serialization.
-        // Even a posed skeleton must never become a saved scene override.
         if (what == NotificationEditorPreSave)
             SetRigOwner(null);
         else if (what == NotificationEditorPostSave)
@@ -109,8 +102,6 @@ public partial class GameModel : Node3D
     [ExportToolButton("Open Animations", Icon = "AnimationPlayer")]
     public Callable OpenAnimations => Callable.From(RequestPlayer);
 
-    // Switching the Inspector recreates its controls. Wait for the tool
-    // button's pressed signal to finish before replacing the button.
     private void RequestPlayer() => Callable.From(ShowPlayer).CallDeferred();
 
     private void ShowPlayer()
@@ -131,16 +122,12 @@ public partial class GameModel : Node3D
     {
         Changed += Refresh;
 #if TOOLS
-        // A PCM loaded before the mount is ready can still be an empty shell.
-        // Otherwise use the nodes Godot instantiated from the virtual scene.
         if (GetNodeOrNull<Skeleton3D>("Skeleton3D") is { } rig && rig.Owner == this &&
             rig.GetNodeOrNull<MeshInstance3D>("Geometry")?.Mesh is { } mesh)
         {
             _content = rig;
             var player = GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
             _player = player?.Owner == this ? player : null;
-            // Undo, scene tabs and the resource cache may retain an older
-            // instance after the user switches installations or rescans.
             if (rig.GetMeta(MountVersion, -1).AsInt64() != _mountVersion)
             {
                 Refresh();
@@ -199,7 +186,6 @@ public partial class GameModel : Node3D
                 NotifyPropertyListChanged();
             }
 #if TOOLS
-            // The editor assigns the instance's owner after the viewport drop.
             if (_content is Skeleton3D && IsInsideTree()) Callable.From(InitializeRig).CallDeferred();
 #endif
         }

@@ -16,7 +16,6 @@ public partial class GameMountPlugin
 
     private void Inject(FileSystemDock dock)
     {
-        // Match the actual project tree, not a popup's tree or the Favorites section.
         foreach (Node node in dock.FindChildren("*", "Tree", true, false))
         {
             if (node is not Tree tree || tree.GetRoot() is not TreeItem parent)
@@ -133,7 +132,6 @@ public partial class GameMountPlugin
         _expanded.Add(entry.Path);
         if (entry.Children.Count == 0)
             return;
-        // A Tree cannot be edited during its own collapse signal.
         Callable.From(() =>
         {
             if (IsInstanceValid(item) && !item.Collapsed && item.GetChildCount() == 1 &&

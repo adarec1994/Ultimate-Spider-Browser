@@ -1,0 +1,47 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/Player/SpiderMan.gd" id="1_controller"]
+[ext_resource type="Script" path="res://src/Player/HeroMotion.gd" id="2_motion"]
+
+[ext_resource type="Script" path="res://src/Player/WebStrand.gd" id="3_web"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule"]
+radius = 0.31
+height = 1.65
+
+[sub_resource type="SphereShape3D" id="CameraShape"]
+radius = 0.22
+
+[node name="SpiderMan" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 5
+floor_snap_length = 0.38
+floor_max_angle = 0.91
+script = ExtResource("1_controller")
+camera_shape = SubResource("CameraShape")
+
+[node name="Collider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.825, 0)
+shape = SubResource("Capsule")
+
+[node name="Visual" type="Node3D" parent="."]
+position = Vector3(0, 0.81, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Visual"]
+
+[node name="AnimationTree" type="AnimationTree" parent="Visual"]
+active = false
+anim_player = NodePath("../AnimationPlayer")
+script = ExtResource("2_motion")
+
+[node name="FollowCamera" type="Camera3D" parent="."]
+top_level = true
+fov = 65.0
+near = 0.06
+far = 12000.0
+
+[node name="Web" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+script = ExtResource("3_web")

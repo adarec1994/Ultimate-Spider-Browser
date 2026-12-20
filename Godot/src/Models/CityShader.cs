@@ -8,7 +8,6 @@ internal sealed partial class PcmShader
     internal float DetailScale { get; set; } = 1f;
     private Texture2D? _light, _windows;
 
-    // 4151F0 and 416490 select separate 256-sample ramps for walls and windows.
     internal void LoadLights(GameAssets assets)
     {
         string prefix = $"us_{Sky.ToString().ToLowerInvariant()}_light";
@@ -25,7 +24,7 @@ internal sealed partial class PcmShader
 
     private const string CitySource = """
         shader_type spatial;
-        render_mode ambient_light_disabled, specular_disabled, cull_disabled, fog_disabled, BLENDING;
+        render_mode ambient_light_disabled, specular_disabled, CULL_MODE, fog_disabled, BLENDING;
 
         uniform sampler2D diffuse : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
         uniform sampler2D ink : hint_default_black, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -33,12 +32,15 @@ internal sealed partial class PcmShader
         uniform sampler2D window_ramp : hint_default_white, repeat_disable, filter_linear;
         uniform bool has_texture;
         uniform float alpha_reference = 0.0;
+        uniform float depth_bias = 0.0;
         uniform float opacity = 1.0;
         uniform vec2 uv_speed = vec2(0.0);
         uniform bool debug_volume;
         uniform bool window_mask;
         uniform bool glow;
         uniform bool night;
+        uniform sampler2D distant_tints : hint_default_white, filter_nearest, repeat_disable;
+        uniform int distant_slot = -1;
         uniform vec3 lod_color = vec3(1.0);
         uniform vec3 horizon;
         uniform int layer;
@@ -48,8 +50,6 @@ internal sealed partial class PcmShader
         varying float glass;
 
         void vertex() {
-            // Keep the same level in shadow and color passes. 535450 tests
-            // boxes in XZ, 540250 tests landmark mesh centers in XYZ.
             vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
             float cutoff = 147.0 * lod_scale;
             bool hide = false;
@@ -66,7 +66,14 @@ internal sealed partial class PcmShader
                     distance(camera.xz, INSTANCE_CUSTOM.xy) >= limit);
             }
             if (hide) VERTEX = vec3(0.0);
-            // The landmark pass reads its center from UV before scrolling.
+            if (distant_slot >= 0) {
+                COLOR.rgb *= texelFetch(distant_tints, ivec2(UV) + ivec2(0, distant_slot), 0).rgb;
+            }
+            vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+            float unit = 0.00001 * (1.0 - CLIP_SPACE_FAR) * max(clip.w, 0.0);
+            float limit_z = 0.01 * abs(PROJECTION_MATRIX[3][2]) / max(clip.w, 0.001);
+            clip.z += depth_bias * min(unit, limit_z);
+            POSITION = clip;
             UV += fract(uv_speed * TIME);
         }
 
@@ -80,8 +87,6 @@ internal sealed partial class PcmShader
             }
             vec4 result = texel * COLOR * vec4(lod_color, opacity);
             COVERAGE
-            // Box colors include a white night-time face. Attenuate the
-            // proxy by the skyline tint so entire towers don't look emissive.
             if (layer == 5) {
                 result.rgb *= night ? mix(horizon, vec3(1.0), 0.21) : vec3(1.35);
             } else if (layer == 2 && night) {
@@ -92,7 +97,6 @@ internal sealed partial class PcmShader
             haze = mix(haze, 1.0, 0.16 * smoothstep(180.0, 1080.0, d));
             vec3 base = OUTPUT_IS_SRGB ? result.rgb : pow(max(result.rgb, vec3(0.0)), vec3(2.2));
             vec3 fog = OUTPUT_IS_SRGB ? horizon : pow(horizon, vec3(2.2));
-            // Preserve baked vertex colors and keep emissive panes visible at night.
             float fill = glow ? 1.0 : (night ? mix(0.45, 0.95, glass) : 0.18);
             EMISSION = mix(base * fill, fog, haze);
             ALBEDO = base * (1.0 - fill) * (1.0 - haze);
@@ -102,7 +106,6 @@ internal sealed partial class PcmShader
         void light() {
             float incidence = dot(normalize(NORMAL), LIGHT);
             float level = clamp(0.5 + 0.5 * incidence, 0.0, 1.0);
-            // A shadow still receives the cool end of the lighting ramp.
             float u = mix(0.0, level, ATTENUATION);
             if (night) u = 1.0 - u;
             vec3 shade = texture(ramp, vec2(u, 0.5)).rgb;

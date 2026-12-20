@@ -1,8 +1,6 @@
 @tool
 extends RefCounted
 
-# FileSystemDock interprets tree metadata as native paths. Keep game:// events
-# local, forwarding normal project events to the editor's original listeners.
 var _tree: Tree
 var _activate: Callable
 var _context: Callable

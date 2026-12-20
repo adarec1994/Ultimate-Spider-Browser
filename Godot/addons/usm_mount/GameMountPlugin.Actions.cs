@@ -176,8 +176,6 @@ public partial class GameMountPlugin
         return panel;
     }
 
-    // Display plain text when possible. For binary resources keep the byte
-    // offsets relative to the selected entry, independent of the pack header.
     private static string Preview(byte[] bytes, out int shown)
     {
         string text = Encoding.UTF8.GetString(bytes).TrimEnd('\0');

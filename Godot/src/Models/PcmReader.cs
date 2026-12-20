@@ -7,7 +7,6 @@ using SpiderBrowser.Archive;
 
 namespace SpiderBrowser.Models;
 
-// PCM table and section records follow source/render/Model.cpp and NalIntegration.h.
 internal sealed partial class PcmReader
 {
     private readonly GameEntry _entry;
@@ -45,8 +44,6 @@ internal sealed partial class PcmReader
         if (_data.Length < 16 || !_data.AsSpan().StartsWith("PCM "u8))
             throw new InvalidDataException("Missing PCM header.");
         int count = Int(8), table = Table(Int(12), count, 12, 65536);
-        // Pedestrian PCMs store interchangeable clothing and two LODs.
-        // Choose a complete high-detail outfit sharing one bind palette.
         int[] parts = entry.Name.ToLowerInvariant() switch
         {
             "ped_male.pcm" => [0, 2, 3, 4],
@@ -159,9 +156,6 @@ internal sealed partial class PcmReader
                 weights[i*4] = 1;
         }
 
-        // Reflecting Z reverses winding. Reverse each face after expanding
-        // strip parity, before calculating the Godot-space surface normal.
-        // Some sections are non-indexed triangle lists (e.g. CITY_ITEM_PURSE).
         int elements = indexCount == 0 ? count : indexCount;
         int Index(int i) => indexCount == 0 ? i : Short(indices + 2*i);
         var triangles = new List<int>(elements);
@@ -228,7 +222,6 @@ internal sealed partial class PcmReader
         };
         string diffuse = texField == 0 ? "" : Name(Int(at + texField));
         string model = Path.GetFileNameWithoutExtension(_entry.Name);
-        // The color-volume and distant LOD records carry colors without a texture slot.
         Texture2D? texture = shader is "uscolorvol" or "uslod" ? null : _assets.ResolveTexture(_entry, diffuse)
             ?? _assets.ResolveTexture(_entry, model + "_d")
             ?? _assets.ResolveTexture(_entry, model)
@@ -245,20 +238,26 @@ internal sealed partial class PcmReader
         }
         var pass = ReadPass(at, size, shader);
         var result = _assets.Materials.Create(model, name, shader, texture, person, world, pass);
-        // 413850 selects one of four float4 records in the world material.
+        Vector3[]? tints = null;
         if ((shader == "uslod" && size >= 92) || (world && person == null && size is >= 108 and <= 136))
         {
-            Vector3 color = Vec(at + 28 + 16 * _assets.Materials.SkyIndex);
-            if (color.IsFinite() && color[(int)color.MinAxisIndex()] >= 0 &&
-                color[(int)color.MaxAxisIndex()] <= 8)
-                result.SetShaderParameter("lod_color", color);
+            tints = new Vector3[4];
+            for (int slot = 0; slot < 4; ++slot)
+            {
+                Vector3 color = Vec(at + 28 + 16 * slot);
+                tints[slot] = color.IsFinite() && color[(int)color.MinAxisIndex()] >= 0 &&
+                    color[(int)color.MaxAxisIndex()] <= 8 ? color : Vector3.One;
+            }
+            result.SetShaderParameter("lod_color", tints[_assets.Materials.SkyIndex]);
         }
-        if (size == 116 && shader is ("usm_building" or "usbuildingglass") &&
-            _assets.ResolveTexture(_entry, Name(Int(at + 104))) is { } windows)
+        string windowName = size == 116 && shader is ("usm_building" or "usbuildingglass")
+            ? Name(Int(at + 104)) : "";
+        if (_assets.ResolveTexture(_entry, windowName) is { } windows)
         {
             result.SetShaderParameter("window_mask", true);
             result.SetShaderParameter("ink", windows);
         }
+        if (world) _assets.Materials.PrepareWeather(result, _assets, _entry, tints, diffuse, windowName);
         return result;
     }
 }

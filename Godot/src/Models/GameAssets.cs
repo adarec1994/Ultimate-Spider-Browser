@@ -9,11 +9,12 @@ using SpiderBrowser.Archive;
 
 namespace SpiderBrowser.Models;
 
-// One resolver per mount. Only the index and live scene resources are retained.
 internal sealed class GameAssets
 {
     public PcmShader Materials { get; } = new();
     private readonly GameMount _mount;
+    internal GameMount Mount => _mount;
+    internal bool ExpandDxt1 { get; init; }
     private bool _city;
     internal GameAssets ForCity(CityWorld.SkyType sky)
     {
@@ -29,8 +30,6 @@ internal sealed class GameAssets
 
     static GameAssets()
     {
-        // The editor can load the managed assembly from a stream. Its process
-        // directory is the Godot installation, not our native build output.
         NativeLibrary.SetDllImportResolver(typeof(GameAssets).Assembly, (name, assembly, _) =>
         {
             if (name is not ("SpiderNal" or "SpiderWorld")) return IntPtr.Zero;
@@ -59,13 +58,22 @@ internal sealed class GameAssets
         return _resources.GetValueOrDefault((type, hash));
     }
 
-    // source/core/Helpers.h: case-insensitive 33x hash used by USM resource keys.
     internal static uint Hash(string key)
     {
         uint hash = 0;
         foreach (char c in key)
             hash = unchecked(hash * 33 + (uint)(c is >= 'A' and <= 'Z' ? c + 32 : c));
         return hash;
+    }
+
+    internal Texture2D?[]? TimeOfDayTextures(GameEntry model, string name)
+    {
+        string key = Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
+        if (Find(model, 8, Hash(key)) is not { } list) return null;
+        var frames = Encoding.ASCII.GetString(list.ReadPrefix(4096))
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (frames.Length < 4) return null;
+        return Array.ConvertAll(frames, frame => ResolveTexture(model, frame));
     }
 
     public Texture2D? ResolveTexture(GameEntry model, string name)
@@ -76,7 +84,6 @@ internal sealed class GameAssets
         {
             var frames = Encoding.ASCII.GetString(ifl.ReadPrefix(4096))
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            // Time-of-day lists in CITY_ARENA use D / N / R / S order.
             int slot = _city && key.Contains("_tod", StringComparison.OrdinalIgnoreCase) ? Materials.SkyIndex : 0;
             if (frames.Length != 0) key = Path.GetFileNameWithoutExtension(frames[slot < frames.Length ? slot : 0]);
         }
@@ -90,7 +97,7 @@ internal sealed class GameAssets
             GodotObject.IsInstanceValid(found)) return found;
         using var image = DdsImage.Read(entry);
         if (image == null) return null;
-        // A city view spans kilometers. Build a mip chain only in memory.
+        if (ExpandDxt1 && image.GetFormat() == Image.Format.Dxt1) image.Decompress();
         if (_city && (!image.IsCompressed() || image.Decompress() == Error.Ok))
             image.GenerateMipmaps();
         var texture = ImageTexture.CreateFromImage(image);
@@ -108,7 +115,6 @@ internal sealed class GameAssets
     {
         var content = Build(entry, out bounds, out var library, false);
         if (library == null || !library.HasMeta(SymbioteChain.MaskKey)) return content;
-        // Use the same idle pose in the orbit preview as on a viewport drop.
         var preview = new Node3D();
         preview.AddChild(content);
         var player = new AnimationPlayer();
@@ -118,7 +124,7 @@ internal sealed class GameAssets
         return preview;
     }
 
-    public Node3D Build(GameEntry entry, out Aabb bounds, out AnimationLibrary? library, bool animate = true)
+    public Node3D Build(GameEntry entry, out Aabb bounds, out AnimationLibrary? library, bool animate = true, bool shared = false)
     {
         library = null;
         var pcm = new PcmReader(entry, this);
@@ -137,7 +143,7 @@ internal sealed class GameAssets
         model.Skin = skeleton.CreateSkinFromRestTransforms();
         if (animate || hasChains)
         {
-            try { library = _animations.Load(entry, skeleton, logical, pcm.BindPoses); }
+            try { library = _animations.Load(entry, skeleton, logical, pcm.BindPoses, shared); }
             catch (Exception e) { GD.PushWarning($"Animations for {entry.Path}: {e.Message}"); }
         }
         if (library != null && library.HasMeta(SymbioteChain.MaskKey))

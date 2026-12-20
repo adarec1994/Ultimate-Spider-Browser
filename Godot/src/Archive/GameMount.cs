@@ -38,7 +38,6 @@ public sealed class GameEntry
     public IReadOnlyList<GameEntry> Children => _children;
     internal void Add(GameEntry child) => _children.Add(child);
 
-    // A virtual path is never translated back into an arbitrary OS path.
     public byte[] ReadBytes(int maxBytes)
     {
         if (Size > maxBytes)
@@ -71,6 +70,7 @@ public sealed class GameMount
     private readonly List<string> _warnings = new();
 
     public GameEntry Root { get; }
+    internal IReadOnlyDictionary<uint, string> HashNames { get; private set; } = new Dictionary<uint, string>();
     internal IEnumerable<GameEntry> Resources => _entries.Values.Where(e => e.Kind == GameKind.Resource);
     public IReadOnlyList<string> Warnings => _warnings;
     public int PackCount { get; private set; }
@@ -89,8 +89,6 @@ public sealed class GameMount
         if (!Directory.Exists(directory))
             throw new DirectoryNotFoundException($"Game directory not found: {directory}");
 
-        // Existing settings and the USM.exe picker may point to the install root.
-        // Resolve Data before enumeration so siblings never enter the index.
         var data = new DirectoryInfo(directory);
         if (!Names.Equals(data.Name, "Data"))
             data = new DirectoryInfo(Path.Combine(data.FullName, "Data"));
@@ -104,6 +102,7 @@ public sealed class GameMount
             throw new InvalidDataException("No .PCPACK files found in Data. Select the Ultimate Spider-Man installation or its Data folder.");
 
         var names = ResourceNames.Load(mount._entries.Values, mount._warnings, token);
+        mount.HashNames = names;
         foreach (GameEntry pack in packs)
         {
             token.ThrowIfCancellationRequested();
@@ -157,7 +156,6 @@ public sealed class GameMount
             token.ThrowIfCancellationRequested();
             try
             {
-                // Skip symlinks and junctions, but allow ordinary OneDrive placeholders.
                 if (item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.LinkTarget != null)
                     continue;
 

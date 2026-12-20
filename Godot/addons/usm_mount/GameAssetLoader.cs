@@ -6,13 +6,9 @@ using System.IO;
 
 namespace SpiderBrowser.Editor;
 
-// FileSystemDock hands a virtual filename to the native 3D drag/drop handler.
-// This loader resolves it in memory and never enters Godot's import pipeline.
 [Tool, GlobalClass]
 public partial class GameAssetLoader : ResourceFormatLoader
 {
-    // Godot registers this global loader again after scanning script classes.
-    // The first restored scene can be requested before the plugin's first tick.
     internal static Action? EnsureInitialMount;
 
     public override string[] _GetRecognizedExtensions() => ["pcm", "dds"];

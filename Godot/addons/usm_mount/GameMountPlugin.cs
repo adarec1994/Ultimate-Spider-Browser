@@ -43,7 +43,6 @@ public partial class GameMountPlugin : EditorPlugin
         if (_scan is { IsCompleted: true })
             FinishScan();
 
-        // Godot replaces FileSystem tree items on reimport, search and layout changes.
         _elapsed += delta;
         if (_elapsed < 0.35)
             return;
@@ -91,8 +90,6 @@ public partial class GameMountPlugin : EditorPlugin
         GameMount next;
         try
         {
-            // Only a scene requesting game:// during startup waits here.
-            // The ordinary browse/rescan path calls us after completion.
             next = task.GetAwaiter().GetResult();
         }
         catch (OperationCanceledException) { return; }

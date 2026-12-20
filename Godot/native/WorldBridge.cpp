@@ -1,6 +1,3 @@
-// Decode type 10 scene payloads with the same readers as WorldLoader.cpp.
-// Godot supplies the mounted directory and mesh index, so no pack paths or
-// renderer state cross the DLL boundary.
 #include <map>
 #include <array>
 #include "../../source/core/Helpers.h"
@@ -11,9 +8,9 @@
 #include "../../source/world/Lego.cpp"
 
 struct Binding { uint32_t pack, pcm, name, offset; };
-using Placement = int (*)(int, uint32_t, uint32_t, int, const float*);
+using Placement = int (*)(int, uint32_t, uint32_t, int, const float*, int, int, int);
 
-extern "C" __declspec(dllexport) int usm_placements(
+extern "C" __declspec(dllexport) int usm_placements_v2(
     const Binding* index, int count, const uint8_t* data, int length,
     Placement place) noexcept try {
     std::map<uint32_t, PCMModelRef> models;
@@ -42,12 +39,23 @@ extern "C" __declspec(dllexport) int usm_placements(
         for (auto& b : local[pack]) bindings[b.first] = b.second;
         for (const auto& rec : FindSceneEntityMashRecords(block)) {
             if (rec.mashStart + 0x44 > block.size()) continue;
+            int object = 0, bytes = 0, soundTable = 0;
+            if (rec.sharedMashSize >= 16 && (ReadU16LE(block, rec.sharedMashStart + 14) & 8)) {
+                size_t end = ReadU32LE(block, rec.sharedMashStart + 8);
+                size_t skip = rec.sharedMashStart == rec.mashStart ? 16 : 0;
+                if (end >= 16 && end <= rec.sharedMashSize && end - 16 + skip <= rec.mashSize) {
+                    object = static_cast<int>(pos - size + rec.mashStart + skip);
+                    bytes = static_cast<int>(end - 16);
+                    if (rec.sharedMashSize - end >= 124)
+                        soundTable = static_cast<int>(pos - size + rec.sharedMashStart + end);
+                }
+            }
             std::vector<SceneMemberPlacement> members;
             if (BuildConglomerateMemberPlacements(block, rec, bindings, models, members)
                 && !members.empty()) {
                 for (const auto& part : members) {
                     if (!place(pack, part.meshRef.pcmHash, part.meshRef.meshOffsetInPcm,
-                               1, part.matrix.data())) return -2;
+                               1, part.matrix.data(), object, bytes, soundTable)) return -2;
                 }
                 continue;
             }
@@ -55,7 +63,7 @@ extern "C" __declspec(dllexport) int usm_placements(
             float matrix[16];
             if (ref.pcmHash && FindPlacementMatrixInRange(block, rec.mashStart + 0x44,
                 rec.mashStart + rec.mashSize, matrix)) {
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix, object, bytes, soundTable)) return -2;
             }
         }
 
@@ -68,7 +76,7 @@ extern "C" __declspec(dllexport) int usm_placements(
                 float yaw = rec.headingIndex * (3.14159265f / 180.f);
                 float c = std::cos(yaw), s = std::sin(yaw);
                 const float matrix[] = {c,0,s,0, 0,1,0,0, -s,0,c,0, rec.x,rec.y,rec.z,1};
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, 0, 0, 0)) return -2;
             }
         }
         for (auto& b : local[pack]) bindings[b.first] = global.at(b.first);

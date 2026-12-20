@@ -4,9 +4,6 @@ using SpiderBrowser.Archive;
 
 namespace SpiderBrowser.Models;
 
-// RES_KEY_SCENE_ANIM (26) uses the NAL container signature, but has a
-// longer header, padded rig entries and a chain of timed blocks. Give the
-// same decoder a standard PCANIM view of each block, entirely in memory.
 internal static class SceneAnimation
 {
     public static void Read(GameEntry entry, uint rig, Action<byte[], string> consume)

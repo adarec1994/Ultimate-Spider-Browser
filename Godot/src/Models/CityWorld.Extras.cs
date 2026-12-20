@@ -9,13 +9,17 @@ namespace SpiderBrowser.Models;
 
 public partial class CityWorld
 {
-    // PackEntities.cpp ParseTokenDefList and Tokens.cpp LoadGameTokenMeshes.
+    internal TokenGame? Tokens { get; private set; }
+    internal bool FreshTokens { get; set; }
+    public bool RaceInput(string command) => Tokens?.Command(command) == true;
+    public void RaceWallJump(Vector3 position) => Tokens?.WallJump(position);
+
     private int AddTokens(Node3D root, GameAssets assets, WorldIndex world)
     {
         if (!world.Shared.TryGetValue("TOKENS", out var pcm) ||
             assets.Find(pcm.Entry, 44, GameAssets.Hash(WorldIndex.Arena)) is not { } entry) return 0;
         string[] types = ["landmark", "comic", "secret", "mission", "race", "venom", "combat", "health", "js_race"];
-        var groups = types.Select(_ => new List<Transform3D>()).ToArray();
+        var groups = types.Select(_ => new List<TokenSite>()).ToArray();
         var data = entry.ReadBytes(1024 * 1024);
         int count = BitConverter.ToInt32(data, 4);
         if (count < 0 || count > 2000) throw new InvalidDataException("Invalid token list size.");
@@ -28,9 +32,19 @@ public partial class CityWorld
             var point = new Vector3(BitConverter.ToSingle(data, at+16),
                 BitConverter.ToSingle(data, at+20), BitConverter.ToSingle(data, at+24));
             if ((uint)type < groups.Length && point.IsFinite())
-                groups[type].Add(new Transform3D(Basis.Identity, GameSpace.ToGodot(point)));
+                groups[type].Add(new TokenSite(BitConverter.ToUInt16(data, at+36), type,
+                    BitConverter.ToInt32(data, at+32), GameSpace.ToGodot(point),
+                    size > 0 && size < data.Length-at-48 ? System.Text.Encoding.ASCII.GetString(data, at+48, size) : ""));
             at += 48;
-            if (size > 0 && size <= data.Length-at-1) at = (at+size+4) & ~3;
+            if (size < 0 || size > data.Length-at) throw new InvalidDataException("Invalid token name.");
+            if (size > 0) at = (at+size+4) & ~3;
+        }
+        if (!Engine.IsEditorHint() && PlayAsSpiderMan && BuildCollision)
+        {
+            Tokens = new TokenGame { Name = "Activity", ProcessPhysicsPriority = 10 };
+            root.AddChild(Tokens);
+            Tokens.Setup(assets, pcm.Entry, groups.SelectMany(g => g), FreshTokens);
+            FreshTokens = false;
         }
         for (int i=0; i<groups.Length; ++i)
         {
@@ -44,19 +58,19 @@ public partial class CityWorld
                 for (int j=0; j<mesh.GetSurfaceCount(); ++j)
                 {
                     if (mesh.SurfaceGetName(j) != "image" || image == null) continue;
-                    var mat = (ShaderMaterial)mesh.SurfaceGetMaterial(j);
+                    var mat = (ShaderMaterial)mesh.SurfaceGetMaterial(j).Duplicate();
+                    mesh.SurfaceSetMaterial(j, mat);
                     mat.SetShaderParameter("diffuse", image);
                     mat.SetShaderParameter("has_texture", true);
                 }
-                AddInstances(root, mesh, name, groups[i]);
+                if (Tokens != null) Tokens.AddIcons(i, mesh);
+                else AddInstances(root, mesh, name, groups[i].Select(site =>
+                    new Transform3D(Basis.Identity, site.Position)).ToList());
             }
         }
         return groups.Sum(g => g.Count);
     }
 
-    // USM.exe 57AFC0 / 5CA780 / 5D14E0. The first 52 bytes of each
-    // BVH node are bounds. Only leaves point to collision faces, using
-    // a 24-bit offset relative to the node, with its high byte first.
     internal static ConcavePolygonShape3D? ReadCollision(byte[] data)
     {
         if (data.Length < 16 || !data.AsSpan().StartsWith("COLL"u8)) return null;
@@ -81,7 +95,6 @@ public partial class CityWorld
                 var point = new Vector3(BitConverter.ToSingle(data, at),
                     BitConverter.ToSingle(data, at + 4), BitConverter.ToSingle(data, at + 8));
                 if (!point.IsFinite()) return null;
-                // COLL triangle order is opposite to the rendered PCM order.
                 faces.Add(GameSpace.ToGodot(point));
             }
         }
@@ -91,27 +104,31 @@ public partial class CityWorld
         return shape;
     }
 
-    private static int AddPropCollision(Node3D root, GameAssets assets, WorldIndex world)
+    private static ConcavePolygonShape3D? PropCollision(GameAssets assets, PcmReader pcm, int part,
+        Dictionary<GameEntry, ConcavePolygonShape3D?> cache)
     {
-        int count = 0;
-        var shapes = new Dictionary<GameEntry, ConcavePolygonShape3D?>();
-        foreach (var ((pcm, part, _), poses) in world.Props)
+        if (assets.Find(pcm.Entry, 24, pcm.MeshHash(part)) is not { } entry) return null;
+        if (cache.TryGetValue(entry, out var shape)) return shape;
+        shape = ReadCollision(entry.ReadBytes(16 * 1024 * 1024));
+        if (shape == null) GD.PushWarning($"[NYC] Invalid COLL data for {entry.Name}.");
+        else shape.ResourceName = entry.Name;
+        cache[entry] = shape;
+        return shape;
+    }
+
+    private int PlaceCollision(Node3D root, ConcavePolygonShape3D shape, List<Transform3D> poses, string? source)
+    {
+        string model = shape.ResourceName;
+        bool fixture = model.Contains("TRAFFICLIGHT", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("STREETLAMP", StringComparison.OrdinalIgnoreCase)
+            || model is "LAMPA" or "LAMPC" or "LAMPD" or "LAMPE";
+        foreach (var pose in poses)
         {
-            if (assets.Find(pcm.Entry, 24, pcm.MeshHash(part)) is not { } entry) continue;
-            if (!shapes.TryGetValue(entry, out var shape))
-            {
-                shapes[entry] = shape = ReadCollision(entry.ReadBytes(16 * 1024 * 1024));
-                if (shape == null) GD.PushWarning($"[NYC] Invalid COLL data for {entry.Name}.");
-            }
-            if (shape == null) continue;
-            foreach (var pose in poses)
-            {
-                var body = new StaticBody3D { Transform = pose };
-                body.AddChild(new CollisionShape3D { Shape = shape });
-                root.AddChild(body);
-                ++count;
-            }
+            var body = new StaticBody3D { Transform = pose, CollisionLayer = fixture ? 4u : 1u };
+            body.AddChild(new CollisionShape3D { Shape = shape });
+            root.AddChild(body);
+            if (source != null) _damage?.Register(source, pose, body, shape);
         }
-        return count;
+        return poses.Count;
     }
 }

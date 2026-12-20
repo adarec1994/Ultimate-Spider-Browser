@@ -1,0 +1,337 @@
+using Godot;
+using SpiderBrowser.Archive;
+using SpiderBrowser.Frontend;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SpiderBrowser.Models;
+
+internal sealed record TokenSite(int Id, int Type, int Course, Vector3 Position, string Label)
+{
+    internal readonly Node3D Icon = new();
+    internal bool Pickup => Type <= 2;
+}
+
+public partial class TokenGame : Node3D
+{
+    internal const string SavePath = "user://nyc_tokens.cfg";
+    private const float Touch = 1.75f;
+    private GameAssets _assets = null!;
+    private GameEntry _source = null!;
+    private CharacterBody3D _hero = null!;
+    private TokenSite[] _sites = [];
+    private Dictionary<int, Course> _tricks = [], _storm = [];
+    private readonly Dictionary<int, float> _best = [];
+    private readonly HashSet<int> _found = [];
+    private readonly int[] _totals = new int[3], _counts = new int[3];
+    private readonly AudioStreamPlayer _pickup = new(), _checkpoint = new(), _beep = new();
+    private bool _playing, _temporary;
+    private float _angle, _notice;
+    private int _category, _wins;
+    private Vector3 _previous;
+    private TokenSite? _near, _tracked;
+    public int Collected => _found.Count;
+    public int RaceCount => _tricks.Count;
+    public int Challenges => _storm.Count;
+    public int StormWins => _wins;
+    public int Medals => _best.Count;
+
+    internal void Setup(GameAssets assets, GameEntry source, IEnumerable<TokenSite> sites, bool fresh)
+    {
+        _assets = assets;
+        _source = source;
+        (_tricks, _storm) = CityCourses.Read(assets);
+        _sites = sites.ToArray();
+        _temporary = OS.GetCmdlineUserArgs().Contains("--fresh-tokens");
+        using var save = new ConfigFile();
+        if (!_temporary && !fresh && save.Load(SavePath) == Error.Ok)
+        {
+            _wins = Math.Clamp(save.GetValue("storm", "wins", 0).AsInt32(), 0, 5);
+            foreach (var race in _tricks.Values)
+            {
+                float time = save.GetValue("times", race.Id.ToString(), 0f).AsSingle();
+                if (race.Medal(time) > 0) _best[race.Id] = time;
+            }
+        }
+        foreach (var site in _sites)
+        {
+            site.Icon.Name = $"Site_{site.Id}";
+            site.Icon.Position = site.Position;
+            AddChild(site.Icon);
+            if (!site.Pickup) continue;
+            _totals[site.Type]++;
+            if (save.GetValue("tokens", site.Id.ToString(), false).AsBool() && _found.Add(site.Id))
+                _counts[site.Type]++;
+        }
+        if (_wins == 0 && _storm.TryGetValue(0, out var intro))
+            foreach (var site in _sites.Where(s => s.Type == 8))
+                site.Icon.Position = intro.Spawn + Vector3.Up * 0.41f;
+        Refresh();
+        Sound(_pickup, "Pickup", "STREAMS_SFX", "Token_SFX");
+        Sound(_checkpoint, "Waypoint", "STREAMS_SFX", "FX_RaceWaypoint");
+        Sound(_beep, "Countdown", "CITY_ARENA", "FE_TAM_COUNTDOWN");
+    }
+
+    private void Sound(AudioStreamPlayer player, string node, string bank, string sample)
+    {
+        player.Name = node;
+        player.Stream = MenuAudio.Read(_assets.Mount, bank, sample);
+        AddChild(player);
+    }
+
+    internal void SetVolume(float gain)
+    {
+        _pickup.VolumeDb = _checkpoint.VolumeDb = _beep.VolumeDb = Mathf.LinearToDb(Math.Max(gain, 0.00001f));
+    }
+
+    private void Save()
+    {
+        if (_temporary) return;
+        using var save = new ConfigFile();
+        save.SetValue("storm", "wins", _wins);
+        foreach (int id in _found) save.SetValue("tokens", id.ToString(), true);
+        foreach (var (id, time) in _best) save.SetValue("times", id.ToString(), time);
+        if (save.Save(SavePath) != Error.Ok) GD.PushWarning("Could not save NYC token progress.");
+    }
+
+    internal void AddIcons(int type, ArrayMesh mesh)
+    {
+        foreach (var site in _sites.Where(s => s.Type == type))
+            site.Icon.AddChild(new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = 140,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    internal void Bind(CharacterBody3D hero)
+    {
+        _hero = hero;
+        Upgrade();
+    }
+
+    private void Upgrade() => _hero.Get("swing").AsGodotObject().Set("speed_level", Math.Min(3, _wins));
+
+    internal void SetPlaying(bool enabled)
+    {
+        _playing = enabled;
+        if (!enabled) StopRace();
+        _previous = Center;
+        _near = null;
+        _notice = 0;
+        Refresh();
+    }
+
+    private Vector3 Center => _hero.GlobalPosition + Vector3.Up * 0.81f;
+    private int TierWins(int tier) => _best.Keys.Count(id => _tricks[id].Tier == tier);
+    private bool CanChallenge => _storm.ContainsKey(_wins) && (_wins == 0 || TierWins(_wins-1) >= 5);
+    private Course? At(TokenSite site) => site.Type == 8 ? _storm.GetValueOrDefault(_wins) : _tricks.GetValueOrDefault(site.Course);
+
+    private void Refresh()
+    {
+        foreach (var site in _sites)
+        {
+            if (site.Type == 8 && _wins > 0) site.Icon.Position = site.Position;
+            site.Icon.Visible = !_playing || (_race == null && site.Type switch
+            {
+                <= 2 => !_found.Contains(site.Id),
+                4 => At(site) is { } race && race.Tier <= Math.Max(0, _wins-1),
+                8 => CanChallenge,
+                _ => false
+            });
+        }
+        if (_tracked?.Icon.Visible == false) _tracked = null;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!_playing) return;
+        if (!IsVisibleInTree())
+        {
+            StopRace();
+            _near = null;
+            _previous = Center;
+            return;
+        }
+        float dt = (float)delta;
+        Vector3 here = Center;
+        Vector3 last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
+        _previous = here;
+        if (_race != null)
+        {
+            RaceStep(last, here, dt);
+            return;
+        }
+        _notice = Math.Max(0, _notice - dt);
+        _near = null;
+        _angle = (_angle + Mathf.Tau * dt) % Mathf.Tau;
+        foreach (var site in _sites)
+        {
+            if (!site.Icon.Visible) continue;
+            Vector3 at = site.Icon.Position;
+            float d = at.DistanceSquaredTo(here);
+            if (d > 150 * 150) continue;
+            site.Icon.Rotation = new Vector3(0, _angle, 0);
+            if (!site.Pickup)
+            {
+                if (d <= Touch * Touch) _near = site;
+                continue;
+            }
+            if (d > 144 || !Touches(at, Touch, last, here) || !_found.Add(site.Id)) continue;
+            site.Icon.Visible = false;
+            _category = site.Type;
+            _counts[_category]++;
+            _notice = 1.5f;
+            if (_pickup.Stream != null) _pickup.Play();
+            Burst(at, new Color("ffe580"));
+            Save();
+        }
+    }
+
+    private static bool Touches(Vector3 at, float radius, Vector3 from, Vector3 to)
+    {
+        Vector3 v = to - from;
+        float t = v.IsZeroApprox() ? 0 : Math.Clamp((at - from).Dot(v) / v.LengthSquared(), 0, 1);
+        return at.DistanceSquaredTo(from + t * v) <= radius * radius;
+    }
+
+    private Course? _race;
+    private float _elapsed, _countdown;
+    private int _gate, _grade;
+    private bool _result, _jumped, _newBest;
+    private Node3D? _marker, _rival;
+    private int _rivalIndex;
+    public int GateIndex => _gate;
+    public int CurrentGate => _race != null && !_result ? (int)_race.Gates[_gate].Kind : 0;
+    public bool Racing => _race != null;
+    public bool Finished => _result;
+    public int Grade => _grade;
+    public float RaceTime => _elapsed;
+
+    internal bool Command(string input)
+    {
+        if (!_playing) return false;
+        if (_race == null)
+        {
+            if (input != "accept" || _near == null || At(_near) is not { } race) return false;
+            Start(race);
+        }
+        else if (input == "cancel" || (input == "decline" && _result)) StopRace();
+        else if (input == "retry" || (input == "accept" && _result)) Start(_race);
+        else return false;
+        return true;
+    }
+
+    private void ClearMarkers()
+    {
+        foreach (var old in new[] { _marker, _rival })
+        {
+            if (old == null) continue;
+            old.QueueFree();
+            RemoveChild(old);
+        }
+        _marker = _rival = null;
+    }
+
+    private void Start(Course race)
+    {
+        ClearMarkers();
+        _near = _tracked = null;
+        _race = race;
+        _notice = _elapsed = 0;
+        _result = _jumped = _newBest = false;
+        _grade = _gate = 0;
+        _countdown = 2;
+        _hero.Set("race_locked", true);
+        _hero.Call("race_start", race.Spawn, race.Gates[0].Center);
+        _previous = Center;
+        Refresh();
+        ShowGate();
+        if (race.Storm) SpawnRival(race);
+        if (_beep.Stream != null) _beep.Play();
+    }
+
+    private void StopRace()
+    {
+        if (_race == null) return;
+        ClearMarkers();
+        _race = null;
+        _result = false;
+        _hero.Set("race_locked", false);
+        _previous = Center;
+        Refresh();
+    }
+
+    internal void WallJump(Vector3 center)
+    {
+        if (_race == null || _countdown > 0 || _result) return;
+        Gate g = _race.Gates[_gate];
+        _jumped = g.Kind == GateKind.WallJump && center.DistanceTo(g.Center) <= g.Radius;
+    }
+
+    private bool Passed(Gate g, Vector3 from, Vector3 to)
+    {
+        if (g.Kind == GateKind.Hoop)
+        {
+            float a = (from - g.Center).Dot(g.Normal), b = (to - g.Center).Dot(g.Normal);
+            return a != b && a*b <= 0 && from.Lerp(to, a/(a-b)).DistanceTo(g.Center) <= g.Radius;
+        }
+        if (g.Kind == GateKind.WallJump) return _jumped;
+        if (!Touches(g.Center, g.Radius, from, to)) return false;
+        return g.Kind switch
+        {
+            GateKind.Land or GateKind.Platform => _hero.IsOnFloor(),
+            GateKind.Grab => !_hero.Get("wall").AsVector3().IsZeroApprox(),
+            _ => true
+        };
+    }
+
+    private void RaceStep(Vector3 last, Vector3 here, float dt)
+    {
+        if (_result) return;
+        if (_countdown > 0)
+        {
+            float old = _countdown;
+            _countdown = Math.Max(0, _countdown - dt);
+            if ((int)Math.Ceiling(old) != (int)Math.Ceiling(_countdown) && _beep.Stream != null) _beep.Play();
+            if (_countdown <= 0) _hero.Set("race_locked", false);
+            return;
+        }
+        _elapsed += dt;
+        var race = _race!;
+        if (race.Storm ? AdvanceRival(race, dt) : _elapsed > race.Times[3])
+        {
+            Finish(false);
+            return;
+        }
+        if (!Passed(race.Gates[_gate], last, here)) return;
+        _jumped = false;
+        Burst(here, GateColor(race.Gates[_gate].Kind));
+        if (_checkpoint.Stream != null) _checkpoint.Play();
+        if (++_gate == race.Gates.Length) Finish(true);
+        else ShowGate();
+    }
+
+    private void Finish(bool won)
+    {
+        _result = true;
+        _hero.Set("race_locked", true);
+        _hero.Call("_clear_input");
+        ClearMarkers();
+        if (!won) return;
+        var race = _race!;
+        if (race.Storm)
+        {
+            _grade = 1;
+            if (race.Id != _wins) return;
+            _wins++;
+            Upgrade();
+        }
+        else
+        {
+            _grade = race.Medal(_elapsed);
+            if (_best.TryGetValue(race.Id, out var time) && time <= _elapsed) return;
+            _best[race.Id] = _elapsed;
+            _newBest = true;
+        }
+        Save();
+    }
+}

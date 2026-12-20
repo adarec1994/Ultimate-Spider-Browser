@@ -11,7 +11,6 @@ namespace SpiderBrowser.Archive;
 
 internal static class ResourceNames
 {
-    // Prefer the same text format as the C++ browser. No embedded dictionary.
     public static Dictionary<uint, string> Load(IEnumerable<GameEntry> entries,
         List<string> warnings, CancellationToken token)
     {

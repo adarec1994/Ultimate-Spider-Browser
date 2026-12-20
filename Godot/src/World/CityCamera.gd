@@ -2,8 +2,6 @@ extends Camera3D
 
 @export_range(1.0, 500.0) var speed := 55.0
 
-# Runtime only. Keep the free camera and the collision body independent
-# so switching back to fly mode never leaves a collider behind.
 const EYE_HEIGHT := 1.64
 var _walker: CharacterBody3D
 var _jump_requested := false
@@ -76,8 +74,6 @@ func _physics_process(delta: float) -> void:
     var velocity := _walker.velocity
     velocity.x = motion.x * pace
     velocity.z = motion.z * pace
-    # USM 4DFCC0 uses 9.8, a down vector and a per-body multiplier of 1
-    # by default. Use the matching Godot world gravity for the walker.
     velocity += _walker.get_gravity() * delta
     if _walker.is_on_floor() and _jump_requested:
         velocity.y = 5.0
@@ -85,7 +81,6 @@ func _physics_process(delta: float) -> void:
     _walker.velocity = velocity
     _walker.move_and_slide()
     position = _walker.position + Vector3.UP * EYE_HEIGHT
-    if position.y <= get_parent().WaterLevel + 0.25:
-        # No invisible floor across the river. Return to flight at the surface.
+    if position.y <= get_parent().WaterLevel + 0.25 and get_parent().HasOceanAt(position):
         position.y = get_parent().WaterLevel + EYE_HEIGHT
         _toggle_walk()

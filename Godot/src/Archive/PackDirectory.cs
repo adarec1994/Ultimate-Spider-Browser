@@ -4,8 +4,6 @@ using System.IO;
 
 namespace SpiderBrowser.Archive;
 
-// The parent vector and the main resource table from source/core/PackDirectory.h.
-// The later TL vectors describe subobjects, not additional standalone files.
 internal static class PackDirectory
 {
     private const int ImageSize = 0x2BC;
@@ -43,7 +41,6 @@ internal static class PackDirectory
         stream.Position = image + 12;
         int count = reader.ReadUInt16();
         bool sharedTable = reader.ReadByte() != 0;
-        // A shared counted vector starts with a 16-byte duplication descriptor.
         long table = sharedTable ? Align(shared, 8) + 16 : Align(main, 8);
         if (table < image + ImageSize || table + count * 16 > dataBase)
             throw new InvalidDataException("Resource table extends outside the directory.");

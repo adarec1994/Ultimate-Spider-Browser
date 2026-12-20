@@ -3,9 +3,6 @@ using System;
 
 namespace SpiderBrowser.Models;
 
-// Procedural geometry from source/render/Render.cpp, UpdateTentaclePreviewMesh.
-// Coordinates are in Skeleton3D space, already transformed by the NAL pose.
-// No skin or additional bone transform is applied to the generated mesh.
 [Tool]
 public partial class SymbioteChain : MeshInstance3D
 {
@@ -19,7 +16,6 @@ public partial class SymbioteChain : MeshInstance3D
 
     [Export] public CrossSection Shape { get; set; }
 
-    // X is diameter. Y and Z preserve the game's activity and pull channels.
     [Export] public Vector3 Profile { get => _profile; set => Change(ref _profile, value); }
     [Export] public Vector3 Point1 { get => _points[0]; set => Change(ref _points[0], value); }
     [Export] public Vector3 Point2 { get => _points[1]; set => Change(ref _points[1], value); }
@@ -46,7 +42,6 @@ public partial class SymbioteChain : MeshInstance3D
 
     public override void _EnterTree()
     {
-        // Instances can share a library, but cannot share a deforming mesh.
         _surface = new ArrayMesh { ResourceName = Name };
         Mesh = _surface;
         Schedule();
@@ -112,11 +107,23 @@ public partial class SymbioteChain : MeshInstance3D
         return Vector2.One * (diameter * 0.5f * (1 - 0.72f * along));
     }
 
+    private float _extension;
+    private Vector3 _tip, _base;
+    public void Reach(Vector3 tip, Vector3 origin, float weight)
+    {
+        if (_extension == 0 && weight <= 0) return;
+        _extension = Mathf.Clamp(weight, 0f, 1f);
+        _tip = tip;
+        _base = origin;
+        Schedule();
+    }
+
     private void Rebuild()
     {
         _pending = false;
         if (!IsInsideTree() || _surface == null) return;
         float diameter = Math.Clamp(Profile.X, 0, 4);
+        if (_extension > 0) diameter = Math.Max(0.22f * _extension, diameter);
         if (diameter <= 0.0001f || !float.IsFinite(diameter))
         {
             if (_surface.GetSurfaceCount() != 0) _surface.ClearSurfaces();
@@ -131,9 +138,20 @@ public partial class SymbioteChain : MeshInstance3D
                 _curve[span*steps+j] = _points[span].CubicInterpolate(_points[span+1],
                     _points[Math.Max(span-1, 0)], _points[Math.Min(span+2, 5)], j / (float)steps);
         _curve[^1] = _points[^1];
+        if (_extension > 0)
+        {
+            bool animated = Profile.X > 0.01f;
+            var root = animated ? _points[0] : _base;
+            for (int i = 0; i < _curve.Length; ++i)
+            {
+                float t = i / (float)(_curve.Length - 1);
+                Vector3 curve = animated ? _curve[i] : root;
+                Vector3 line = root.Lerp(_tip, t);
+                if (animated) line += (curve - root.Lerp(_points[^1], t)) * ((1 - t) * 0.45f);
+                _curve[i] = curve.Lerp(line, _extension);
+            }
+        }
 
-        // Project the previous ring's side onto the next tangent plane so
-        // that flat sections do not twist around each bend.
         Vector3 side = Vector3.Zero;
         for (int i = 0; i < _curve.Length; ++i)
         {
@@ -182,8 +200,6 @@ public partial class SymbioteChain : MeshInstance3D
         }
     }
 
-    // Both skeletons have zero bind widths. Preview a paused frame of the
-    // actual idle animation so the tongue and blades are visible on drop.
     internal static void PoseIdle(AnimationPlayer player)
     {
         if (!IsInstanceValid(player) || !player.IsInsideTree() || !player.AssignedAnimation.IsEmpty) return;

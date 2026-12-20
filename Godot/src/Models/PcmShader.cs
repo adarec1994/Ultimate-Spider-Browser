@@ -4,8 +4,6 @@ using Godot;
 
 namespace SpiderBrowser.Models;
 
-// PCM materials use the per-section states in PcmPass. Skeleton3D supplies the
-// skinned vertex and normal before Godot calls vertex().
 internal sealed partial class PcmShader
 {
     internal CityWorld.SkyType Sky { get; set; }
@@ -13,7 +11,6 @@ internal sealed partial class PcmShader
     {
         CityWorld.SkyType.Night => 1, CityWorld.SkyType.Rainy => 2, CityWorld.SkyType.Sunset => 3, _ => 0
     };
-    // USM.exe 55DFB0, ARGB table at 922548 in day / night / rain / sunset order.
     internal Vector3 Horizon => SkyIndex switch
     {
         1 => new Vector3(26, 34, 60) / 255f,
@@ -49,7 +46,6 @@ internal sealed partial class PcmShader
         void vertex() {
             UV += fract(uv_speed * TIME);
             if (layer == 4) {
-                // Draw the original skydome at the camera, within the editor far plane.
                 MODELVIEW_MATRIX = VIEW_MATRIX * mat4(mat3(MODEL_MATRIX));
                 MODELVIEW_MATRIX[3] = vec4(mat3(VIEW_MATRIX) * vec3(0.0, -0.85, 0.0), 1.0);
                 if (VERTEX.y < 1.0) VERTEX.y -= 9000.0;
@@ -75,7 +71,6 @@ internal sealed partial class PcmShader
                     vec2 uv2 = UV * 1.7 + vec2(TIME * -0.018, TIME * 0.014);
                     vec4 wave_a = texture(diffuse, UV);
                     vec4 wave_b = texture(diffuse, uv2);
-                    // The ocean frame sequence has a constant RGB and animated alpha.
                     ripple = city ? clamp(wave_a.a + wave_b.a, 0.0, 1.0) : (wave_a.r + wave_b.r) * 0.5;
                 }
                 float elevation = clamp((mat3(INV_VIEW_MATRIX) * VIEW).y, 0.0, 1.0);
@@ -116,7 +111,6 @@ internal sealed partial class PcmShader
                     haze = 1.0 - smoothstep(0.0, 0.13, -normalize(mat3(INV_VIEW_MATRIX) * VIEW).y);
                 result.rgb = mix(result.rgb, horizon, haze);
             }
-            // The original preview does its texture math in display space.
             ALBEDO = OUTPUT_IS_SRGB ? result.rgb : pow(max(result.rgb, vec3(0.0)), vec3(2.2));
             OUTPUT_ALPHA
         }
@@ -124,16 +118,14 @@ internal sealed partial class PcmShader
 
     private readonly Dictionary<int, Shader> _programs = new();
 
-    private Shader Program(int blend, bool sky = false, bool city = false)
+    private Shader Program(int blend, bool sky = false, bool city = false, bool cullBack = false)
     {
-        int key = city ? 200 + blend : sky ? 100 + blend : blend;
+        int key = city ? (cullBack ? 300 : 200) + blend : sky ? 100 + blend : blend;
         if (_programs.TryGetValue(key, out var shader)) return shader;
         string mode = blend switch
         {
             3 or 6 => "blend_add", 4 or 7 => "blend_sub", 8 => "blend_mul", _ => "blend_mix"
         };
-        // D3DCMP_GREATER runs on the composed pixel, including vertex
-        // opacity. A cutout remains in the opaque depth-writing pass.
         string coverage = blend == 0 ? "" : "if (result.a <= alpha_reference) discard;";
         string alpha = blend switch
         {
@@ -148,7 +140,8 @@ internal sealed partial class PcmShader
         }
         shader = new Shader
         {
-            Code = (city ? CitySource : Source).Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha)
+            Code = (city ? CitySource.Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled") : Source)
+                .Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha)
         };
         return _programs[key] = shader;
     }
@@ -172,7 +165,7 @@ internal sealed partial class PcmShader
         int blend = water || debug ? 2 : pass?.Blend ?? 0;
 
         bool city = world && !sky && !water && !debug && person == null;
-        var result = new ShaderMaterial { ResourceName = name, Shader = Program(blend, sky, city) };
+        var result = new ShaderMaterial { ResourceName = name, Shader = Program(blend, sky, city, pass?.CullBack ?? false) };
         if (pass is { } state)
         {
             if (!world)
@@ -195,6 +188,7 @@ internal sealed partial class PcmShader
                 };
                 result.SetMeta("pcm_pass", $"{shader}  ·  {usage}");
             }
+            if (city && state.DepthBias > 0) result.SetShaderParameter("depth_bias", state.DepthBias);
             if (blend == 1) result.SetShaderParameter("alpha_reference", state.Reference / 255f);
             if (state.Opacity != 1f) result.SetShaderParameter("opacity", state.Opacity);
             if (state.Scroll != Vector2.Zero)
@@ -205,6 +199,7 @@ internal sealed partial class PcmShader
         }
         if (city)
         {
+            _sources[result] = new CityBinding();
             if (blend == 0) result.SetMeta("solid", true);
             result.SetShaderParameter("horizon", Horizon);
             result.SetShaderParameter("lod_scale", DetailScale);
@@ -225,7 +220,6 @@ internal sealed partial class PcmShader
         }
         if (world && water)
         {
-            // The sea lies just below pavement. Preview-sized waves would flood streets.
             result.SetShaderParameter("wave_scale", 0.009f);
             result.SetShaderParameter("ocean_scale", 0.19f);
             result.RenderPriority = -100;

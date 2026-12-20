@@ -6,8 +6,6 @@ using System.Linq;
 
 namespace SpiderBrowser.Models;
 
-// CITY_ARENA type 40. USM.exe 550420/5274E0 resolve the two vectors.
-// 540380 draws groups, 535450 draws boxes, 540250 draws named meshes.
 internal static class CityLod
 {
     internal static (int Boxes, int Landmarks) Build(Node3D root, WorldIndex index, GameAssets assets, int detail)
@@ -48,13 +46,11 @@ internal static class CityLod
                 float height = U16(cursor+14) * 0.5f;
                 var extent = new Vector3(bytes[cursor+16]*0.5f, height, bytes[cursor+17]*0.5f);
                 int heading = bytes[cursor+19] + ((bytes[cursor+18] & 16) << 4);
-                // Reflecting Z reverses yaw, while box extents stay positive.
                 var axes = new Basis(Vector3.Up, Mathf.DegToRad(heading)) * Basis.FromScale(extent * 0.98f);
                 var transform = new Transform3D(axes, Point(cursor) + Vector3.Up*height);
                 Require(transform.IsFinite());
                 batch.SetInstanceTransform(i, transform);
                 batch.SetInstanceCustomData(i, new Color(center.X, center.Z, 0, 1));
-                // USM 5629B0 unpacks the low five bits as red.
                 batch.SetInstanceColor(i, new Color((color & 31)*8/255f,
                     (color >> 5 & 31)*8/255f, (color >> 10 & 31)*8/255f));
             }

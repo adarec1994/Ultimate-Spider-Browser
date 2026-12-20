@@ -7,8 +7,6 @@ namespace SpiderBrowser.Models;
 
 internal static class DdsImage
 {
-    // Like source/render/Render.cpp, only sample the full resolution level.
-    // USM often omits the smallest mip levels that Godot expects in a full chain.
     public static Image? Read(GameEntry entry)
     {
         byte[] data = entry.ReadBytes(32 * 1024 * 1024);
@@ -32,7 +30,6 @@ internal static class DdsImage
 
         if ((Int(80) & 0x20) != 0 && Int(88) == 8)
         {
-            // Indexed DDS: 256 palette entries followed by byte indices.
             if (payload.Length < 1024 + w * h) return null;
             byte[] rgba = new byte[w * h * 4];
             for (int i = 0; i < w * h; i++)
@@ -40,7 +37,6 @@ internal static class DdsImage
             return Image.CreateFromData(w, h, false, Image.Format.Rgba8, rgba);
         }
 
-        // Let Godot interpret uncompressed channel masks on a private buffer.
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(28), 1);
         var image = new Image();
         if (image.LoadDdsFromBuffer(data) == Error.Ok && !image.IsEmpty()) return image;

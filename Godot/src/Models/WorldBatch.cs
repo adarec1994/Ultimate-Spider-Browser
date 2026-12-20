@@ -13,7 +13,6 @@ internal sealed partial class PcmReader
     internal GameEntry Entry => _entry;
     internal uint MeshHash(int part) => (uint)Int(Table(Int(part), 1, 32, 1));
 
-    // Individual props use a counted array of {name offset, distance}.
     internal IEnumerable<(int Part, float Begin)> Levels(int part)
     {
         yield return (part, 0f);
@@ -33,8 +32,6 @@ internal sealed partial class PcmReader
         }
     }
 
-    // A district PCM contains hundreds of independent meshes. R sections
-    // include streets and lower floors. C sections have distant stand-ins.
     internal void Emit(WorldBatch output, int part, int layer = 0, Vector2 range = default)
     {
         int n = Int(part + 8), table = Table(Int(part + 12), n, 8, 4096);
@@ -45,15 +42,12 @@ internal sealed partial class PcmReader
             while (suffix > 0 && char.IsDigit(name[suffix-1])) --suffix;
             layer = suffix > 0 && name[suffix-1] == 'c' ? 1 : 0;
         }
-        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), range);
+        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), range, _assets.Materials);
         for (int i = 0; i < n; ++i)
             AddSection(null, Table(Int(table + 8*i + 4), 1, 76, 1), output);
     }
 }
 
-// Merge sections by material before reaching RenderingServer. Keeping the
-// original submesh origin in UV2 lets the vertex pass switch whole buildings
-// without creating a node or a draw call for every facade.
 internal sealed class WorldBatch(int detail)
 {
     private sealed class Surface
@@ -68,8 +62,11 @@ internal sealed class WorldBatch(int detail)
     private Vector3 _center;
     private Vector2 _range;
 
-    internal void Begin(int layer, Vector3 center, Vector2 range)
+    private PcmShader _materials = null!;
+
+    internal void Begin(int layer, Vector3 center, Vector2 range, PcmShader materials)
     {
+        _materials = materials;
         _layer = layer;
         _center = center;
         _range = range;
@@ -98,8 +95,65 @@ internal sealed class WorldBatch(int detail)
         foreach (var index in indices) dst.Indices.Add(start + index);
     }
 
-    // Shadow cascades need the district silhouette only. Submit all solid
-    // architecture together, without rebinding every facade texture.
+    internal void ResolveGrass()
+    {
+        foreach (var key in _surfaces.Keys.Where(k => k.Layer == 0 &&
+                     k.Source is ShaderMaterial sm && sm.ResourceName.Contains("grass", StringComparison.OrdinalIgnoreCase) &&
+                     !sm.GetShaderParameter("has_texture").AsBool()).ToArray())
+        {
+            var flat = _surfaces[key];
+            foreach (var ((source, layer, _), grass) in _surfaces)
+            {
+                if (layer != 0 || source is not ShaderMaterial shader ||
+                    shader.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D tex ||
+                    !tex.ResourceName.Equals("NAT_GRASS_A.dds", StringComparison.OrdinalIgnoreCase)) continue;
+
+                int[] remap = flat.Points.Select(p =>
+                    grass.Points.FindIndex(q => p.DistanceSquaredTo(q) < 0.000001f)).ToArray();
+                if (remap.Contains(-1)) continue;
+                var faces = new HashSet<(int, int, int)>();
+                static (int, int, int) Face(int a, int b, int c)
+                    => (Math.Min(a, Math.Min(b, c)), a + b + c, Math.Max(a, Math.Max(b, c)));
+                for (int i = 0; i < grass.Indices.Count; i += 3)
+                    faces.Add(Face(grass.Indices[i], grass.Indices[i+1], grass.Indices[i+2]));
+                for (int i = 0; i < flat.Indices.Count; i += 3)
+                {
+                    int a = remap[flat.Indices[i]], b = remap[flat.Indices[i+1]], c = remap[flat.Indices[i+2]];
+                    if (faces.Add(Face(a, b, c))) grass.Indices.AddRange([a, b, c]);
+                }
+                _surfaces.Remove(key);
+                break;
+            }
+        }
+    }
+
+    private static bool PhysicalSurface(Material material)
+    {
+        string name = material.ResourceName.ToLowerInvariant();
+        if (name.StartsWith("fx_") || name.Contains("shdw") || name.Contains("shadow")
+            || name.Contains("obj_flag") || name.Contains("obj_banners")) return false;
+        if (material.HasMeta("solid")) return true;
+        return name.Contains("fireescape") || name.Contains("fence") || name.Contains("truss")
+            || name.Contains("rail") || name.Contains("ladder") || name.Contains("gate_bar")
+            || name.StartsWith("gate bar") || name is "gate" or "blg_security_gate" or "obj_rf_watertowerfloor";
+    }
+
+    internal ConcavePolygonShape3D? PropShape(string model)
+    {
+        if (model.EndsWith("_INTSKY", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("BUSH", StringComparison.OrdinalIgnoreCase)) return null;
+        var faces = new List<Vector3>();
+        foreach (var ((material, _, _), surface) in _surfaces)
+        {
+            if (!PhysicalSurface(material)) continue;
+            foreach (int index in surface.Indices) faces.Add(surface.Points[index]);
+        }
+        if (faces.Count == 0) return null;
+        var shape = new ConcavePolygonShape3D { ResourceName = model, BackfaceCollision = true };
+        shape.SetFaces(faces.ToArray());
+        return shape;
+    }
+
     internal ArrayMesh? Shadows()
     {
         var vertices = new List<Vector3>();
@@ -121,30 +175,20 @@ internal sealed class WorldBatch(int detail)
         return mesh;
     }
 
-    // The far street pass retains the source silhouettes and vertex tint but
-    // replaces hundreds of district texture binds with one surface.
     internal ArrayMesh? Distant(Material material, bool upper = false)
     {
         var dst = new Surface();
         foreach (var ((source, layer, _), surface) in _surfaces)
         {
             if (layer != (upper ? 1 : 0) || source is not ShaderMaterial shader) continue;
-            // Never bake cutouts, additive light or moving water into a
-            // solid average-color silhouette when a district goes distant.
             if (!shader.HasMeta("solid") || shader.HasMeta("scrolling")) continue;
-            var texture = shader.GetShaderParameter("diffuse").AsGodotObject() as Texture2D;
-            var tint = texture?.GetMeta("_average", Colors.Gray).AsColor() ?? Colors.Gray;
-            if (shader.GetShaderParameter("lod_color").VariantType == Variant.Type.Vector3)
-            {
-                var color = shader.GetShaderParameter("lod_color").AsVector3();
-                tint *= new Color(color.X, color.Y, color.Z);
-            }
-            tint.A = 1f;
+            var paletteUv = _materials.DistantTint(shader);
             int offset = dst.Points.Count;
             dst.Points.AddRange(surface.Points);
             dst.Normals.AddRange(surface.Normals);
             if (upper) dst.Centers.AddRange(surface.Centers);
-            foreach (Color color in surface.Colors) dst.Colors.Add(color * tint);
+            dst.Colors.AddRange(surface.Colors);
+            for (int i = 0; i < surface.Points.Count; ++i) dst.Uv.Add(paletteUv);
             foreach (int index in surface.Indices) dst.Indices.Add(offset + index);
         }
         if (dst.Indices.Count == 0) return null;
@@ -154,6 +198,7 @@ internal sealed class WorldBatch(int detail)
         arrays[(int)Mesh.ArrayType.Normal] = dst.Normals.ToArray();
         if (upper) arrays[(int)Mesh.ArrayType.TexUV2] = dst.Centers.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = dst.Colors.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = dst.Uv.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = dst.Indices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
@@ -191,6 +236,7 @@ internal sealed class WorldBatch(int detail)
                 variant.SetShaderParameter("lod_range", range);
                 material = variant;
             }
+            _materials.Track(source, material);
             mesh.SurfaceSetMaterial(index, material);
             mesh.SurfaceSetName(index, source.ResourceName);
             if (index == 239)

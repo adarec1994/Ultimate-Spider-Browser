@@ -1,9 +1,6 @@
 #pragma once
 #include "../../source/nal/NalPose.h"
 
-// Layout used by the procedural pass in source/render/Render.cpp.
-// Each chain exports diameter/activity/pull and six skeleton-space points.
-// Point numbering is significant: Venom stores them in reverse matrix order.
 struct TentacleTracks {
     static constexpr int chains = 5, points = 6, vectors = points + 1;
     int mask = 0;
@@ -38,8 +35,6 @@ struct TentacleTracks {
                 if (found[c] == (1 << points) - 1) mask |= 1 << c;
     }
 
-    // The buffer is track-major, as are the bone keys in NalBridge. Clips
-    // without this component retain zero widths and retract the previous pose.
     void sample(const NalAnimEntry& clip, int frame,
                 const std::vector<std::array<float,16>>& world, float* out, int samples) const {
         const NalAnimComponent* control = nullptr;

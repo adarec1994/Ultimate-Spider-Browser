@@ -1,7 +1,5 @@
 #pragma once
 
-// Shared by the original C++ exporter and the in-memory Godot animation reader.
-// This code evaluates bone transforms only. It does not create files.
 #include "NalAnimation.h"
 #include "../core/Helpers.h"
 #include <array>

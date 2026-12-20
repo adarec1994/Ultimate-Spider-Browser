@@ -2,9 +2,6 @@
 
 #include "../../source/nal/NalPose.h"
 
-// The compact pedestrian codec (version 0x500) uses fixed-size 48-byte
-// frames instead of character components. See USM 0x5F4DA0 (unpack) and
-// 0x5F52C0 (pose). Offsets below are relative to the PCSKEL or frame.
 struct PedPose {
     static constexpr uint32_t Version = 0x500;
     using Matrix = std::array<float, 16>;
@@ -60,8 +57,6 @@ struct PedPose {
             joint(i+1, i, GlbQuatMul(GlbQuatAxisAngle(0, x), GlbQuatAxisAngle(1, y)), offset(i+1));
         }
 
-        // The shared clips store targets in the source actor's proportions.
-        // Rescale each reach to the actual pedestrian before solving the limb.
         auto limb = [&](int at, float& ratio) {
             auto from = read<NalIKData>(source + at);
             auto to = read<NalIKData>(target + at);

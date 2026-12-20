@@ -2,8 +2,6 @@
 #include "PedPose.h"
 #include "TentacleTracks.h"
 
-// Borrow input spans from the mount for the duration of the call. A callback
-// consumes one clip at a time, before its sample storage is reused.
 using Matrix = std::array<float, 16>;
 using ClipSink = int (*)(const char*, int, int, float, const float*, int, const float*);
 
@@ -25,8 +23,6 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
     const bool pedRig = PedPose::isRig(targetBytes, targetSize) && PedPose::isRig(sourceBytes, sourceSize);
     if (!pedRig && !nal_skeleton_pose_inheritable(source.get(), target.get())) return 0;
 
-    // The engine indexes the full logical rig, including attachment nodes that
-    // may have no counterpart in the mesh's skin (e.g. Venom).
     int bones = 0;
     for (int i = 0; i < count; ++i) {
         if (logical[i] < 0 || logical[i] >= 1024 || parents[i] >= count) return -1;
@@ -79,8 +75,6 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
             if (tentacles.mask)
                 tentacles.sample(clip, frame, world, curves.data() + 3*t, samples);
 
-            // Godot animation tracks address local transforms in mesh order.
-            // Use the actual Skeleton3D hierarchy, including any omitted nodes.
             for (int i = 0; i < count; ++i) {
                 const float* matrix = world[logical[i]].data();
                 float inv[16], local[16];
