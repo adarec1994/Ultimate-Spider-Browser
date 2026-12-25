@@ -39,7 +39,7 @@ public partial class FrontPage : Page
         _count = choices.Length;
         Say(GetNode<Label>("Header"), header);
         Say(GetNode<Label>("Message"), message);
-        float down = message.Length == 0 ? 0f : 57f;
+        float down = message.Length != 0 ? 57f : choices.Length > 6 ? -12f : 0f;
         GetNode<Control>("Rows").Position = new Vector2(0, down);
         for (int i = 0; i < _rows.Length; ++i)
         {

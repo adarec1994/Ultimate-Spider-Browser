@@ -39,7 +39,7 @@ public partial class MainMenu : Control
     private DisplayOptions _display = null!;
     private GraphicsOptions _graphics = null!;
     private ulong _confirmUntil;
-    private bool _inPause, _directCity;
+    private bool _inPause, _directCity, _freeRoam;
     private ImageTexture? _pausedFrame;
     private bool HasCity => _directCity || _session != null || (StoryWanted ? Newest >= 0 : Godot.FileAccess.FileExists(TokenGame.SavePath));
     private int SecondsLeft => (int)Math.Max(0, Math.Ceiling(((long)_confirmUntil - (long)Time.GetTicksMsec()) / 1000.0));
@@ -114,8 +114,11 @@ public partial class MainMenu : Control
         _ask = Ask.None;
         _choices = story ?? screen switch
         {
-            Screen.Menu => [_panel.Text(296), _panel.Local("NEW_GAME", "NEW GAME"), _panel.Text(298),
-                            _panel.Text(297), _panel.Text(259), _panel.Local("QUIT", "QUIT")],
+            Screen.Menu => Array.ConvertAll(_entries, e => e switch
+            {
+                Entry.Continue => _panel.Text(296), Entry.NewGame => _panel.Local("NEW_GAME", "NEW GAME"), Entry.FreeRoam => "FREE ROAM", Entry.Load => _panel.Text(298),
+                Entry.Credits => _panel.Text(297), Entry.Options => _panel.Text(259), _ => _panel.Local("QUIT", "QUIT")
+            }),
             Screen.Pause => [_panel.Text(3), _panel.Text(259), _panel.Text(297), "MAIN MENU", _panel.Local("QUIT", "QUIT")],
             Screen.Options => TurnOptions(),
             Screen.Costumes => Array.ConvertAll(_outfits, suit => suit.Label == 0 ? "VENOM SPIDER" : _panel.Text(suit.Label)),
@@ -309,7 +312,7 @@ public partial class MainMenu : Control
             _world = new SubViewport { Name = "Game", HandleInputLocally = false, AudioListenerEnable3D = true };
             _session.AddChild(_world);
             _city = GD.Load<PackedScene>("res://NYC.tscn").Instantiate<CityWorld>();
-            _city.StoryMode = StoryWanted;
+            _city.StoryMode = StoryWanted && !_freeRoam;
             _city.FreshTokens = fresh;
             _city.Resume = _begin;
             _begin = null;
@@ -404,7 +407,7 @@ public partial class MainMenu : Control
         _music.Play();
     }
 
-    private void LeaveCredits() => Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Credits, 2) : 3);
+    private void LeaveCredits() => Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Credits, 2) : At(Entry.Credits));
     private int RowOf(Row row, int otherwise) => Tale != null && Array.IndexOf(_rows, row) is >= 0 and var at ? at : otherwise;
 
     private void Select(int index)
@@ -460,16 +463,18 @@ public partial class MainMenu : Control
                 break;
             case Screen.Menu:
                 Sound("FE_MM_ACCEPT");
-                switch (_selection)
+                switch (_entries[_selection])
                 {
-                    case 0 when StoryWanted && _city == null && Newest is >= 0 and var newest: Begin(Story.SavedGame.Load(newest)); break;
-                    case 0: PlayCity(false); break;
-                    case 1 when StoryWanted && _city != null: Question(Ask.NewGame, true); break;
-                    case 1: Begin(null); break;
-                    case 2: Enter(Screen.Load, Math.Max(0, Newest)); break;
-                    case 3: Enter(Screen.Credits); break;
-                    case 4: OpenOptions(); break;
-                    case 5: Enter(Screen.Quit); break;
+                    case Entry.Continue when StoryWanted && _city == null && Newest is >= 0 and var newest: Begin(Story.SavedGame.Load(newest)); break;
+                    case Entry.Continue: PlayCity(false); break;
+                    case Entry.NewGame when StoryWanted && _city != null && !_freeRoam: Question(Ask.NewGame, true); break;
+                    case Entry.NewGame: Begin(null); break;
+                    case Entry.FreeRoam when _city?.Story != null: Question(Ask.FreeRoam, true); break;
+                    case Entry.FreeRoam: Roam(); break;
+                    case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
+                    case Entry.Credits: Enter(Screen.Credits); break;
+                    case Entry.Options: OpenOptions(); break;
+                    case Entry.Quit: Enter(Screen.Quit); break;
                 }
                 break;
             case Screen.Costumes: WearCostume(); break;
@@ -518,15 +523,15 @@ public partial class MainMenu : Control
         {
             case Screen.Title: Enter(Screen.Quit); break;
             case Screen.Menu: Enter(Screen.Title); break;
-            case Screen.Load: Enter(Screen.Menu, 2); break;
+            case Screen.Load: Enter(Screen.Menu, At(Entry.Load)); break;
             case Screen.Pause: PlayCity(false); break;
             case Screen.Costumes: CloseCostumes(); Enter(Screen.Pause, CostumeRow); break;
             case Screen.Collection: Enter(Screen.Pause); break;
             case Screen.Credits: LeaveCredits(); break;
             case Screen.ConfirmDisplay: FinishDisplay(false); break;
-            case Screen.Options: Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Options, 1) : 4); break;
+            case Screen.Options: Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Options, 1) : At(Entry.Options)); break;
             case Screen.Quit:
-                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? CostumeRow + (_city?.CanDress == true ? 2 : 1) : 5);
+                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? CostumeRow + (_city?.CanDress == true ? 2 : 1) : At(Entry.Quit));
                 break;
         }
     }

@@ -497,6 +497,16 @@ mouse_filter = 2
 text = "QUIT"
 vertical_alignment = 1
 
+[node name="Row7" type="Label" parent="Rows"]
+layout_mode = 0
+offset_left = 180
+offset_top = 417
+offset_right = 590
+offset_bottom = 443
+mouse_filter = 2
+text = ""
+vertical_alignment = 1
+
 [node name="Message" type="Label" parent="."]
 layout_mode = 0
 offset_left = 186

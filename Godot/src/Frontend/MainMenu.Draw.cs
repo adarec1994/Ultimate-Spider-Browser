@@ -100,7 +100,7 @@ public partial class MainMenu
         if (boxed) _question.Show(QuestionText, _panel!.Text(_ask == Ask.Told ? 54 : 148), _panel.Text(149), _askSecond, _ask == Ask.Told);
     }
 
-    private string QuestionText => _ask switch { Ask.Overwrite => _panel.Text(468), Ask.LoadOver => _panel.Text(47), Ask.NewGame => _panel.Text(46), _ => _told };
+    private string QuestionText => _ask switch { Ask.Overwrite => _panel.Text(468), Ask.LoadOver => _panel.Text(47), Ask.NewGame or Ask.FreeRoam => _panel.Text(46), _ => _told };
 
     private void Fill(Page? page)
     {

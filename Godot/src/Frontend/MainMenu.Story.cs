@@ -10,7 +10,10 @@ namespace SpiderBrowser.Frontend;
 public partial class MainMenu
 {
     private enum Row { Goals, Save, Load, Options, Messages, Unlockables, Credits, Leave, Switch, Resume }
-    private enum Ask { None, LeaveMission, SeeUnlockables, SwitchHero, Overwrite, LoadOver, NewGame, Told }
+    private enum Ask { None, LeaveMission, SeeUnlockables, SwitchHero, Overwrite, LoadOver, NewGame, FreeRoam, Told }
+    private enum Entry { Continue, NewGame, FreeRoam, Load, Credits, Options, Quit }
+    private readonly Entry[] _entries = [.. Enum.GetValues<Entry>().Where(e => e != Entry.FreeRoam || OS.HasFeature("editor"))];
+    private int At(Entry entry) => Array.IndexOf(_entries, entry);
 
     internal static readonly Color Plain = Color.Color8(200, 200, 200), Idle = Color.Color8(200, 114, 56), Lit = Color.Color8(230, 208, 63), Shut = Color.Color8(128, 128, 128);
     private Row[] _rows = [];
@@ -169,7 +172,7 @@ public partial class MainMenu
         if (ask == Ask.Told)
         {
             if (_inPause) Enter(Screen.Pause, Math.Max(0, Array.IndexOf(_rows, _screen == Screen.Save ? Row.Save : Row.Load)));
-            else Enter(Screen.Menu, 2);
+            else Enter(Screen.Menu, At(Entry.Load));
             return;
         }
         Refresh();
@@ -190,6 +193,7 @@ public partial class MainMenu
             case Ask.Overwrite: Store(23); break;
             case Ask.LoadOver: Begin(_slots[_selection]); break;
             case Ask.NewGame: Begin(null); break;
+            case Ask.FreeRoam: Roam(); break;
         }
     }
 
@@ -200,8 +204,20 @@ public partial class MainMenu
         Question(Ask.Told, false, _panel.Text(kept ? done : 25));
     }
 
+    private void Roam()
+    {
+        if (!_freeRoam && _session != null)
+        {
+            _session.QueueFree();
+            (_session, _world, _city) = (null, null, null);
+        }
+        _freeRoam = true;
+        PlayCity(false);
+    }
+
     private void Begin(SavedGame? saved)
     {
+        _freeRoam = false;
         if (_city is { Loaded: true, Story: not null } && !_graphics.DistanceWaits)
         {
             _city.Restart(saved);
@@ -212,7 +228,7 @@ public partial class MainMenu
         PlayCity(true);
     }
 
-    private bool Boxed => _ask is Ask.Overwrite or Ask.LoadOver or Ask.NewGame or Ask.Told;
+    private bool Boxed => _ask is Ask.Overwrite or Ask.LoadOver or Ask.NewGame or Ask.FreeRoam or Ask.Told;
 
     private void Print(string text, Vector2 at, float scale, Color color, bool title = false, int side = 0, int up = 0, float width = 0f, float step = 0f)
     {
