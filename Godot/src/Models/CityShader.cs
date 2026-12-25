@@ -136,8 +136,27 @@ internal sealed partial class PcmShader
         uniform int detail;
         uniform float lod_scale = 1.0;
         uniform vec2 lod_range;
+        global uniform vec2 usm_cloud_drift;
+        global uniform vec4 usm_cloud_light;
+        global uniform vec3 usm_lit;
+        global uniform vec3 usm_shade;
+        global uniform vec3 usm_turn;
+        global uniform vec3 usm_turn_glass;
+        global uniform vec3 usm_turn_far;
         varying float glass;
+        varying float clouded;
         SURFACE_UNIFORMS
+
+        float cloud_hash(vec2 p) {
+            vec3 q = fract(vec3(p.xyx) * 0.1031);
+            q += dot(q, q.yzx + 33.33);
+            return fract((q.x + q.y) * q.z);
+        }
+        float cloud_noise(vec2 p) {
+            vec2 i = floor(p), f = p - i;
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(cloud_hash(i), cloud_hash(i + vec2(1.0, 0.0)), f.x), mix(cloud_hash(i + vec2(0.0, 1.0)), cloud_hash(i + vec2(1.0)), f.x), f.y);
+        }
 
         void vertex() {
             vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
@@ -183,6 +202,14 @@ internal sealed partial class PcmShader
             } else if (layer == 2 && night) {
                 result.rgb *= mix(horizon, vec3(1.0), 0.5);
             }
+            clouded = 0.0;
+            if (usm_cloud_light.w > 0.0) {
+                vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+                vec2 above = (at.xz - usm_cloud_light.xz * (at.y / max(usm_cloud_light.y, 0.2)) + usm_cloud_drift) / 210.0;
+                float cloud = cloud_noise(above) * 0.72 + cloud_noise(above * 3.1 + 5.0) * 0.28;
+                clouded = usm_cloud_light.w * smoothstep(0.565, 0.59, cloud);
+            }
+            if (!glow) result.rgb *= layer == 5 ? usm_turn_far : mix(usm_turn, usm_turn_glass, glass);
             float d = length(VERTEX);
             float haze = smoothstep(90.0, 1800.0 + 550.0 * sqrt(lod_scale), d);
             haze = mix(haze, 1.0, 0.16 * smoothstep(180.0, 1080.0, d)) * (1.0 - clear_air);
@@ -199,10 +226,12 @@ internal sealed partial class PcmShader
             float incidence = dot(normalize(NORMAL), LIGHT);
             float level = clamp(0.5 + 0.5 * incidence, 0.0, 1.0);
             float u = mix(0.0, level, ATTENUATION);
+            if (LIGHT_IS_DIRECTIONAL) u *= 1.0 - clouded;
             if (night) u = 1.0 - u;
             vec3 shade = texture(ramp, vec2(u, 0.5)).rgb;
             if (window_mask) shade = mix(shade, texture(window_ramp, vec2(u, 0.5)).rgb, glass);
             if (LIGHT_IS_DIRECTIONAL) {
+                shade *= mix(usm_shade, usm_lit, smoothstep(0.0, 0.07, incidence) * ATTENUATION * (1.0 - clouded));
                 DIFFUSE_LIGHT += shade * LIGHT_COLOR / PI;
             } else {
                 DIFFUSE_LIGHT += max(incidence, 0.0) * ATTENUATION * LIGHT_COLOR / PI;

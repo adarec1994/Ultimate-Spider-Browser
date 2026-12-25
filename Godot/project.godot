@@ -36,3 +36,31 @@ usm_highlight={
 "type": "float",
 "value": 1.0
 }
+usm_cloud_drift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+usm_cloud_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+usm_turn={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+usm_turn_glass={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+usm_turn_far={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+usm_lit={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+usm_shade={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}

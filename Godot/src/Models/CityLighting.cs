@@ -131,6 +131,21 @@ internal sealed partial class PcmShader
         foreach (var material in _draws.Keys) material.SetShaderParameter(air, on ? 1f : 0f);
     }
 
+    internal (Vector3 Near, Vector3 Glass, Vector3 Far) Strength() => SkyIndex switch
+    {
+        1 => (new(0.50f, 0.50f, 0.41f), new(0.74f, 0.74f, 0.78f), new Vector3(0.34f, 0.35f, 0.46f) * Horizon.Lerp(Vector3.One, 0.21f)),
+        2 => (new(0.48f, 0.42f, 0.52f), new(0.40f, 0.30f, 0.75f), new(0.26f, 0.25f, 0.47f)),
+        3 => (new(0.66f, 0.42f, 0.22f), new(1.16f, 0.52f, 0.20f), new(0.53f, 0.38f, 0.29f)),
+        _ => (new(0.73f, 0.84f, 0.80f), Vector3.One, new(0.39f, 0.46f, 0.52f))
+    };
+
+    internal void Haze(Vector3? color)
+    {
+        _haze = color;
+        using var horizon = new StringName("horizon");
+        foreach (var material in _draws.Keys) material.SetShaderParameter(horizon, Horizon);
+    }
+
     internal void ChangeSky(GameAssets assets, CityWorld.SkyType sky, ShaderMaterial streets, ShaderMaterial towers)
     {
         Sky = sky;

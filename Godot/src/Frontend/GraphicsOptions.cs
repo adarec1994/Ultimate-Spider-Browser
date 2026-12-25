@@ -12,7 +12,7 @@ internal sealed class GraphicsOptions
     internal const string OverrideName = "user://renderer.cfg";
     private const string Compatibility = "gl_compatibility", ForwardPlus = "forward_plus";
 
-    private static readonly int[] Limits = [0, 30, 60, 120, 144, 240], Scales = [50, 75, 100, 125, 150, 200], Atlases = [0, 2048, 4096, 8192, 16384];
+    private static readonly int[] Limits = [0, 30, 60, 120, 144, 240], Scales = [50, 75, 100, 125, 150, 200], Atlases = [0, 2048, 4096, 8192, 16384], Days = [0, 12, 24, 48, 96];
     private static readonly Dictionary<string, (string[] Names, int Usual)> Settings = new()
     {
         ["renderer"] = (["COMPATIBILITY", "FORWARD+"], 0),
@@ -23,6 +23,8 @@ internal sealed class GraphicsOptions
         ["ambient_occlusion"] = (["OFF", "LOW", "MEDIUM", "HIGH", "ULTRA"], 0),
         ["pbr"] = (["OFF", "ON"], 0),
         ["shadows"] = (["OFF", "LOW", "MEDIUM", "HIGH", "ULTRA"], 2),
+        ["dynamic_sky"] = (["OFF", "ON"], 0),
+        ["day_length"] = ([.. Days.Select(d => d == 0 ? "OFF" : $"{d} MINUTES")], 2),
         ["bloom"] = (["OFF", "ON"], 0),
         ["texture_filter"] = (["OFF", "2X", "4X", "8X", "16X"], 2),
         ["hdr"] = (["OFF", "ON"], 0),
@@ -84,7 +86,7 @@ internal sealed class GraphicsOptions
 
     internal bool Open(string key) => key switch
     {
-        "anti_aliasing" => Advanced, "hdr" => HdrThere, _ => true
+        "anti_aliasing" => Advanced, "hdr" => HdrThere, "day_length" => _chosen["dynamic_sky"] == 1, _ => true
     };
 
     internal string Hint(string key, bool playing) => key switch
@@ -95,6 +97,9 @@ internal sealed class GraphicsOptions
         "renderer" when RestartWaits => CanRestart && !playing ? "ENTER: RESTART NOW" : "CHANGES THE NEXT TIME THE GAME IS STARTED",
         "render_distance" when DistanceWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "ambient_occlusion" or "bloom" when !Advanced => "SIMPLER IN COMPATIBILITY THAN IN FORWARD+",
+        "dynamic_sky" => "MOVING CLOUDS, SUN AND SHADOWS",
+        "day_length" when !Open(key) => "NEEDS DYNAMIC SKY & SHADOWS",
+        "day_length" => "HOW LONG A DAY TAKES. MISSIONS KEEP THEIR OWN TIME AND WEATHER",
         "pbr" => "SURFACE DETAIL AND SHINE FOR THE CITY",
         _ => "LEFT / RIGHT TO ADJUST"
     };
@@ -181,6 +186,8 @@ internal sealed class GraphicsOptions
         }
         if (_city == null || !GodotObject.IsInstanceValid(_city)) return;
         if (_city.GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) sun.ShadowEnabled = atlas > 0;
+        _city.DynamicSky = _chosen["dynamic_sky"] == 1;
+        _city.DayLength = Days[_chosen["day_length"]];
         Surround(_city, shade > 0, _chosen["bloom"] == 1, hdr);
     }
 

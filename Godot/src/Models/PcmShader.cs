@@ -11,7 +11,8 @@ internal sealed partial class PcmShader
     {
         CityWorld.SkyType.Night => 1, CityWorld.SkyType.Rainy => 2, CityWorld.SkyType.Sunset => 3, _ => 0
     };
-    internal Vector3 Horizon => SkyIndex switch
+    private Vector3? _haze;
+    internal Vector3 Horizon => _haze ?? SkyIndex switch
     {
         1 => new Vector3(26, 34, 60) / 255f,
         2 => new Vector3(41, 34, 55) / 255f,

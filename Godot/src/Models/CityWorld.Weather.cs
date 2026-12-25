@@ -77,14 +77,19 @@ public partial class CityWorld
         if (!Loaded || _cityAssets == null) return;
         UpdateCityAudio(delta);
         var materials = _cityAssets.Materials;
+        UpdateHour(delta);
         if (materials.Sky != Sky)
         {
+            var light = materials.Strength();
+            KeepSea();
             materials.ChangeSky(_cityAssets, Sky, _street, _upper);
-            for (int i = 0; i < Times.Length; ++i) _domes[i].Visible = Times[i] == Sky;
+            TurnFrom(light);
+            ShowDomes();
             if (_sea != null) _ocean?.UpdateOceanSky(_sea);
             if (!Engine.IsEditorHint()) RenderingServer.SetDefaultClearColor(materials.Void);
             _textureFrame = -1;
         }
+        UpdateSky(delta);
         int frame = (int)(_clock * 30);
         if (frame != _textureFrame)
         {

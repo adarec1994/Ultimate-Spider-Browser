@@ -135,6 +135,7 @@ public partial class CityWorld : Node3D
         _steps = null;
         _coast?.Dispose();
         _coast = null;
+        ForgetSky();
         _rain = null;
         _runtime = null;
         _cityAssets = null;
@@ -200,6 +201,7 @@ public partial class CityWorld : Node3D
                 _coast?.Dispose();
                 _coast = null;
                 _audioStarted = false;
+                ForgetSky();
                 _rain = null;
                 _sea = null;
                 _cityAssets = null;
@@ -235,7 +237,11 @@ public partial class CityWorld : Node3D
             if (_sea != null && _waves.Length > 0)
             {
                 int frame = (int)(Math.Round(_clock * 30) % _waves.Length);
-                if (frame != _frame) _sea.SetShaderParameter("diffuse", _waves[frame]);
+                if (frame != _frame)
+                {
+                    _sea.SetShaderParameter("diffuse", _waves[frame]);
+                    _oldWater?.SetShaderParameter("diffuse", _waves[frame]);
+                }
                 _frame = frame;
             }
         }

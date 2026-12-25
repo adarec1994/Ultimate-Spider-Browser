@@ -14,6 +14,8 @@ uniform vec3 deep_color;
 uniform vec3 glint_color;
 uniform vec3 horizon;
 uniform float clear_air;
+uniform float coming = 1.0;
+uniform vec3 mirrored;
 uniform bool debug_volume;
 varying vec3 world;
 
@@ -96,8 +98,13 @@ void fragment() {
         water = mix(water, reflected.rgb, reflected.a * reflectivity * 0.5);
     }
     water = mix(pattern, water, 0.64 + 0.36 * mask.r);
+    float sky_there = max(mirrored.r, max(mirrored.g, mirrored.b));
+    if (sky_there > 0.0) {
+        float shine = dot(water, vec3(0.34, 0.48, 0.18));
+        water = mix(water, mirrored * (0.30 + 1.05 * shine), 0.80);
+    }
     water = mix(water, horizon, smoothstep(420.0, 2350.0, d) * (1.0 - clear_air));
     ALBEDO = OUTPUT_IS_SRGB ? water : pow(max(water, vec3(0.0)), vec3(2.2));
     if ((1.0 - pow(1.0 - up, 32.0) + wave.a) * mask.a <= 0.0) discard;
-    ALPHA = 1.0;
+    ALPHA = coming;
 }

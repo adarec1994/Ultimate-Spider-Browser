@@ -39,7 +39,8 @@ public partial class Story
         });
         add("get_time_inc()", c => c.Return(_machine.Step));
         add("get_time_of_day()", c => c.Return(Array.IndexOf(Skies, _city.Sky)));
-        add("set_time_of_day(num)", c => _city.SetTimeOfDay(Skies[Math.Clamp(c.Whole(), 0, 3)]));
+        add("set_time_of_day(num)", c => _city.SetTimeOfDay(Skies[Math.Clamp(c.Whole(), 0, 3)],
+            c.Thread.Calls.Any(f => f.Code.Name.Contains("prepare_open_city_vars", StringComparison.OrdinalIgnoreCase))));
         add("critical_section.critical_section(num)", c => c.Return(0));
         add("trace(str)", c => c.Text());
         add("get_ini_flag(str)", c => c.Return(c.Text() == "FORCE_PROGRESSION"));

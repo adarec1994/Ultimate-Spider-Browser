@@ -140,7 +140,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 275
+offset_bottom = 325
 mouse_filter = 2
 theme_override_constants/separation = 0
 visible = false
@@ -179,6 +179,16 @@ Caption = "AMBIENT OCCLUSION"
 layout_mode = 2
 Option = "pbr"
 Caption = "PBR TEXTURES"
+
+[node name="DynamicSky" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "dynamic_sky"
+Caption = "DYNAMIC SKY & SHADOWS"
+
+[node name="DayLength" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "day_length"
+Caption = "DAY / NIGHT CYCLE"
 
 [node name="Shadows" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2

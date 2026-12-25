@@ -61,12 +61,6 @@ public partial class CityWorld
         if (playing) Story.SetPlaying(true);
     }
 
-    internal void SetTimeOfDay(SkyType sky)
-    {
-        Sky = sky;
-        Rain = RainMode.FollowSky;
-    }
-
     internal void Become(string name)
     {
         string pack = name.ToUpperInvariant();
