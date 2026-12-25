@@ -151,17 +151,17 @@ public partial class MainMenu
 
     private void FillPause()
     {
-        bool venom = _city?.IsVenom == true;
+        bool venom = _city?.IsVenom == true, gwen = _city?.HeroName == Player.HeroRole.Gwen.Name;
         if (Tale != null)
         {
-            _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true);
+            _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true, gwen);
             bool asks = _ask != Ask.None && !Boxed;
             _pause.Ask(asks ? _panel.Text(_ask switch { Ask.LeaveMission => 267, Ask.SeeUnlockables => 270, _ => venom ? 272 : 271 }) : null, _panel.Text(255), _panel.Text(254), _askSecond);
             return;
         }
-        string hint = _city?.CanSwitchHero == true ? "F2 / X  " + (venom ? "SPIDER-MAN" : "VENOM") + "     " : "";
+        string hint = _city?.CanSwitchHero == true ? "F2 / X  " + _city.NextRole.Title + "     " : "";
         if (_city?.Tokens != null) hint += "U / Y  TOKENS     ";
-        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, hint + "ESC  RESUME", venom, false);
+        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, hint + "ESC  RESUME", venom, false, gwen);
         _pause.Ask(null, "", "", false);
     }
 

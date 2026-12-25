@@ -21,12 +21,13 @@ public partial class PauseMenu : Page
         return dialog.GetNode<Control>("Yes").GetGlobalRect().HasPoint(point) ? 0 : dialog.GetNode<Control>("No").GetGlobalRect().HasPoint(point) ? 1 : -1;
     }
 
-    public void Show(string header, string[] choices, bool[] closed, int picked, string bar, bool venom, bool barred)
+    public void Show(string header, string[] choices, bool[] closed, int picked, string bar, bool venom, bool barred, bool gwen = false)
     {
         (_count, _barred) = (choices.Length, barred);
         Say(GetNode<Label>("Header"), header);
-        GetNode<Control>("SplashBack04").Visible = !venom;
+        GetNode<Control>("SplashBack04").Visible = !venom && !gwen;
         GetNode<Control>("SplashBackVenom").Visible = venom;
+        GetNode<Control>("SplashBackGwen").Visible = gwen;
         bool last = barred && picked == choices.Length;
         for (int i = 0; i < _rows.Length; ++i)
         {

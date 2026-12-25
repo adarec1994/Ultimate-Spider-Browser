@@ -365,7 +365,17 @@ public partial class OverheadMap : Control
         var page = Page();
         float height = _at.Y, shrink = height > Storey ? 1f - (height - Storey) * 0.0005f : 1f;
         bool dots = height > High;
-        void Stamp(string icon, Vector2 at, float size, Color? tint = null) => panel.Stamp(this, icon, at, page.X * size, page.Y * size, tint);
+        var guest = _city.Role.Guest ? _city.Role : null;
+        void Stamp(string icon, Vector2 at, float size, Color? tint = null)
+        {
+            if (guest != null && icon.EndsWith("_hero") && GuestFigure.Art(guest.Figure, icon.Contains("_2000_") ? "map_dot" : "map") is { } own)
+            {
+                DrawSetTransformMatrix(new Transform2D(page.X * size, page.Y * size, at));
+                DrawTexture(own, own.GetSize() * -0.5f, tint);
+                DrawSetTransformMatrix(Transform2D.Identity);
+            }
+            else panel.Stamp(this, icon, at, page.X * size, page.Y * size, tint);
+        }
         void Show(string icon, Vector3 place)
         {
             var at = _eye.UnprojectPosition(place);
@@ -399,9 +409,9 @@ public partial class OverheadMap : Control
                 var (icon, text, kind) = _lines[i];
                 bool chosen = i == _chosen;
                 float alpha = _shown[(int)kind] || kind == Kind.Hero ? 1f : Dim, y = 52f + 30f * i;
-                if (icon != "") Stamp("zm_icon_0500_" + icon, page * new Vector2(61f, y), chosen ? 1f : Small, new Color(1f, 1f, 1f, alpha));
+                if (icon != "") Stamp("zm_icon_0500_" + icon, page * new Vector2(61f, y), (chosen ? 1f : Small) * (kind == Kind.Hero && guest != null ? 0.7f : 1f), new Color(1f, 1f, 1f, alpha));
                 float size = chosen ? 1f : Shrunk;
-                var words = _hud.Body?.Lines(_hud.Words(text), 110f / size) ?? [];
+                var words = _hud.Body?.Lines(kind == Kind.Hero && guest != null ? guest.Title : _hud.Words(text), 110f / size) ?? [];
                 for (int j = 0; j < words.Count; ++j)
                     Write(page, words[j], new Vector2(84f, y + 14f * (j - 0.5f * (words.Count - 1))), size, new Color(chosen ? Lit : Idle, alpha), 0f);
             }

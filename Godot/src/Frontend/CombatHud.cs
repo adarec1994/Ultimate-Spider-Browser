@@ -117,6 +117,20 @@ public partial class CombatHud : Control
         return panel;
     }
 
+    private HudPanel? GuestPanel(Player.HeroRole role, string name)
+    {
+        string key = $"{role.Name}/{name}";
+        if (_panels.TryGetValue(key, out var panel)) return panel;
+        panel = HudPanel.Load(_assets, name);
+        if (panel != null && GuestFigure.Load(role.Figure) is { } figure)
+        {
+            panel.Refit("HG_hero_spiderman_icon", figure.GetMeta(GuestFigure.GaugeKey).As<Texture2D>());
+            panel.Refit("HG_hero_spiderman_icon_white", figure.GetMeta(GuestFigure.GaugeFlashKey).As<Texture2D>());
+            panel.Repaint("HG_hero_spiderman_back", figure.GetMeta(GuestFigure.TrimKey).AsColor());
+        }
+        return _panels[key] = panel;
+    }
+
     internal void Play(string sound)
     {
         if (_sounds.Sample(GameAssets.Hash(sound)) is not { Wave: { } wave } clip) return;
@@ -143,11 +157,12 @@ public partial class CombatHud : Control
             return;
         }
         bool venom = hero is Venom, peter = !venom && level == 5;
-        var gauge = Panel(venom ? "hg_hero_venom" : peter ? "hg_hero_peter" : Gauges[Math.Clamp(level, 0, 3)]);
+        var role = Player.HeroRole.Of(hero);
+        var gauge = role.Guest ? GuestPanel(role, Gauges[Math.Clamp(level, 0, 3)]) : Panel(venom ? "hg_hero_venom" : peter ? "hg_hero_peter" : Gauges[Math.Clamp(level, 0, 3)]);
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
-        _icon = $"HG_hero_{(venom ? "venom" : peter ? "peter" : "spiderman")}_icon_white";
+        _icon = $"HG_hero_{(venom ? "venom" : peter && !role.Guest ? "peter" : "spiderman")}_icon_white";
     }
 
     internal void Say(string text, float seconds, int look = 0)

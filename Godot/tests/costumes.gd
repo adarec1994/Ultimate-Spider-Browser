@@ -114,7 +114,7 @@ func _run() -> void:
     else:
         _check(false, "Switch to Venom failed")
     for expected in ["SpiderMan", "Venom"]:
-        _tap(KEY_F2)
+        _check(city.ChooseHero(expected), "Could not choose " + expected)
         await _wait_ticks(4)
         var player = city.get_node_or_null(expected)
         var suit: String = SPIDER[1] if expected == "SpiderMan" else VENOM[1]

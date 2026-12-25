@@ -13,16 +13,17 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroData
 {
-    internal static SpiderMan Create(GameAssets assets, bool venom = false)
+    internal static SpiderMan Create(GameAssets assets, HeroRole role)
     {
-        string name = venom ? "VENOM" : "ULTIMATE_SPIDERMAN";
+        bool venom = role.Symbiote;
+        string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
         if (!assets.TryGet(pack, out var actor)) throw new InvalidDataException("Missing " + pack);
         GameEntry Resource(uint type, string name) =>
             actor.Children.FirstOrDefault(e => e.Type == type && e.Hash == GameAssets.Hash(name))
             ?? throw new InvalidDataException($"Missing {name} (type {type}).");
 
-        var scene = GD.Load<PackedScene>(venom ? "res://src/Player/Venom.tscn" : "res://src/Player/SpiderMan.tscn");
+        var scene = GD.Load<PackedScene>(role.Scene);
         var body = scene.Instantiate<SpiderMan>();
         try
         {

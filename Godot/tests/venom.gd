@@ -246,7 +246,8 @@ func _run() -> void:
     await _combo(hero, KEY_Q, "Claw", 3)
     await _combo(hero, KEY_E, "Tentacle", 5)
     var last: Vector3 = hero.position
-    await _switch()
+    _check(city.ChooseHero("SpiderMan"), "Could not choose SpiderMan")
+    await _wait_ticks(2)
     var spider = city.get_node_or_null("SpiderMan")
     _check(spider != null and not city.has_node("Venom") and spider.position.distance_to(last) < 0.2
         and spider.Camera.current, "Failed to switch back in place")

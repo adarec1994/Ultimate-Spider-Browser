@@ -1,8 +1,9 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/Frontend/Ui/PauseMenu.cs" id="1"]
 [ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
 [ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+[ext_resource type="Texture2D" path="res://characters/spider_gwen/pause.res" id="4"]
 
 [sub_resource type="Animation" id="open"]
 resource_name = "open"
@@ -979,6 +980,18 @@ tracks/80/keys = {
 "update": 0,
 "values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
 }
+tracks/81/type = "value"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("SplashBackGwen:position")
+tracks/81/interp = 1
+tracks/81/loop_wrap = false
+tracks/81/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667, 0.2333, 0.3, 0.3667, 0.4333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-208, 103), Vector2(-109.44, 103), Vector2(72, 103), Vector2(12, 103), Vector2(42, 103), Vector2(22, 103), Vector2(32, 103)]
+}
 
 [sub_resource type="AnimationLibrary" id="Open_library"]
 _data = {
@@ -1297,6 +1310,18 @@ expand_mode = 1
 Art = "i_pm_venomhead"
 Part = Rect2(0.01, 0, 0.98, 0.99)
 pivot_offset = Vector2(93, 164)
+
+[node name="SplashBackGwen" type="TextureRect" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 32
+offset_top = 103
+offset_right = 218
+offset_bottom = 458
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+pivot_offset = Vector2(93, 177.5)
 
 [node name="SplashIcon" type="TextureRect" parent="."]
 layout_mode = 0

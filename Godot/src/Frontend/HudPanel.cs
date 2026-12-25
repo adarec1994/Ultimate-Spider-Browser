@@ -127,6 +127,29 @@ internal sealed class HudPanel
         _parts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
     }
 
+    internal void Refit(string name, Texture2D? art)
+    {
+        if (art == null || Find(name) is not { } part) return;
+        for (int i = 0; i < part.Pieces.Count; ++i) part.Pieces[i] = (part.Pieces[i].Shape, art);
+    }
+
+    internal void Repaint(string name, Color color)
+    {
+        if (Find(name) is not { } part) return;
+        for (int i = 0; i < part.Pieces.Count; ++i)
+        {
+            var (shape, art) = part.Pieces[i];
+            using var arrays = shape.SurfaceGetArrays(0);
+            var colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+            for (int k = 0; k < colors.Length; ++k) colors[k] = new Color(color * MathF.Max(colors[k].R, MathF.Max(colors[k].G, colors[k].B)), colors[k].A);
+            arrays[(int)Mesh.ArrayType.Color] = colors;
+            var painted = new ArrayMesh();
+            painted.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            part.Pieces[i] = (painted, art);
+        }
+        part.Plain = null;
+    }
+
     private static Color Argb(uint c) => Color.Color8((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(c >> 24));
 
     private static ArrayMesh Shape(Vector2[] points, Vector2[] uv, Color[] colors, int[] triangles)

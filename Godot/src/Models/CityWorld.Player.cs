@@ -10,12 +10,22 @@ public partial class CityWorld
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
     [Export] public bool StartAsVenom { get; set; }
     private SpiderMan? _hero;
-    internal bool IsVenom => _hero?.Name == "Venom";
+    internal bool IsVenom => _hero is Venom;
+    private HeroRole _webhead = HeroRole.Spider;
+    internal HeroRole Role => _hero is { } hero ? HeroRole.Of(hero) : _webhead;
+    internal HeroRole[] Roles => _runtime is { } assets ? Array.FindAll(HeroRole.All, r => r.Available(assets)) : [];
+    internal HeroRole NextRole => Roles is { Length: > 0 } roles ? roles[(Array.IndexOf(roles, Role) + 1) % roles.Length] : Role;
+    public string[] Roster => Array.ConvertAll(Roles, r => r.Name);
+    public string HeroName => Role.Name;
+    public string HeroTitle(string name) => HeroRole.Named(name)?.Title ?? "";
+    public Texture2D? HeroPortrait(string name) => HeroRole.Named(name) is not { } role ? null
+        : role.Guest ? GuestFigure.Portrait(role.Figure) : Picture(role.Symbiote ? "U_I_BIG_VENOM" : "U_I_BIG_SPIDEY");
+    public bool ChooseHero(string name) => HeroRole.Named(name) is { } role && ChooseHero(role);
     internal bool CanSwitchHero => _playing && _hero != null && Tokens?.Racing != true && (Story == null || Story.CanSwitch);
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true);
 
-    internal bool CanDress => _playing && _hero != null && _runtime != null;
+    internal bool CanDress => _playing && _hero != null && _runtime != null && !Role.Guest;
     internal HeroCostume Equipped => IsVenom ? _venomSuit : _spiderSuit;
     internal HeroCostume[] Costumes => (IsVenom ? HeroCostume.Venom : HeroCostume.Spider)
         .Where(s => s.Available(_runtime!)).ToArray();
@@ -24,8 +34,14 @@ public partial class CityWorld
 
     private void RestoreCostume(SpiderMan hero)
     {
-        var costume = hero.Name == "Venom" ? _venomSuit : _spiderSuit;
-        if (costume != HeroCostume.Default(hero.Name == "Venom"))
+        var role = HeroRole.Of(hero);
+        if (role.Guest)
+        {
+            GuestFigure.Dress(_runtime!, Rig(hero), role.Figure, role.Name);
+            return;
+        }
+        var costume = role.Symbiote ? _venomSuit : _spiderSuit;
+        if (costume != HeroCostume.Default(role.Symbiote))
             costume.Dress(_runtime!, Rig(hero));
     }
 
@@ -60,11 +76,11 @@ public partial class CityWorld
         try
         {
             var spawn = GetNode<Marker3D>("HeroSpawn").Position;
-            try { _hero = HeroData.Create(_runtime, StartAsVenom); }
+            try { _hero = HeroData.Create(_runtime, StartAsVenom ? HeroRole.Venom : _webhead); }
             catch (Exception e) when (StartAsVenom)
             {
                 GD.PushWarning($"[Venom] {e.Message} Falling back to Spider-Man.");
-                _hero = HeroData.Create(_runtime);
+                _hero = HeroData.Create(_runtime, HeroRole.Spider);
             }
             RestoreCostume(_hero);
             _hero.Position = spawn;
@@ -113,16 +129,23 @@ public partial class CityWorld
         }
     }
 
-    internal bool SwitchHero() => CanSwitchHero && (Story != null ? Story.ToggleHero() : SwitchHero(false));
+    internal bool SwitchHero() => ChooseHero(NextRole);
 
-    private bool SwitchHero(bool scripted)
+    internal bool ChooseHero(HeroRole role)
+    {
+        if (!CanSwitchHero || role == Role || !role.Available(_runtime!)) return false;
+        if (!role.Symbiote) _webhead = role;
+        return Story != null && role.Symbiote != IsVenom ? Story.ToggleHero() : SwitchHero(role, false);
+    }
+
+    private bool SwitchHero(HeroRole role, bool scripted)
     {
         if (_runtime == null || _hero == null) return false;
         var previous = _hero;
         SpiderMan? next = null;
         try
         {
-            next = HeroData.Create(_runtime, !IsVenom);
+            next = HeroData.Create(_runtime, role);
             RestoreCostume(next);
             next.ProcessMode = ProcessModeEnum.Disabled;
             next.Visible = false;
@@ -146,6 +169,7 @@ public partial class CityWorld
         previous.QueueFree();
         _hero = next;
         next.Frozen = previous.Frozen;
+        if (Story != null) next.Swing.SpeedLevel = _swingLevel;
         Tokens?.Bind(next);
         if (_playing || !scripted) SetPlayerMode(true);
         SetCityVolume(_musicGain, _effectsGain);
