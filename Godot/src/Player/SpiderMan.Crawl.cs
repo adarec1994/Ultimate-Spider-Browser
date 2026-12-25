@@ -43,7 +43,7 @@ public partial class SpiderMan
         }
     }
 
-    private bool Clings => !Deaf && Allows("crawl") && (Held(Key.F, Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.B));
+    private bool Clings => !Deaf && Allows("crawl") && (Held(Key.F, Key.Shift) || Binds.Down(JoyButton.B));
 
     internal bool Holds(Vector3 point, Vector3 normal) => Ray(point + normal * 0.1f, point - normal * 0.1f, BoxWorld.Smooth) == null;
 

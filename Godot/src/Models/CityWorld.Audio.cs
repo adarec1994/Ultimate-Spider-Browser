@@ -44,11 +44,11 @@ public partial class CityWorld
         _musicGain = music;
         _effectsGain = effects;
         Tokens?.SetVolume(effects);
-        if (_hero != null)
+        foreach (var body in new[] { _hero, Partner is { Alive: true } ally ? ally.Body : null })
         {
             foreach (var folder in new[] { "Web", "Foley" })
             {
-                if (_hero.GetNodeOrNull<Node>(folder) is not { } group) continue;
+                if (body?.GetNodeOrNull<Node>(folder) is not { } group) continue;
                 foreach (var child in group.GetChildren())
                     if (child is AudioStreamPlayer cue && cue.HasMeta("gain"))
                         SetGain(cue, effects * cue.GetMeta("gain").AsSingle());
@@ -92,6 +92,6 @@ public partial class CityWorld
             else _raceMusic.Stop();
         }
         SetGain(_raceMusic, _musicGain);
-        SetGain(_cityMusic, racing || Story is { Music: not "" } ? 0 : _musicGain);
+        SetGain(_cityMusic, racing || Tale is { Music: not "" } ? 0 : _musicGain);
     }
 }

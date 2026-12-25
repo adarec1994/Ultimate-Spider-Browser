@@ -24,7 +24,7 @@ public partial class CityWorld
         : role.Guest ? GuestFigure.Portrait(role.Figure) : Picture(role.Icon);
     public bool ChooseHero(string name) => HeroRole.Named(name) is { } role && ChooseHero(role);
     internal bool Unlocked => Story == null || Story.Finished || AllCharacters && OS.HasFeature("editor");
-    internal bool CanSwitchHero => _playing && _hero != null && Tokens?.Racing != true && (Story == null || Story.CanSwitch);
+    internal bool CanSwitchHero => !Visiting && _playing && _hero != null && Tokens?.Racing != true && (Story == null || Story.CanSwitch);
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0];
 
@@ -183,6 +183,8 @@ public partial class CityWorld
 
     public override void _Input(InputEvent input)
     {
+        if (Frontend.ChatBox.Writes) return;
+        input = Binds.Keys(input);
         if (Engine.IsEditorHint() || !Loaded || _hero == null || GetTree().Paused) return;
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F2 } && SwitchHero())
             GetViewport().SetInputAsHandled();

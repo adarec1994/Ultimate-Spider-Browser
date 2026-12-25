@@ -21,7 +21,7 @@ public partial class SpiderMan
     private Plight _plight;
     private float _sinceBlow = float.MaxValue;
     private Harm _lastHarm;
-    internal float Unhurt => _sinceBlow;
+    internal float Unhurt => Afar?.Unhurt ?? _sinceBlow;
     private Fall? _fall;
     private Ragdoll? _doll;
     private PoseFade? _fade;
@@ -32,7 +32,7 @@ public partial class SpiderMan
     internal Dictionary<uint, Attack> Moves { get; } = [];
     internal IReadOnlySet<uint> Unfelt { get; set; } = new HashSet<uint>();
     internal IReadOnlyDictionary<string, Fall> Limps { get; set; } = new Dictionary<string, Fall>();
-    internal Attack? CurrentAttack => _assault?.Attack;
+    internal Attack? CurrentAttack => Afar != null ? Afar.Blow : _assault?.Attack;
     public float HitPoints => Health.Points;
     public float MostHitPoints => Health.Most;
     public bool Stricken => _plight != Plight.None;
@@ -69,9 +69,10 @@ public partial class SpiderMan
     internal bool Suffer(in Blow blow, Vector3 momentum = default, PhysicsBody3D? off = null)
     {
         if (Down || RaceLocked || Health.Gone) return false;
+        if (Afar is { } far) return far.Struck?.Invoke(blow, momentum) == true;
         if (Avoids(blow) || Catches(blow, true)) return false;
         bool felt = blow.Count != 0 && _felt == blow.Count;
-        float damage = Health.Take(blow);
+        float damage = Health.Take(blow.Kind == Harm.Plain ? blow : blow with { Amount = blow.Amount * Coop.Fierce });
         if (blow.Amount > 0f && damage <= 0f) return false;
         (_sinceBlow, _lastHarm) = (0f, blow.Kind);
         if (damage > 0f)
@@ -102,7 +103,7 @@ public partial class SpiderMan
 
     internal bool Expects(in Blow blow, float soon)
     {
-        if (soon > Committed || Down || RaceLocked || Health.Gone || _felt == blow.Count) return false;
+        if (Afar != null || soon > Committed || Down || RaceLocked || Health.Gone || _felt == blow.Count) return false;
         if (Avoids(blow)) return true;
         if (Gives(blow)) _felt = blow.Count;
         return false;
@@ -352,7 +353,7 @@ public partial class SpiderMan
 
     internal bool Grip(Func<Transform3D?> spot, float difficulty, Action freed)
     {
-        if (Down || _plight != Plight.Held && !Drained && Kinds.GetValueOrDefault(Action) != HauledIn) return false;
+        if (Afar != null || Down || _plight != Plight.Held && !Drained && Kinds.GetValueOrDefault(Action) != HauledIn) return false;
         (_spot, _difficulty, _freed) = (spot, difficulty, freed);
         if (_plight == Plight.Held) return true;
         _caught = new Transform3D(Basis.LookingAt(Facing.Slide(Up).Normalized(), Up), GlobalPosition + RootOffset);

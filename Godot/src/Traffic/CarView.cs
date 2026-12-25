@@ -98,8 +98,12 @@ internal sealed partial class CarView : AnimatableBody3D
 
     private static readonly string[] Entering = ["CarA_GetIn_DF", "CarA_GetIn_PF"], Leaving = ["CarA_GetOut_DF", "CarA_GetOut_PF"];
 
+    public Action<int, bool>? Opening { get; set; }
+    public bool Flashes => _beacons.Count > 0;
+
     public void OpenDoor(int seat, bool entering)
     {
+        Opening?.Invoke(seat, entering);
         if (seat > 1 || _model.Swings == null || _model.Split(_style) is not { Shell: { } shell, Leaves: { Length: 2 } leaves }) return;
         _body.Mesh = shell;
         for (int i = 0; i < 2; ++i) (_doors[i].Mesh, _doors[i].Position, _doors[i].Visible) = (leaves[i].Mesh, leaves[i].Hinge, true);

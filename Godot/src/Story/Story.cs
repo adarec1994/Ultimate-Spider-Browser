@@ -65,6 +65,8 @@ public partial class Story : Node3D
         story._machine = new ScriptMachine(new ScriptVariables(shared.ReadBytes(1 << 20)), new ScriptVariables(saved.ReadBytes(1 << 20)));
         story._machine.Fixture = (_, name) => name == "CONTROLLER_1" ? story._controller : null;
         story._hero = new StoryHero(() => city.ActiveHero) { Name = "HERO" };
+        story._mate = new StoryMate(() => city.Mate) { Name = "MATE" };
+        story.Lead = story._hero;
         story._hoods = Neighborhoods.Load(assets);
         story._missions = new Missions(story);
         story.AddWorld();
@@ -127,6 +129,11 @@ public partial class Story : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (Echoes)
+        {
+            EchoOn(delta);
+            return;
+        }
         if (!Playing || !_city.Loaded || _city.ActiveHero == null) return;
         if (_screen == null && Hud is { } hud) _screen = StoryHud.Attach(_city, this, hud, hud.Assets);
         bool held = Hud?.Holding == true;
@@ -143,6 +150,7 @@ public partial class Story : Node3D
             _missions.Advance(step);
             AdvanceCars();
         }
+        _turns++;
         _machine.Advance(step);
         PlayScene(step);
         Sweep();
@@ -158,7 +166,7 @@ public partial class Story : Node3D
         {
             var trigger = _triggers[i];
             if (trigger.Gone || !trigger.Active) continue;
-            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(_hero) : [_hero];
+            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(_mate).Prepend(_hero) : [_hero, _mate];
             bool? enters = null;
             if (trigger.Again)
             {
@@ -170,13 +178,13 @@ public partial class Story : Node3D
                     if (inside == trigger.Inside.Contains(one)) continue;
                     if (inside) trigger.Inside.Add(one);
                     else trigger.Inside.Remove(one);
-                    (trigger.Last, enters) = (one, inside);
+                    (trigger.Last, enters) = (one == _mate ? _hero : one, inside);
                     break;
                 }
             }
             else if (who.FirstOrDefault(e => e.Valid && trigger.Holds(e.Place)) is { } first)
             {
-                trigger.Last = first;
+                trigger.Last = first == _mate ? _hero : first;
                 if (trigger.Inside.Count == 0) enters = trigger.Inside.Add(first);
             }
             else if (trigger.Inside.Count > 0)
@@ -200,7 +208,7 @@ public partial class Story : Node3D
     {
         for (int i = 0; i < Pad.Length; ++i)
         {
-            bool down = Input.IsPhysicalKeyPressed(Pad[i].Key) || Input.IsJoyButtonPressed(0, Pad[i].Button) ||
+            bool down = !Frontend.ChatBox.Writes && Binds.Down(Pad[i].Key) || Binds.Down(Pad[i].Button) ||
                 i == 3 && _city.Hero?.Controls.Swing > 0 || i == 4 && _city.Hero?.Controls.Shot > 0;
             if (down && !_down[i]) _machine.Raise(Pad[i].Event, _controller);
             _down[i] = down;
@@ -210,7 +218,7 @@ public partial class Story : Node3D
     public void Press(string button) => _machine.Raise($"script_controller::{button}_PRESSED", _controller);
     public void Raise(string name) => _machine.Raise(name);
     public void RaiseOn(string who, string name) => _machine.Raise(name, People.FirstOrDefault(p => p.Name.Equals(who, StringComparison.OrdinalIgnoreCase)));
-    public string MissionName => _missions.Current?.Script ?? "";
+    public string MissionName => Echoes ? _echoMission : _missions.Current?.Script ?? "";
     public string[] Missed() => [.. _machine.Missed];
     public string[] Threads() => _machine.Modules.SelectMany(m => m.Instances.Values.SelectMany(l => l.SelectMany(i => i.Threads.Select(t => $"{t.Where} of {t.Entry.Name}")))).ToArray();
     public string[] Sounding() => _sounds.Where(s => s.Status == 2).Select(s => s.Name).ToArray();
@@ -343,8 +351,9 @@ public partial class Story : Node3D
             _bringers.Remove(pack);
             _packs.Remove(pack);
         }
-        foreach (var stranger in _strangers.Values) _machine.Forget(stranger);
+        foreach (var stranger in _strangers.Values.Concat<StoryEntity>(_passers.Values)) _machine.Forget(stranger);
         _strangers.Clear();
+        _passers.Clear();
         Silence(module);
         Raze(module);
         Sweep();

@@ -64,6 +64,7 @@ internal sealed partial class StoryFilm : CanvasLayer
 
     public override void _Input(InputEvent input)
     {
+        if (ChatBox.Writes) return;
         if (Over) return;
         GetViewport().SetInputAsHandled();
         if (Ends(input)) End();

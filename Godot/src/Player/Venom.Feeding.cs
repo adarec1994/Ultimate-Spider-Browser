@@ -19,7 +19,7 @@ public partial class Venom
     public bool Feeding => CurrentAttack is { Grips: true };
     public int Drained { get; private set; }
 
-    protected override bool WebHeld => base.WebHeld || _feedHeld || !Deaf && (Input.IsPhysicalKeyPressed(Key.G) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder));
+    protected override bool WebHeld => base.WebHeld || _feedHeld || !Deaf && (Binds.Down(Key.G) || Binds.Down(JoyButton.LeftShoulder));
 
     public void HoldFeed(bool held)
     {
@@ -29,9 +29,11 @@ public partial class Venom
 
     public override void _Input(InputEvent input)
     {
-        bool press = input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder };
+        if (Frontend.ChatBox.Writes) return;
+        var read = Binds.Read(input);
+        bool press = read is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder };
         if (press && !Deaf && !Frozen && !RaceLocked && Tuning.Flag("loco_allow_web_splat", true)) Tap(MoveTree.Web);
-        if (Heaving && (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F or Key.Shift } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }))
+        if (Heaving && (read is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F or Key.Shift } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }))
         {
             Again();
             return;

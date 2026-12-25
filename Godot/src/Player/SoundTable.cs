@@ -22,6 +22,7 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
         internal readonly string Name = name;
         internal readonly Choice[] Choices = choices;
         private readonly List<Choice> _left = [];
+        internal Group With(Choice[] others) => new(Name, repeat, others);
 
         internal Choice? Pick(float roll)
         {
@@ -117,6 +118,12 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
             if (_foley.TryAdd(on, group) && other._groups.TryGetValue(group, out var sounds)) _groups.TryAdd(group, sounds);
     }
 
+    internal void Recast(Func<string, Choice[], Choice[]> cast)
+    {
+        foreach (var (key, group) in _groups.ToArray())
+            if (cast(group.Name, group.Choices) is var choices && choices != group.Choices) _groups[key] = group.With(choices);
+    }
+
     internal void Add(string name, params string[] samples) =>
         _groups[GameAssets.Hash(name)] = new Group(name, 1, Array.ConvertAll(samples, s => new Choice(GameAssets.Hash(s), 1f, 0.05f)));
 
@@ -129,6 +136,11 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
         foreach (string bank in banks) wave ??= MenuAudio.Read(mount, bank, sample, sample);
         return _clips[hash] = new Clip(wave ?? all.Read(sample), all.About(hash));
     }
+
+    internal IEnumerable<string> Lines() =>
+        from g in _groups.Values from c in g.Choices
+        let name = mount.HashNames.GetValueOrDefault(c.Sample, SoundBanks.Of(assets).Lent(c.Sample))
+        where SoundBanks.Of(assets).About(c.Sample).Kind != "SFX" && name != "" && !name.StartsWith("null", StringComparison.OrdinalIgnoreCase) select $"{g.Name}:{name}";
 
     internal bool Playable(Group group)
     {

@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Frontend;
 using SpiderBrowser.Models;
+using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using SpiderBrowser.Story;
 using System;
@@ -77,7 +78,7 @@ public partial class CityLife
     private void AdvanceBrawl()
     {
         Notice();
-        if (_city.ActiveHero?.Senses is { } sense && _people.Exists(p => p.Active && p.State == Step.Fighting && p.Fight.Warns && !p.Spared.Contains(CarPerson.Hero) &&
+        if (_city.ActiveHero?.Senses is { } sense && _people.Exists(p => p.Active && !p.Aside && p.State == Step.Fighting && p.Fight.Warns && !p.Spared.Contains(CarPerson.Hero) &&
             (p.Quarry == CarPerson.Hero || p.Quarry == null && Teams.Hostile(p.Fight.Team, HeroTeam)))) sense.Warn();
         if (_gang.Count == 0 || _gang.Exists(t => t.Active && !t.Fight.Finished && t.Fight.Stance != Stance.Eaten)) return;
         bool won = _gang.Exists(t => t.Active);
@@ -88,10 +89,10 @@ public partial class CityLife
     public int Brawling => _people.Count(p => p.Active && p.State == Step.Fighting && p.Fight.Standing);
 
     internal CarPerson? LastAttacker { get; private set; }
-    private string HeroTeam => _city.IsVenom ? "VENOM" : "SPIDERMAN";
-    private Foe? HeroFoe => _hero is { } hero && _city.ActiveHero is { Down: var down } player
+    private string HeroTeam => (_aside ? Him is Venom : _city.IsVenom) ? "VENOM" : "SPIDERMAN";
+    private Foe? HeroFoe => _hero is { } hero && Him is { Down: var down } player
         ? new Foe(hero, !down, GameSpace.ToGodot(player.Facing), GameSpace.ToGodot(player.Velocity), player.Wall != Vector3.Zero || player.Line == WebLine.Swing,
-            player.Wall == Vector3.Zero && !player.Mounted && !player.IsOnFloor(), player.Stricken) { Played = true, Blow = player.CurrentAttack, Limp = player.Limp, Unhurt = player.Unhurt, Points = player.HitPoints, Stature = player.RootOffset.Y, Swings = player.Line == WebLine.Swing } : null;
+            player.Wall == Vector3.Zero && !player.Aboard && !player.Grounded, player.Stricken) { Played = true, Blow = player.CurrentAttack, Limp = player.Limp, Unhurt = player.Unhurt, Points = player.HitPoints, Stature = player.RootOffset.Y, Swings = player.Line == WebLine.Swing } : null;
 
     private const string Played = "HERO";
 
@@ -177,6 +178,7 @@ public partial class CityLife
 
     void IBrawlWorld.Holds(Brawler who, bool held)
     {
+        if (_aside) return;
         SpiderMan.Deaf = held;
         if (held) _city.ActiveHero?.Hush();
     }
@@ -205,7 +207,7 @@ public partial class CityLife
         Whose(who)?.Heard?.Invoke("SUBDUED");
     }
 
-    private object Prey(CarPerson person) => person.Quarry as CarPerson ?? Meant(person) ?? CarPerson.Hero;
+    private object Prey(CarPerson person) => person.Quarry as CarPerson ?? Meant(person) ?? Token;
     private Vector3 PlaceOf(object prey) => prey is CarPerson person ? person.Position : _hero ?? Vector3.Zero;
 
     bool IBrawlWorld.MayAttack(Brawler who)
@@ -213,9 +215,9 @@ public partial class CityLife
         const float Nearer = 3f;
         if (Whose(who) is not { } person || person.Body.Role == Cast.Cop && who.Mind == null || _turns.Exists(t => t.Holder == person)) return true;
         var prey = Prey(person);
-        if (_turns.Count(t => t.Begun && t.Against == prey) >= (int)who.Moves.Number("max_redeemed_attack_tokens", 1f)) return false;
+        if (_turns.Count(t => t.Begun && t.Against == prey) >= Coop.More((int)who.Moves.Number("max_redeemed_attack_tokens", 1f))) return false;
         var place = PlaceOf(prey);
-        int most = Math.Max(1, (int)who.Moves.Number("max_acquired_attack_tokens", 1f));
+        int most = Coop.More(Math.Max(1, (int)who.Moves.Number("max_acquired_attack_tokens", 1f)));
         var waiting = _turns.Where(t => !t.Begun && t.Against == prey).OrderBy(t => t.Holder.Position.DistanceSquaredTo(place)).ToArray();
         if (waiting.Length >= most)
         {
@@ -231,7 +233,7 @@ public partial class CityLife
     void IBrawlWorld.Begins(Brawler who)
     {
         if (_turns.Find(t => t.Holder.Fight == who) is not { Begun: false } mine) return;
-        (mine.Begun, mine.Left) = (true, who.Moves.Number("attack_token_release_time", 6f));
+        (mine.Begun, mine.Left) = (true, who.Moves.Number("attack_token_release_time", 6f) / Coop.Fierce);
         _turns.RemoveAll(t => !t.Begun && t.Against == mine.Against);
     }
 
@@ -256,20 +258,23 @@ public partial class CityLife
             float distance = gap.Length();
             if (distance < 0.9f) push += (distance > 0.01f ? gap / distance : new Vector3(1f, 0f, 0f) * (first ? 1f : -1f)) * (0.9f - distance) * 0.2f;
         }
-        if (_hero is { } hero && me?.Ignores.Contains(CarPerson.Hero) != true && _city.ActiveHero is { Mounted: false, Taken: false } && MathF.Abs(hero.Y - who.Position.Y) < 1.6f)
+        bool aside = _aside;
+        foreach (bool side in Sides)
         {
+            _aside = side;
+            if (_hero is not { } hero || me?.Ignores.Contains(CarPerson.Hero) == true || Him is not { Aboard: false, Taken: false } || MathF.Abs(hero.Y - who.Position.Y) >= 1.6f) continue;
             var gap = new Vector3(who.Position.X - hero.X, 0f, who.Position.Z - hero.Z);
             float distance = gap.Length();
             if (distance < 0.8f) push += (distance > 0.01f ? gap / distance : -who.Forward) * (0.8f - distance) * 0.5f;
         }
+        _aside = aside;
         return push;
     }
 
     void IBrawlWorld.Says(Brawler who, string cue)
     {
-        if (Whose(who) is not { } person || Flat(who.Position - _eye) > 2500f) return;
-        person.Body.Mouth.Gain = _gain;
-        if (person.Body.Mouth.Say(_voices, cue.ToLowerInvariant() == "thug_tdmg" ? "thug_hit" : cue, true)) Voices++;
+        if (Whose(who) is not { } person || Apart(who.Position) > 2500f) return;
+        Talk(person.Body, cue.ToLowerInvariant() == "thug_tdmg" ? "thug_hit" : cue);
     }
 
     void IBrawlWorld.Daunts(Brawler who, Fright what, float share)
@@ -320,7 +325,16 @@ public partial class CityLife
 
     private Speaker? FightSound(PersonModel body, string group, Vector3 at, Arm? with = null, string surface = "", float loud = 1f)
     {
-        if (Flat(at - _eye) > 3000f) return null;
+        if (Apart(at) > 3000f) return null;
+        Tell(News.Noise, to =>
+        {
+            to.Write((ushort)body.Tag);
+            to.Write(group);
+            to.Point(at);
+            to.Write((sbyte)(with == null ? -1 : Array.IndexOf(body.Arms, with)));
+            to.Write(surface);
+            to.Small(loud);
+        });
         string key = with == null ? body.Pack : body.Pack + '/' + with.Name;
         if (!_fightSounds.TryGetValue(key, out var bank))
         {
@@ -354,7 +368,7 @@ public partial class CityLife
             (MathF.Abs(MathF.Sqrt(Flat(way)) - attack.Apart) >= attack.Slack || MathF.Abs(way.Y) >= attack.Slack)) return true;
         var blow = new Blow(attack.Damage, Harm.Directed, way, attack.Reaction, attack.Dodge, attack.Radius, By: attack) { Count = who.Count };
         if ((person.Quarry as CarPerson ?? Meant(person)) is { } other) return ((IMark)other).Around && other.Fight.Expects(blow, soon);
-        return _city.ActiveHero is { } hero && _hero != null && hero.Expects(blow with { Way = GameSpace.ToGodot(way) }, soon);
+        return Him is { } hero && _hero != null && hero.Expects(blow with { Way = GameSpace.ToGodot(way) }, soon);
     }
 
     bool IBrawlWorld.Strikes(Brawler who, Attack attack, HashSet<object> touched)
@@ -363,7 +377,7 @@ public partial class CityLife
         if (person.Body.Muzzle(0) is { } tip) Burst(person.Body, "fx_taserspark", tip);
         if (((IBrawlWorld)this).FoeOf(who) is not { } foe) return false;
         var way = foe.Position - who.Position;
-        bool held = who.Clasps || attack.Grips && _city.ActiveHero is { Effort: not null };
+        bool held = who.Clasps || attack.Grips && Him is { Effort: not null };
         float apart = MathF.Sqrt(Flat(way));
         bool aimed = attack.Approach is Approach.Step or Approach.Leap or Approach.Bounce;
         if (held) { }
@@ -372,7 +386,7 @@ public partial class CityLife
         if (person.Quarry is Walker prey) return Bites(person, attack, prey);
         var victim = person.Quarry as CarPerson ?? Meant(person);
         if (!Lands(person, attack, foe.Position, victim, who.Count)) return false;
-        touched.Add(victim ?? CarPerson.Hero);
+        touched.Add(victim ?? Token);
         return true;
     }
 
@@ -398,7 +412,7 @@ public partial class CityLife
         var who = person.Fight;
         var blow = new Blow(count != 0 ? MathF.Truncate(attack.Damage) : attack.Damage, Harm.Directed, way, attack.Reaction, attack.Dodge, attack.Radius) { Count = count };
         if (victim is { } other) return other.Hit(blow with { By = count != 0 ? attack : null }, attack.Name);
-        if (_city.ActiveHero is not { } hero || _hero == null || !hero.Suffer(blow with { Way = GameSpace.ToGodot(way) })) return false;
+        if (Him is not { } hero || _hero == null || !hero.Suffer(blow with { Way = GameSpace.ToGodot(way) })) return false;
         LastAttacker = person;
         EmitSignal(SignalName.HeroHit, attack.Damage, GameSpace.ToGodot(who.Position));
         return !attack.Grips || hero.Down || hero.Grip(() => Clutches(person), person.Fight.Moves.Number("feed_test_difficulty", 1f), who.LoseGrip);
@@ -421,13 +435,18 @@ public partial class CityLife
         }
         bool Touches(Vector3 at, float girth = Girth) => points.Exists(p => p.DistanceSquaredTo(at) < (attack.Radius + girth) * (attack.Radius + girth));
         bool landed = false;
-        if (_hero is { } hero && !touched.Contains(CarPerson.Hero) && Teams.Hostile(who.Team, HeroTeam) && !person.Spared.Contains(CarPerson.Hero) &&
-            _city.ActiveHero is { Down: false, Mounted: false } struck && Touches(hero, struck is Venom ? Stout : Girth))
+        bool aside = _aside;
+        object prey = Prey(person);
+        foreach (bool side in Sides)
         {
-            touched.Add(CarPerson.Hero);
-            if (Prey(person) == CarPerson.Hero) who.Meets();
+            _aside = side;
+            if (_hero is not { } hero || touched.Contains(Token) || !Teams.Hostile(who.Team, HeroTeam) || person.Spared.Contains(CarPerson.Hero) ||
+                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck is Venom ? Stout : Girth)) continue;
+            touched.Add(Token);
+            if (prey == Token) who.Meets();
             landed |= Lands(person, attack, hero, null);
         }
+        _aside = aside;
         foreach (var other in _people)
         {
             if (other == person || !other.Active || other.Hidden || other.State != Step.Fighting || other.Fight.Asleep || other.Fight.Stance == Stance.Eaten ||
@@ -452,7 +471,7 @@ public partial class CityLife
         if (person.Fight.Move?.Signals.LastOrDefault(s => s.Is("ATTACK_IMPACT_SOUND")) is { } sound)
         {
             FightSound(person.Body, sound.Arg(0), at);
-            string surface = victim != null ? ((IMark)victim).Surface : _city.ActiveHero?.Impacts?.Surface ?? "DEFAULT";
+            string surface = victim != null ? ((IMark)victim).Surface : Him?.Impacts?.Surface ?? "DEFAULT";
             FightSound(person.Body, "ATTACK_IMPACT", at, surface: surface, loud: Impacts.Loudness(sound.Arg(1)));
         }
         Flash(person.Body.Moves.Impacts, Impacts.Lands, person.Body.Limb(person.Fight.Limb) ?? GameSpace.ToGodot(at));
@@ -480,8 +499,16 @@ public partial class CityLife
         return true;
     }
 
-    private GameEffect? Burst(PersonModel body, string name, Vector3 at, Vector3? way = null)
+    private GameEffect? Burst(PersonModel body, string name, Vector3 at, Vector3? way = null, float left = 0f)
     {
+        if (name != "") Tell(News.Burst, to =>
+        {
+            to.Write((ushort)body.Tag);
+            to.Write(name);
+            to.Point(at);
+            to.Way(way ?? Vector3.Zero);
+            to.Small(left);
+        });
         return name != "" && _assets.TryGet($"game://packs/pc/{body.Pack}.PCPACK", out var pack) ? Burst(pack, name, at, way) : null;
     }
 
@@ -497,9 +524,9 @@ public partial class CityLife
 
     private void Notice()
     {
-        if (_hero is not { } hero) return;
+        if (_ours is not { } hero) return;
         foreach (var person in _people)
-            if (person is { Active: true, Scripted: false, Marked: false, Body.Role: Cast.Thug } && person.Position.DistanceSquaredTo(hero) < BarRange * BarRange) person.Marked = true;
+            if (person is { Active: true, Scripted: false, Marked: false, Body.Role: Cast.Thug } && Nearness(person.Position, hero) < BarRange * BarRange) person.Marked = true;
     }
 
     private IEnumerable<CarPerson> Noted => _people.Where(p => p is { Active: true, Scripted: false, Marked: true, Hidden: false, Fight: { Finished: false, Stance: not (Stance.Eaten or Stance.Cuffed) } });

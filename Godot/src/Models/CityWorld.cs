@@ -106,12 +106,7 @@ public partial class CityWorld : Node3D
         if (Engine.IsEditorHint()) GameModel.Changed += Reload;
         else if (_runtime == null)
         {
-            var args = OS.GetCmdlineUserArgs();
-            int option = Array.IndexOf(args, "--usm-dir");
-            using var cfg = new ConfigFile();
-            cfg.Load("res://.godot/editor/project_metadata.cfg");
-            string path = option >= 0 && option+1 < args.Length ? args[option+1]
-                : cfg.GetValue("usm_mount", "game_directory", "").AsString();
+            string path = GameFolder.Find();
             if (path.Length == 0) GD.PushWarning("[NYC] Select the game in the editor or pass -- --usm-dir <path>.");
             else
             {

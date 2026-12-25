@@ -9,13 +9,15 @@ namespace SpiderBrowser.Player;
 
 internal sealed record HeroCostume(int Label, string Pack, string Icon)
 {
+    private static readonly Color Charcoal = new("1d1d22");
+
     internal static readonly HeroCostume[] Spider =
     [
         new(366, "ARACHNO_MAN_COSTUME", "U_I_BIG_ARACHNOMAN"),
         new(367, "PETER_PARKER_COSTUME", "U_I_BIG_PETERPARKER"),
         new(368, "PETER_HOODED_COSTUME", "U_I_BIG_PPHOODIE"),
         new(369, "ULTIMATE_SPIDERMAN", "U_I_BIG_SPIDEY"),
-        new(370, "USM_BLACKSUIT_COSTUME", "U_I_BIG_SPIDEYBLACK"),
+        new(370, "USM_BLACKSUIT_COSTUME", "U_I_BIG_SPIDEYBLACK") { Webs = Charcoal },
         new(371, "USM_WRESTLING_COSTUME", "U_I_BIG_SPIDEYWRES2")
     ];
     internal static readonly HeroCostume[] Venom =
@@ -27,11 +29,13 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
     [
         new(0, "SPIDER_GWEN", "") { Figure = "res://characters/spider_gwen/original.res", Title = "SPIDER-GWEN" },
         new(0, "INTO_THE_SPIDER_GWEN", "") { Figure = "res://characters/spider_gwen/spider_gwen.res", Title = "INTO THE SPIDERVERSE" },
-        new(0, "GWENOM", "") { Figure = "res://characters/spider_gwen/gwenom.res", Title = "GWENOM" }
+        new(0, "GWEN_STACY", "") { Figure = "res://characters/spider_gwen/gwen_stacy.res", Title = "GWEN STACY" },
+        new(0, "GWENOM", "") { Figure = "res://characters/spider_gwen/gwenom.res", Title = "GWENOM", Webs = Charcoal }
     ];
 
     internal string Figure { get; init; } = "";
     internal string Title { get; init; } = "";
+    internal Color Webs { get; init; } = Colors.White;
 
     internal static HeroCostume Default(bool venom) => venom ? Venom[0] : Spider[3];
 
@@ -46,6 +50,7 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
 
     internal void Dress(GameAssets assets, Skeleton3D live)
     {
+        if (live.GetParent()?.GetParent() is SpiderMan hero) hero.GetNodeOrNull<WebStrand>("Web")?.Paint(Webs);
         if (Figure.Length > 0)
         {
             GuestFigure.Dress(assets, live, Figure, Pack);

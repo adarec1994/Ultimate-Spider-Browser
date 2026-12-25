@@ -88,7 +88,7 @@ public partial class CityLife
         view.Fit(new CarSounds(known.Sounds, _voices, _random));
         AddChild(view);
         view.Restyle(_random);
-        var ride = new Ride(car, view);
+        var ride = new Ride(car, view) { Tag = ++_tags, Kind = (System.IO.Path.GetFileNameWithoutExtension(pack.Name).ToUpperInvariant(), name) };
         _cars.Add(ride);
         return ride;
     }
@@ -98,6 +98,7 @@ public partial class CityLife
         foreach (var person in ride.Seats)
             if (person is { Scripted: false }) person.Remove();
         Withdraw(ride);
+        if (_described.Remove(ride.Tag)) Parts(ride.Tag);
         _cars.Remove(ride);
         ride.View.QueueFree();
     }
@@ -113,13 +114,14 @@ public partial class CityLife
 
     internal int NumberOf(Ride ride) => _cars.IndexOf(ride);
     internal IEnumerable<Ride> CarsAround(Vector3 at, float radius) => _cars.Where(c => c.Car.Active && c.Car.Position.DistanceTo(at) <= radius);
+    internal IEnumerable<IMark> PeopleAround(Vector3 at, float radius) =>
+        _walkers.Where(w => w.Edible && w.Position.DistanceTo(at) <= radius).Concat<IMark>(_people.Where(p => !p.Scripted && ((IMark)p).Around && p.Position.DistanceTo(at) <= radius));
     internal void HurtCar(Ride ride, float damage) => Hurt(ride, (int)MathF.Ceiling(damage), ride.Car.Position);
     internal float HeightOf(Ride ride) => -ride.View.Bounds.Position.Y;
 
     internal void Speak(CarPerson person, string cue)
     {
-        person.Body.Mouth.Gain = _gain;
-        if (person.Body.Mouth.Say(_voices, cue, true)) Voices++;
+        Talk(person.Body, cue);
     }
 
     internal void Fix(CarPerson? target) => _fixed = target;

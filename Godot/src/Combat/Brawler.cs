@@ -143,6 +143,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
     private const float Cuffed = 15f;
     private float SleepTime => Arrested ? MathF.Max(8f, 4f * moves.OutFor) : moves.OutFor < 0f ? float.MaxValue : moves.OutFor;
 
+    internal float Fierce => Coop.On && Teams.Hostile(Team, "SPIDERMAN") ? Coop.Harder : 1f;
     private float _clock, _time, _rest, _patience, _watched, _battered, _guard, _haul, _rope;
     private Attack? _attack;
     public Vector3 AimsAt { get; private set; } = Vector3.Back;
@@ -157,6 +158,14 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
     private float Rest => moves.Habits.Find(h => h.Attack == _attack)?.Pause ?? moves.Recovery;
 
     private static Vector3 Level(Vector3 v) => new(v.X, 0f, v.Z);
+
+    private bool _warned;
+
+    public void Mirror(Stance stance, Vector3 position, Vector3 forward, bool loops, bool webbed, bool tied, bool asleep, bool warns, float points, float most)
+    {
+        (Stance, Position, Forward, Loops, Webbed, Asleep, _warned) = (stance, position, forward, loops, webbed, asleep, warns);
+        Health.Mirror(points, most, tied);
+    }
 
     public void Place(Vector3 position, Vector3 forward)
     {
@@ -680,7 +689,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         _spent += dt;
         _shaken += dt;
         _striking += dt;
-        _rest -= dt;
+        _rest -= dt * Fierce;
         _watched -= dt;
         _battered -= dt;
         _guard -= dt;

@@ -164,6 +164,35 @@ public sealed partial class BoxWorld : Node3D
         _props.Clear();
     }
 
+    internal Vector3? Escape(Vector3 at, float radius, float half)
+    {
+        const float Clear = 0.02f;
+        static bool Holds(in Box box, Vector3 place)
+        {
+            var local = box.Axes.Transposed() * (place - box.Centre);
+            return MathF.Abs(local.X) < box.Half.X && MathF.Abs(local.Y) < box.Half.Y && MathF.Abs(local.Z) < box.Half.Z;
+        }
+        var near = new List<Box>();
+        foreach (var (district, area) in _districts)
+            if (!_away.Contains(district) && area.Grow(1f).HasPoint(at))
+                near.AddRange(_boxes[district].FindAll(b => b.Centre.DistanceTo(at) <= b.Half.Length() + 2f * half));
+        Vector3? best = null;
+        float least = float.MaxValue;
+        foreach (var box in near)
+        {
+            if (!Holds(box, at)) continue;
+            for (int i = 0; i < 6; ++i)
+            {
+                var axis = (i & 1) == 0 ? box.Axes[i >> 1] : -box.Axes[i >> 1];
+                if (axis.Y < -0.5f) continue;
+                float way = box.Half[i >> 1] - (at - box.Centre).Dot(axis) + Mathf.Lerp(radius, half, MathF.Abs(axis.Y)) + Clear;
+                var spot = at + axis * way;
+                if (way < least && !near.Exists(b => Holds(b, spot))) (best, least) = (spot, way);
+            }
+        }
+        return best;
+    }
+
     internal bool Built(PhysicsBody3D body) => _sides.ContainsKey(body.GetInstanceId());
 
     private static Vector3 Mirror(Vector3 v) => v with { Z = -v.Z };

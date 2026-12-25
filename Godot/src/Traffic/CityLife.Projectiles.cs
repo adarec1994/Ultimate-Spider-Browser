@@ -21,7 +21,8 @@ public partial class CityLife
         public Vector3 Place, Speed, Goal;
         public Vector3 Stray { get; init; }
         public float Time, Life;
-        public bool Gone;
+        public bool Gone, Aside;
+        public int Tag { get; init; }
     }
 
     private const float MostLead = 0.75f, Thick = 0.25f;
@@ -42,7 +43,7 @@ public partial class CityLife
         var shot = new Shot
         {
             Arm = arm, By = thrower, Attack = attack, Look = look, Target = thrower.Quarry as CarPerson ?? Meant(thrower), Place = from, Speed = what.Aim(from, goal), Goal = goal, Stray = stray,
-            Life = what.Life + Swing(what.LifeStray)
+            Life = what.Life + Swing(what.LifeStray), Aside = _aside, Tag = ++_tags
         };
         _shots.Add(shot);
         Turn(shot);
@@ -97,6 +98,7 @@ public partial class CityLife
         {
             var shot = _shots[i];
             if (!shot.Gone) Fly(shot, dt);
+            _aside = false;
             if (!shot.Gone) continue;
             shot.Look.QueueFree();
             _shots.RemoveAt(i);
@@ -106,8 +108,9 @@ public partial class CityLife
     private void Fly(Shot shot, float dt)
     {
         var what = shot.What;
+        _aside = shot.Aside && _theirs != null;
         shot.Time += dt;
-        Foe? meant = shot.Target is { } marked ? marked.Active ? Seen(marked) : null : _city.ActiveHero is { Down: false } ? HeroFoe : null;
+        Foe? meant = shot.Target is { } marked ? marked.Active ? Seen(marked) : null : Him is { Down: false } ? HeroFoe : null;
         Vector3? hips = meant?.Position;
         if (what.Flags.HasFlag(Manner.Driven))
         {
@@ -164,7 +167,18 @@ public partial class CityLife
             at = points[0];
             return points[0].DistanceTo(points[1]) <= wide + Thick;
         }
-        if (_hero is { } he && _city.ActiveHero is { Down: false } && Teams.Hostile(shot.By.Fight.Team, HeroTeam) && Runs(he, 0.45f, out var spot)) return (null, true, spot);
+        Vector3 spot;
+        bool aside = _aside;
+        foreach (bool side in Sides)
+        {
+            _aside = side;
+            if (_hero is { } he && Him is { Down: false } && Teams.Hostile(shot.By.Fight.Team, HeroTeam) && Runs(he, 0.45f, out spot))
+            {
+                shot.Aside = side;
+                return (null, true, spot);
+            }
+        }
+        _aside = aside;
         foreach (var other in _people)
             if (other != shot.By && other.Active && !other.Hidden && !other.InsideCar && other.Fight.Standing && !other.Fight.Asleep && Teams.Hostile(shot.By.Fight.Team, other.Fight.Team) &&
                 Runs(other.Position, 0.5f, out spot)) return (other, false, spot);
@@ -196,15 +210,15 @@ public partial class CityLife
             if (way.LengthSquared() < 0.01f) way = shot.Speed;
             return new Blow(what.Damage * (direct ? what.Direct : 1f), kind, way, attack.Reaction, attack.Dodge, what.Radius);
         }
-        if (_hero is { } he && _city.ActiveHero is { } him && Teams.Hostile(by.Fight.Team, HeroTeam) && (hero || he.DistanceTo(at) <= what.Radius))
+        EachSide(() =>
         {
-            var blow = Of(he, hero);
-            if (him.Suffer(blow with { Way = GameSpace.ToGodot(blow.Way) }))
-            {
-                LastAttacker = by;
-                EmitSignal(SignalName.HeroHit, blow.Amount, GameSpace.ToGodot(at));
-            }
-        }
+            bool direct = hero && _aside == shot.Aside;
+            if (_hero is not { } he || Him is not { } him || !Teams.Hostile(by.Fight.Team, HeroTeam) || !direct && he.DistanceTo(at) > what.Radius) return;
+            var blow = Of(he, direct);
+            if (!him.Suffer(blow with { Way = GameSpace.ToGodot(blow.Way) })) return;
+            LastAttacker = by;
+            EmitSignal(SignalName.HeroHit, blow.Amount, GameSpace.ToGodot(at));
+        });
         foreach (var other in _people.ToArray())
             if (other != by && other.Active && (other == victim || other.Position.DistanceTo(at) <= what.Radius && Teams.Hostile(by.Fight.Team, other.Fight.Team))) other.Hit(Of(other.Position, other == victim), attack.Name);
         if (what.Radius > 0f && what.Damage > 0f)

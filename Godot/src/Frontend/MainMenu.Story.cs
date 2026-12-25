@@ -9,9 +9,9 @@ namespace SpiderBrowser.Frontend;
 
 public partial class MainMenu
 {
-    private enum Row { Goals, Save, Load, Options, Messages, Unlockables, Credits, Leave, Switch, Resume }
-    private enum Ask { None, LeaveMission, SeeUnlockables, Overwrite, LoadOver, NewGame, FreeRoam, Told }
-    private enum Entry { Continue, NewGame, FreeRoam, Load, Credits, Options, Quit }
+    private enum Row { Goals, Save, Load, Options, Messages, Unlockables, Credits, Leave, Switch, Online, Resume }
+    private enum Ask { None, LeaveMission, SeeUnlockables, Overwrite, LoadOver, NewGame, FreeRoam, Told, Join, Notice }
+    private enum Entry { Continue, NewGame, FreeRoam, Load, Online, Credits, Options, Quit }
     private readonly Entry[] _entries = [.. Enum.GetValues<Entry>().Where(e => e != Entry.FreeRoam || OS.HasFeature("editor"))];
     private int At(Entry entry) => Array.IndexOf(_entries, entry);
 
@@ -56,11 +56,11 @@ public partial class MainMenu
 
     private string[] StoryRows(Story.Story story)
     {
-        _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave, Row.Switch, Row.Resume];
+        _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave, Row.Switch, Row.Online, Row.Resume];
         return Array.ConvertAll(_rows, r => r switch
         {
             Row.Goals => _panel.Text(275), Row.Save => _panel.Text(260), Row.Load => _panel.Text(258), Row.Options => _panel.Text(259), Row.Messages => _panel.Text(273),
-            Row.Unlockables => _panel.Text(263), Row.Credits => _panel.Text(297), Row.Leave => _panel.Text(story.MayAbort ? 265 : 266), Row.Switch => SelectCharacter, _ => ResumeText
+            Row.Unlockables => _panel.Text(263), Row.Credits => _panel.Text(297), Row.Leave => _panel.Text(story.MayAbort ? 265 : 266), Row.Switch => SelectCharacter, Row.Online => Together, _ => ResumeText
         });
     }
 
@@ -108,6 +108,7 @@ public partial class MainMenu
                     case Row.Leave when story.MayAbort: Question(Ask.LeaveMission, true); break;
                     case Row.Leave: ReturnFromCity(); break;
                     case Row.Switch: OpenCharacters(); break;
+                    case Row.Online: OpenOnline(); break;
                     default: PlayCity(false); break;
                 }
                 return true;
@@ -142,7 +143,7 @@ public partial class MainMenu
         if (_ask != Ask.None)
         {
             Sound("FE_MM_BACK");
-            if (_ask == Ask.Told) Answered();
+            if (Telling) Answered();
             else _ask = Ask.None;
             Refresh();
             return true;
@@ -173,7 +174,7 @@ public partial class MainMenu
             return;
         }
         Refresh();
-        if (no) return;
+        if (ask == Ask.Notice || no) return;
         switch (ask)
         {
             case Ask.LeaveMission:
@@ -188,6 +189,7 @@ public partial class MainMenu
             case Ask.LoadOver: Begin(_slots[_selection]); break;
             case Ask.NewGame: Begin(null); break;
             case Ask.FreeRoam: Roam(); break;
+            case Ask.Join: _afterwards?.Invoke(); break;
         }
     }
 
@@ -222,7 +224,7 @@ public partial class MainMenu
         PlayCity(true);
     }
 
-    private bool Boxed => _ask is Ask.Overwrite or Ask.LoadOver or Ask.NewGame or Ask.FreeRoam or Ask.Told;
+    private bool Boxed => _ask is Ask.Overwrite or Ask.LoadOver or Ask.NewGame or Ask.FreeRoam or Ask.Told or Ask.Join or Ask.Notice;
 
     private void Print(string text, Vector2 at, float scale, Color color, bool title = false, int side = 0, int up = 0, float width = 0f, float step = 0f)
     {

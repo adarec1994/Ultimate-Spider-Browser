@@ -93,12 +93,12 @@ internal sealed partial class Mind
     public static string Of(string part, string name) => part.ToLowerInvariant() is Puppet or Flying or Humming ? $"{part.ToLowerInvariant()}.{name}" : name;
     public bool Hums => _set.GetValueOrDefault(Humming + ".enabled") is not (0f or 0);
 
-    public float Number(string name, float fallback = 0f) => _set.GetValueOrDefault(name) switch
+    public float Number(string name, float fallback = 0f) => Coop.Sooner(name, _set.GetValueOrDefault(name) switch
     {
         float real => real,
         int whole => whole,
         _ => Body.Moves.Number(name, fallback)
-    };
+    });
 
     private Vector3? Point(string name) => _set.GetValueOrDefault(name) as Vector3?;
     public Vector3? Errand => Point(Puppet + ".goto_destination");
@@ -565,7 +565,7 @@ internal sealed partial class Mind
         public override void Begin()
         {
             bool thinks = State.Settings.Keys.Count(k => k.StartsWith("to_state_on_", StringComparison.Ordinal)) > 1;
-            _wait = thinks ? Mind.Number("time_to_attack", Body.Moves.Recovery) * (0.6f + 0.8f * Mind.Chance) : 0f;
+            _wait = thinks ? Mind.Number("time_to_attack", Body.Moves.Recovery) * (0.6f + 0.8f * Mind.Chance) / (Mind._set.ContainsKey("time_to_attack") ? 1f : Body.Fierce) : 0f;
             _acted = false;
         }
 

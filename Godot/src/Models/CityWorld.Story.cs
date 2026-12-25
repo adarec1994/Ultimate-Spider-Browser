@@ -10,6 +10,12 @@ public partial class CityWorld
 {
     [Export] public bool StoryMode { get; set; }
     public Story.Story? Story { get; private set; }
+    internal Story.Story? Echo { get; private set; }
+    internal Story.Story? Tale => Story ?? Echo;
+    public string EchoedMission => Echo?.MissionName ?? "";
+    public string EchoedScene => Echo?.Scene ?? "";
+    public string[] EchoedThings => Echo?.Things() ?? [];
+    public Vector3[] EchoedMarks => Echo?.Marks() ?? [];
     public SpiderMan? Hero => ActiveHero;
     internal Story.SavedGame? Resume { get; set; }
 
@@ -32,7 +38,7 @@ public partial class CityWorld
 
     private void BuildStory(GameAssets assets)
     {
-        if (!TellsStory || _hero == null) return;
+        if (!TellsStory || _hero == null || Visiting) return;
         try { Story = SpiderBrowser.Story.Story.Create(this, assets); }
         catch (Exception e)
         {
@@ -99,6 +105,7 @@ public partial class CityWorld
     internal void Teleport(Vector3 hips, bool ground)
     {
         if (_hero is not { } hero) return;
+        if (!Visiting && hero.GlobalPosition.DistanceTo(hips) > Along) Out?.Add(Online.News.Bring, to => Online.Wire.Point(to, hips));
         var facing = hero.Facing;
         bool frozen = hero.Frozen;
         hero.Respawn();

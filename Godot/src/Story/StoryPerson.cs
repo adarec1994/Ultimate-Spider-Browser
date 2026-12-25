@@ -16,6 +16,7 @@ internal sealed class StoryPerson : StoryEntity
     public required GameEntry Pack { get; init; }
     public required CityLife Life { get; init; }
     public ScriptModule? Script { get; set; }
+    public bool Borrowed { get; init; }
 
     public readonly List<string> Machines = [];
     public string Machine => Machines.Count > 0 ? Machines[^1] : "";
@@ -117,6 +118,7 @@ internal sealed class StoryPerson : StoryEntity
     {
         if (Gone) return;
         Gone = true;
+        if (Borrowed) return;
         Person.Heard = null;
         Person.Fight.Finish();
         Person.Acting = null;

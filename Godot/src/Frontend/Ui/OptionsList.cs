@@ -20,6 +20,8 @@ public partial class OptionsList : Control
         return _rows = [.. _pages.GetNode(page).GetChildren().OfType<OptionRow>().Where(r => r.Visible)];
     }
 
+    internal IEnumerable<OptionRow> All(string page) => _pages.GetNode(page).GetChildren().OfType<OptionRow>();
+
     internal void Show(int picked, Func<string, (string Value, bool Open)> read)
     {
         for (int i = 0; i < _rows.Length; ++i)

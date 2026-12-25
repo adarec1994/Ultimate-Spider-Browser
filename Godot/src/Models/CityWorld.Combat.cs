@@ -39,7 +39,8 @@ public partial class CityWorld
             var hero = _hero;
             hero.Beaten += () =>
             {
-                if (Story != null) Story.HeroBeaten();
+                if (Visiting) RiseAgain(hero);
+                else if (Story != null) Story.HeroBeaten();
                 else HeroDeath(hero);
             };
             if (Story == null) Hud.Clear();

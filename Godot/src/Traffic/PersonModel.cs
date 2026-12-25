@@ -12,7 +12,7 @@ namespace SpiderBrowser.Traffic;
 
 internal enum Cast { Thug, Cop, Civilian }
 
-internal sealed class PersonModel
+internal sealed partial class PersonModel
 {
     public const string ArrestClip = "gmu_ctarrestbk", ArrestedClip = "gss_arrestbk";
     private const string GangClips = "CITY_CARA_ANIM_PACK;CITY_CARB_ANIM_PACK;CITY_COVER_PACK;CITY_THIN_COP:" + ArrestedClip;
@@ -99,7 +99,7 @@ internal sealed class PersonModel
 
     internal Node3D? Holding(Arm arm) => Array.IndexOf(Arms, arm) is >= 0 and var number ? _held[number] : null;
 
-    public static PersonModel? Load(GameAssets assets, Cast role, Random random, string? wanted = null)
+    public static PersonModel? Load(GameAssets assets, Cast role, Random random, string? wanted = null, int? seed = null)
     {
         var bodies = Bodies.Where(b => b.Role == role && (wanted == null || b.Pack == wanted)).ToArray();
         random.Shuffle(bodies);
@@ -110,7 +110,7 @@ internal sealed class PersonModel
             if (entry == null) continue;
             try
             {
-                var model = new PersonModel(assets, file, entry, role, clips, voice, random);
+                var model = new PersonModel(assets, file, entry, role, clips, voice, seed ?? random.Next());
                 if (model.Has("getin0") && model.Has("drive0") && model.Has("getout0")) return model;
                 model.Root.Free();
             }
@@ -122,7 +122,7 @@ internal sealed class PersonModel
         return null;
     }
 
-    public static PersonModel? Of(GameAssets assets, Archive.GameEntry pack, string owner, Random random)
+    public static PersonModel? Of(GameAssets assets, Archive.GameEntry pack, string owner, Random random, int? seed = null)
     {
         if (MoveSet.Named(assets, pack, 21, owner) is not { } mesh || MoveSet.Named(assets, pack, 3, owner) == null ||
             MoveSet.Named(assets, pack, 56, owner) is not { } table) return null;
@@ -131,7 +131,7 @@ internal sealed class PersonModel
         string clips = owner.Contains("_ftb_", StringComparison.OrdinalIgnoreCase) ? GangClips + ";CITY_CARA_FTB_ANIM_PACK;CITY_CARB_FTB_ANIM_PACK" :
             owner.StartsWith("gang_", StringComparison.OrdinalIgnoreCase) ? GangClips :
             role == Cast.Cop ? CopClips : role == Cast.Civilian ? CivilClips : "";
-        try { return new PersonModel(assets, pack, mesh, role, clips, voice, random, owner); }
+        try { return new PersonModel(assets, pack, mesh, role, clips, voice, seed ?? random.Next(), owner); }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
         {
             GD.PushWarning($"[Traffic] {owner}: {e.Message}");
@@ -238,8 +238,10 @@ internal sealed class PersonModel
 
     internal Aabb? Hull { get; }
 
-    private PersonModel(GameAssets assets, Archive.GameEntry pack, Archive.GameEntry entry, Cast role, string clips, string voice, Random random, string? owner = null)
+    private PersonModel(GameAssets assets, Archive.GameEntry pack, Archive.GameEntry entry, Cast role, string clips, string voice, int seed, string? owner = null)
     {
+        (Seed, Owner) = (seed, owner ?? "");
+        var random = new Random(seed);
         (Role, Voice, _pack, Model) = (role, voice, pack, entry);
         Pack = Path.GetFileNameWithoutExtension(pack.Name).ToUpperInvariant();
         int[]? parts = null;
@@ -402,6 +404,7 @@ internal sealed class PersonModel
             _serial = person.ClipSerial;
             if (person.Clip == "down" && _clips.TryGetValue("getup", out var lying))
             {
+                _plays++;
                 _player.Play(lying, 0.35, 0.0001f);
                 Root.Transform = person.Pose;
                 return;
@@ -409,16 +412,36 @@ internal sealed class PersonModel
             string name = _clips.GetValueOrDefault(person.Clip) ?? _clips.GetValueOrDefault("idle", "RESET");
             bool loop = person.Clip is "idle" or "run" or "drive0" or "drive1";
             _player.GetAnimation(name).LoopMode = loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+            _plays++;
             _player.Play(name, person.Ride != null ? 0.1 : 0.2);
         }
         Root.Transform = person.Pose;
+    }
+
+    private static void Dye(MeshInstance3D webs, Color dye)
+    {
+        for (int i = 0; i < webs.Mesh.GetSurfaceCount(); ++i)
+        {
+            if (dye == Colors.White || webs.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial plain)
+            {
+                webs.SetSurfaceOverrideMaterial(i, null);
+                continue;
+            }
+            var dark = (ShaderMaterial)plain.Duplicate();
+            dark.SetShaderParameter("render_color", dye);
+            webs.SetSurfaceOverrideMaterial(i, dark);
+        }
     }
 
     private void Show(Brawler fighter)
     {
         foreach (var weapon in _held)
             if (weapon != null) weapon.Visible = !(fighter.Webbed && fighter.Perch != null) && !fighter.Peaceful && (Role != Cast.Cop || fighter.Stance is Stance.Aiming or Stance.Striking);
-        if (_webs != null) _webs.Visible = fighter.Webbed;
+        if (_webs != null && _webs.Visible != fighter.Webbed)
+        {
+            if (fighter.Webbed) Dye(_webs, Player.WebStrand.Dye);
+            _webs.Visible = fighter.Webbed;
+        }
         if (fighter.Falling is { } fall && _bones != null)
         {
             Tumble(fighter, fall, _bones);
@@ -434,6 +457,7 @@ internal sealed class PersonModel
             _blow = fighter.Serial;
             _player.GetAnimation(move.Clip).LoopMode = fighter.Loops ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
             if (_bones != null) _fade.Start(_bones, move.Blend);
+            _plays++;
             _player.Stop(true);
             _player.Play(move.Clip);
         }

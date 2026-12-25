@@ -30,6 +30,42 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
     private readonly ImmediateMesh _strip = new();
     private readonly StandardMaterial3D _material = new();
     internal Material Look => _material;
+    internal static Color Dye { get; private set; } = Colors.White;
+    private Color _dye = Colors.White;
+    public Color Tint => _dye;
+
+    internal bool Mirrored { get; set; }
+
+    public override void _EnterTree()
+    {
+        if (!Mirrored) Dye = _dye;
+    }
+
+    internal void Mirror(Vector3[] points, float dt)
+    {
+        if (points.Length < 2 && Points.Length > 0) ((IHeroWeb)this).Release();
+        if (points.Length < 2 && _released.Count == 0)
+        {
+            if (Visible) _strip.ClearSurfaces();
+            Visible = false;
+            return;
+        }
+        _strip.ClearSurfaces();
+        _eye = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+        Fall(dt);
+        Visible = true;
+        if (points.Length < 2) return;
+        Points = points;
+        Ribbon(points, float.PositiveInfinity);
+    }
+
+    internal void Paint(Color dye)
+    {
+        _dye = _material.AlbedoColor = dye;
+        if (IsInsideTree() && !Mirrored) Dye = dye;
+        foreach (var child in GetChildren())
+            if (child is GeometryInstance3D { MaterialOverride: StandardMaterial3D splat }) splat.AlbedoColor = dye;
+    }
     private readonly List<Tail> _released = [];
     private readonly Vector3[] _loose = new Vector3[TailPoints], _old = new Vector3[TailPoints];
     private readonly List<Vector3> _curve = [];

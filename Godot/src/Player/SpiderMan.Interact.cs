@@ -22,7 +22,7 @@ public partial class SpiderMan
     protected virtual void LeadOn(float dt) { }
     internal bool MaySetDown => Laden && !_led && !Deaf && Idle && Wall == Vector3.Zero && IsOnFloor();
 
-    internal bool KeepsHold => !Deaf && (Held(Key.F, Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.B));
+    internal bool KeepsHold => !Deaf && (Held(Key.F, Key.Shift) || Binds.Down(JoyButton.B));
 
     internal string? ClipOf(uint hash)
     {

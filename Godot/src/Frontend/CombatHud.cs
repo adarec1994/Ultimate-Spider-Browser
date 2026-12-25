@@ -160,11 +160,36 @@ public partial class CombatHud : Control
         }
         bool venom = hero is Venom, sable = hero is Sable, peter = !venom && !sable && level == 5;
         var role = Player.HeroRole.Of(hero);
-        var gauge = role.Guest ? GuestPanel(role, Gauges[Math.Clamp(level, 0, 3)]) : sable ? Sables(Math.Clamp(level, 0, 3)) : Panel(venom ? "hg_hero_venom" : peter ? "hg_hero_peter" : Gauges[Math.Clamp(level, 0, 3)]);
+        var gauge = peter && !role.Guest ? Panel("hg_hero_peter") : GaugeOf(role, level);
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
         _icon = sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(venom ? "venom" : peter && !role.Guest ? "peter" : "spiderman")}_icon_white";
+    }
+
+    private HudPanel? GaugeOf(Player.HeroRole role, int level)
+    {
+        level = Math.Clamp(level, 0, 3);
+        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+    }
+
+    private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
+    private float _pair;
+    private Ally? _mate;
+    public float MateFill => _pair > 0f && _mate is { Alive: true } ally ? ally.Share : -1f;
+
+    private void DrawMate(Transform2D page)
+    {
+        if (_mate is not { Alive: true } ally || GaugeOf(ally.Role, 0) is not { } gauge) return;
+        float time = Math.Min(_pair, gauge.Length(0));
+        bool settled = time >= gauge.Length(0);
+        string icon = ally.Role == Player.HeroRole.Sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(ally.Role.Symbiote ? "venom" : "spiderman")}_icon_white";
+        var small = page * new Transform2D(new Vector2(Lesser, 0f), new Vector2(0f, Lesser), new Vector2(Inward, Lower));
+        gauge.Draw(this, small, 0, time, "HG_hero_gauge_use", settled ? ally.Share : 0f, name => !settled || name != icon);
+        if (!settled || _city.MateTitle is not { Length: > 0 } title) return;
+        DrawSetTransformMatrix(page);
+        _body?.Write(this, title, new Vector2(86f, 118f), Tiny, TextColor, false, 130f);
+        DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     private HudPanel? Sables(int level)
@@ -178,6 +203,18 @@ public partial class CombatHud : Control
     {
         if (!_hintOn) Play("FE_MNIBOX_TEXT_IN");
         (_hintText, _hintLeft, _hintOn, _hintLook) = (text, seconds, true, look);
+    }
+
+    internal (string Text, int Look) Hinted => _hintOn ? (_hintText, _hintLook) : ("", 0);
+    internal (string Title, string Text, int Look) Boxed => _boxOn ? (_boxTitle, _boxText, _boxLook) : ("", "", 0);
+    internal bool Dims => _darkRate > 0f;
+    private (string Title, string Text, int Look, float Time) _echoed = ("", "", 0, 0f);
+
+    internal void Echo(string title, string text, int look)
+    {
+        if (title + text != "") Play("FE_BIGBOX_TEXT_IN");
+        else if (_echoed.Text != "") Play("FE_BIGBOX_TEXT_OUT");
+        _echoed = (title, text, look, 0f);
     }
 
     internal void Hush()
@@ -258,11 +295,14 @@ public partial class CombatHud : Control
 
     public override void _Input(InputEvent input)
     {
+        if (ChatBox.Writes) return;
+        var raw = input;
+        input = Binds.Keys(input);
         if (!_boxOn || Covered || GetTree().Paused && !_held) return;
-        if (Winds(input, _boxText)) return;
-        if (_choice && Answerable && (input.IsActionPressed("ui_left") || input.IsActionPressed("ui_right") || input is InputEventKey { Pressed: true, PhysicalKeycode: Key.A or Key.D }))
+        if (Winds(raw, _boxText)) return;
+        if (_choice && Answerable && (raw.IsActionPressed("ui_left") || raw.IsActionPressed("ui_right") || input is InputEventKey { Pressed: true, PhysicalKeycode: Key.A or Key.D }))
         {
-            Turn(input.IsActionPressed("ui_right") || input is InputEventKey { PhysicalKeycode: Key.D });
+            Turn(raw.IsActionPressed("ui_right") || input is InputEventKey { PhysicalKeycode: Key.D });
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -356,13 +396,17 @@ public partial class CombatHud : Control
         float dt = (float)delta;
         for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f) _ticks++;
         _open = Math.Clamp(_open + (_gaugeOn ? dt : -dt), 0f, _gauge?.Length(0) ?? 0f);
+        bool paired = _gaugeOn && _city.Partner is { Shown: true };
+        if (paired) _mate = _city.Partner;
+        _pair = _mate is { Alive: true } ? Math.Clamp(_pair + (paired ? dt : -dt), 0f, 1f) : 0f;
         if (_hintOn && (_hintLeft -= dt) <= 0f) Hush();
         _hint = Math.Clamp(_hint + (_hintOn ? dt : -dt), 0f, 0.4f);
+        if (_echoed.Text != "") _echoed.Time = Math.Min(_echoed.Time + dt, BoxTime);
         if (_boxOn) (_box, _asked) = (Math.Min(_box + dt, BoxTime), _asked + dt);
         Wind(dt, _boxOn);
         _dark = Math.Clamp(_dark + _darkRate * dt, 0f, 1f);
         if (_page != null && (_gun += dt) >= _page.Length) _page = null;
-        bool busy = _open > 0f || _hint > 0f || _boxOn || _dark > 0f || _page != null;
+        bool busy = _open > 0f || _pair > 0f || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
         if (busy || _drew) QueueRedraw();
         _drew = busy;
     }
@@ -370,7 +414,7 @@ public partial class CombatHud : Control
     public override void _Draw()
     {
         var page = Page();
-        bool quiet = _city.Story?.Quiet == true;
+        bool quiet = _city.Tale?.Quiet == true;
         if (_open > 0f && !quiet) DrawBars(page);
         _page?.Draw(this, page, _gun);
         if (_open > 0f && _gauge != null && !quiet)
@@ -378,15 +422,18 @@ public partial class CombatHud : Control
             bool settled = _open >= _gauge.Length(0);
             _gauge.Draw(this, page, 0, _open, "HG_hero_gauge_use", settled ? _hero?.Health.Fraction ?? 0f : 0f, name => !settled || name != _icon);
         }
+        if (_pair > 0f && !quiet) DrawMate(page);
         if (_hint > 0f && !quiet) DrawHint(page);
-        if (_boxOn) DrawBox(page);
+        DrawSetTransformMatrix(Transform2D.Identity);
         if (_dark > 0f) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0f, 0f, 0f, _dark));
+        if (_boxOn) DrawBox(page);
+        else if (_echoed.Text != "") PaintBox(this, page, _echoed.Time, _echoed.Title, _echoed.Text, _echoed.Look, false, false, false, 0f);
     }
 
     private void DrawBars(Transform2D page)
     {
         if (Panel("HEALTHBAR_THUG") is not { } bar || GetViewport().GetCamera3D() is not { } camera) return;
-        foreach (var enemy in (_city.Life?.Bars() ?? []).Concat(_city.Story?.Bars() ?? []))
+        foreach (var enemy in (_city.Life?.Bars() ?? []).Concat(_city.Tale?.Bars() ?? []))
         {
             var at = enemy.Head + Vector3.Up * 0.9f;
             if (camera.IsPositionBehind(at)) continue;
@@ -433,7 +480,7 @@ public partial class CombatHud : Control
             var size = glow.GetSize();
             DrawTextureRectRegion(glow, new Rect2(47f, 338f, 386f, 85f), new Rect2(0.5f * size.X, 0f, 0.49f * size.X, size.Y));
         }
-        Paragraph(this, _hintText, new Vector2(239.5f, 377f), 379f);
+        Paragraph(this, Binds.Told(_hintText), new Vector2(239.5f, 377f), 379f);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
@@ -444,6 +491,7 @@ public partial class CombatHud : Control
     private void PaintBox(Control canvas, Transform2D page, float time, string title, string text, int look, bool choice, bool right, bool ready, float down)
     {
         if (Panel("text_box_big") is not { } box) return;
+        text = Binds.Told(text);
         bool settled = time >= BoxTime;
         string back = "tb_big_gradient_" + look switch { 1 => "hints", 2 => "reward", 3 => "m_failed", 4 => "m_completed", _ => "generic_text" };
         string lit = "tb_text_link_" + (!choice ? "center" : right ? "right" : "left") + "_hilite";

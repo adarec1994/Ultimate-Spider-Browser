@@ -46,7 +46,7 @@ public partial class Story
             _decals.Remove(oldest);
         }
         _things.AddChild(body);
-        var made = new StoryEntity { Name = $"{name}_{++_count}", File = name, Body = body, Until = time < 0f ? null : _now + time };
+        var made = new StoryEntity { Name = $"{name}_{++_count}", File = name, Body = body, Until = time < 0f ? null : _now + time, Spec = (NameOf(HomeOf(mesh) ?? Pack(Arena)!), "decal:" + name) };
         made.Pose = new Transform3D(basis, point + normal * 0.01f);
         _entities.Add(made);
         _decals.Add((made, size));

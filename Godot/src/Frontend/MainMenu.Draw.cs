@@ -99,7 +99,7 @@ public partial class MainMenu
         if (boxed && _asked) _question.Open();
         _asked = false;
         _question.Visible = boxed;
-        if (boxed) _question.Show(QuestionText, _panel!.Text(_ask == Ask.Told ? 54 : 148), _panel.Text(149), _askSecond, _ask == Ask.Told);
+        if (boxed) _question.Show(QuestionText, _panel!.Text(Telling ? 54 : 148), _panel.Text(149), _askSecond, Telling);
     }
 
     private string QuestionText => _ask switch { Ask.Overwrite => _panel.Text(468), Ask.LoadOver => _panel.Text(47), Ask.NewGame or Ask.FreeRoam => _panel.Text(46), _ => _told };

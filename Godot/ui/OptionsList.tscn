@@ -36,7 +36,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 100
+offset_bottom = 125
 mouse_filter = 2
 theme_override_constants/separation = 0
 
@@ -54,6 +54,11 @@ Caption = "DISPLAY"
 layout_mode = 2
 Option = "page:Graphics"
 Caption = "GRAPHICS"
+
+[node name="Controls" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Controls"
+Caption = "CONTROLS"
 
 [node name="Back" parent="Pages/Top" instance=ExtResource("3")]
 layout_mode = 2
@@ -208,4 +213,329 @@ Caption = "TEXTURE FILTER"
 [node name="Back" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
 Option = "back"
+Caption = "BACK"
+
+[node name="Controls" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 175
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Keyboard" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Keyboard"
+Plain = true
+Caption = "KEYBOARD & MOUSE"
+
+[node name="Controller" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Controller"
+Plain = true
+Caption = "CONTROLLER"
+
+[node name="Sensitivity" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:sensitivity"
+Caption = "CAMERA SENSITIVITY"
+
+[node name="InvertX" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:invert_x"
+Caption = "INVERT CAMERA X"
+
+[node name="InvertY" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:invert_y"
+Caption = "INVERT CAMERA Y"
+
+[node name="Reset" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:reset"
+Plain = true
+Caption = "RESET TO DEFAULTS"
+
+[node name="Back" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Keyboard" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 375
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Forward" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Forward"
+Caption = "MOVE FORWARD"
+
+[node name="Backward" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Backward"
+Caption = "MOVE BACK"
+
+[node name="Left" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Left"
+Caption = "MOVE LEFT"
+
+[node name="Right" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Right"
+Caption = "MOVE RIGHT"
+
+[node name="Jump" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Jump"
+Caption = "JUMP"
+
+[node name="Swing" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Swing"
+Caption = "WEB SWING"
+
+[node name="Shot" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Shot"
+Caption = "WEB SHOT"
+
+[node name="Punch" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Punch"
+Caption = "PUNCH"
+
+[node name="Kick" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Kick"
+Caption = "KICK / CLIMB WEB"
+
+[node name="Grab" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Grab"
+Caption = "GRAB / WALL CRAWL"
+
+[node name="Absorb" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Absorb"
+Caption = "ABSORB (VENOM)"
+
+[node name="Center" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Center"
+Caption = "CENTER CAMERA"
+
+[node name="Map" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Map"
+Caption = "MAP"
+
+[node name="Chat" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bind:Chat"
+Caption = "CHAT"
+
+[node name="Back" parent="Pages/Keyboard" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Controller" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 250
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Jump" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Jump"
+Plain = true
+Caption = "JUMP"
+
+[node name="Swing" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Swing"
+Plain = true
+Caption = "WEB SWING"
+
+[node name="Shot" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Shot"
+Plain = true
+Caption = "WEB SHOT"
+
+[node name="Punch" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Punch"
+Plain = true
+Caption = "PUNCH"
+
+[node name="Kick" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Kick"
+Plain = true
+Caption = "KICK / CLIMB WEB"
+
+[node name="Grab" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Grab"
+Plain = true
+Caption = "GRAB / WALL CRAWL"
+
+[node name="Absorb" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Absorb"
+Plain = true
+Caption = "ABSORB (VENOM)"
+
+[node name="Center" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Center"
+Plain = true
+Caption = "CENTER CAMERA"
+
+[node name="Map" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pad:Map"
+Plain = true
+Caption = "MAP"
+
+[node name="Back" parent="Pages/Controller" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Online" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 375
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="None" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:none"
+Plain = true
+Caption = "NO GAMES FOUND YET"
+
+[node name="Server0" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:0"
+Plain = true
+Caption = ""
+
+[node name="Server1" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:1"
+Plain = true
+Caption = ""
+
+[node name="Server2" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:2"
+Plain = true
+Caption = ""
+
+[node name="Server3" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:3"
+Plain = true
+Caption = ""
+
+[node name="Server4" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:4"
+Plain = true
+Caption = ""
+
+[node name="Server5" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:5"
+Plain = true
+Caption = ""
+
+[node name="Server6" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:6"
+Plain = true
+Caption = ""
+
+[node name="Server7" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "server:7"
+Plain = true
+Caption = ""
+
+[node name="Id" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:id"
+Plain = true
+Caption = "GAME ID"
+
+[node name="Players" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:players"
+Plain = true
+Caption = "PLAYERS"
+
+[node name="Play" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:play"
+Plain = true
+Caption = "START PLAYING"
+
+[node name="New" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:new"
+Plain = true
+Caption = "NEW STORY"
+
+[node name="Host" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:host"
+Plain = true
+Caption = "HOST A GAME"
+
+[node name="Join" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:join"
+Plain = true
+Caption = "JOIN WITH AN ID"
+
+[node name="Name" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:name"
+Plain = true
+Caption = "YOUR NAME"
+
+[node name="Audience" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:audience"
+Caption = "WHO CAN FIND IT"
+
+[node name="Stop" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:stop"
+Plain = true
+Caption = "STOP HOSTING"
+
+[node name="Back" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Plain = true
 Caption = "BACK"

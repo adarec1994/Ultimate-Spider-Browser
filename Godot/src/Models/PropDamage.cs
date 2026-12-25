@@ -422,8 +422,25 @@ internal sealed partial class PropDamage
         return null;
     }
 
+    internal Action<Vector3, string>? Broke { get; set; }
+
+    internal void Fell(Vector3 foot, string name)
+    {
+        Prop? found = null;
+        foreach (var prop in _placements.Values)
+            if (prop.Health > 0f && prop.Name == name && prop.Pose.Origin.DistanceSquaredTo(foot) < 0.01f) found = prop;
+        if (found == null) return;
+        var told = Broke;
+        Broke = null;
+        found.Health = 0f;
+        found.Ward?.Told?.Invoke("DAMAGED");
+        Break(found, found.Ward is { } ward && GodotObject.IsInstanceValid(ward.Node) ? ward.Node.GlobalPosition : _root.GlobalTransform * foot);
+        Broke = told;
+    }
+
     private void Break(Prop prop, Vector3 point)
     {
+        Broke?.Invoke(prop.Pose.Origin, prop.Name);
         const uint Stays = 0x40;
         if (prop.Ward is { } ward)
         {

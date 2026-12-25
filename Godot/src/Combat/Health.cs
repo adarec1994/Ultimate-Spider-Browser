@@ -51,6 +51,8 @@ internal sealed class Health(float most)
         Points = most;
     }
 
+    public void Mirror(float points, float most, bool tied) => (Points, Most, _tied) = (points, most, tied ? 1f : 0f);
+
     public void Refill(Record record)
     {
         Refill(record.Points);

@@ -76,9 +76,17 @@ public partial class Story
         }
         if (matter.Damage is not { } damage) return made;
         if (_city.Guard(made.Name, body, hull, damage, matter.Wreck) is not { } ward) return made;
+        float points = ward.Points;
         var thing = new StoryWard { Name = made.Name, File = made.File, Owner = owner, Body = body, Ward = ward, Heavy = matter.Heavy };
         ward.Told = what =>
         {
+            if (Echoes)
+            {
+                float lost = points - ward.Points;
+                points = ward.Points;
+                if (what == "DAMAGED" && _echoed.FirstOrDefault(e => e.Value.Entity == thing) is { Value: not null, Key: var id }) _city.Wound(id, lost);
+                return;
+            }
             _machine.Raise("entity::" + what, thing);
             const uint Removed = 0x20000;
             if (what != "DESTROYED") return;

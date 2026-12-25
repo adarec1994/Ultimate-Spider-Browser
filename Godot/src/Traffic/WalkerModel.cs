@@ -23,6 +23,11 @@ internal sealed class WalkerModel
     private readonly Texture2D[][] _outfits;
     private readonly Dictionary<string, string> _clips;
     private int _serial = -1, _look = -1;
+    internal static readonly string[] Clips =
+    [
+        "idle", "walk", "walk2", "run", "runscream", "cower_in", "cower", "cower_out", "dodge_left", "dodge_right", "dodge_forward", "dodge_back", "cheer", "point", "spot",
+        "knockdown", "feed_start", "feed_loop", "feed_end"
+    ];
     public Node3D Root { get; } = new();
     public VoiceBox Voice { get; } = new() { Name = "Voice" };
 

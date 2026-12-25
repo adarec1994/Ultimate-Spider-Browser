@@ -20,6 +20,7 @@ internal class StoryEntity
     public bool Gone { get; protected set; }
     public ScriptInstance? Own { get; set; }
     public bool Standing { get; init; }
+    public (string Pack, string Path)? Spec { get; set; }
 
     public virtual Node3D? Body
     {
@@ -251,6 +252,16 @@ internal sealed class StoryFigure : StoryEntity
 {
     public required SceneFigure Figure { get; init; }
     public override SceneFigure? Puppet(GameAssets assets) => Valid ? Figure : null;
+}
+
+internal sealed class StoryPasser : StoryEntity
+{
+    public required Combat.IMark Mark { get; init; }
+    public override bool Valid => !Gone && Mark.Around;
+    public override bool Stands => true;
+    public override bool Visible { get => Valid; set { } }
+    public override Transform3D Pose { get => new(Facing(Forward), GameSpace.ToGodot(Mark.Place)); set { } }
+    public override Vector3 Forward { get => GameSpace.ToGodot(Mark.Ahead); set { } }
 }
 
 internal sealed class StoryHero(Func<SpiderMan?> hero) : StoryEntity

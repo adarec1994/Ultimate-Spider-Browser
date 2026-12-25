@@ -13,12 +13,30 @@
   </ItemGroup>
   <Target Name="BuildNalBridge" BeforeTargets="CoreCompile"
           Inputs="@(NalSources);$(MSBuildProjectFullPath)" Outputs="$(TargetDir)SpiderNal.dll">
-    <MakeDir Directories="$(TargetDir)" />
-    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/NalBridge.cpp&quot; -o &quot;$(TargetDir)SpiderNal.dll&quot;" />
+    <MakeDir Directories="$(TargetDir);$(IntermediateOutputPath)" />
+    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/NalBridge.cpp&quot; -o &quot;$(IntermediateOutputPath)SpiderNal.dll&quot;" />
+    <ItemGroup>
+      <OldNalBridge Include="$(TargetDir)SpiderNal.*.old" />
+    </ItemGroup>
+    <Exec Command="del /q &quot;%(OldNalBridge.FullPath)&quot; 2&gt;nul" Condition="'$(OS)' == 'Windows_NT' and '@(OldNalBridge)' != ''" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" />
+    <Move SourceFiles="$(TargetDir)SpiderNal.dll" DestinationFiles="$(TargetDir)SpiderNal.$([System.DateTime]::Now.Ticks).old" Condition="Exists('$(TargetDir)SpiderNal.dll')" />
+    <Copy SourceFiles="$(IntermediateOutputPath)SpiderNal.dll" DestinationFolder="$(TargetDir)" />
   </Target>
   <Target Name="BuildWorldBridge" BeforeTargets="CoreCompile"
           Inputs="@(WorldSources);$(MSBuildProjectFullPath)" Outputs="$(TargetDir)SpiderWorld.dll">
-    <MakeDir Directories="$(TargetDir)" />
-    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/WorldBridge.cpp&quot; -o &quot;$(TargetDir)SpiderWorld.dll&quot;" />
+    <MakeDir Directories="$(TargetDir);$(IntermediateOutputPath)" />
+    <Exec Command="clang++ -std=c++17 -O2 -shared -static &quot;$(MSBuildProjectDirectory)/native/WorldBridge.cpp&quot; -o &quot;$(IntermediateOutputPath)SpiderWorld.dll&quot;" />
+    <ItemGroup>
+      <OldWorldBridge Include="$(TargetDir)SpiderWorld.*.old" />
+    </ItemGroup>
+    <Exec Command="del /q &quot;%(OldWorldBridge.FullPath)&quot; 2&gt;nul" Condition="'$(OS)' == 'Windows_NT' and '@(OldWorldBridge)' != ''" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" />
+    <Move SourceFiles="$(TargetDir)SpiderWorld.dll" DestinationFiles="$(TargetDir)SpiderWorld.$([System.DateTime]::Now.Ticks).old" Condition="Exists('$(TargetDir)SpiderWorld.dll')" />
+    <Copy SourceFiles="$(IntermediateOutputPath)SpiderWorld.dll" DestinationFolder="$(TargetDir)" />
+  </Target>
+  <Target Name="PublishBridges" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)SpiderNal.dll" RelativePath="SpiderNal.dll" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(TargetDir)SpiderWorld.dll" RelativePath="SpiderWorld.dll" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 </Project>

@@ -39,7 +39,7 @@ public partial class CityWorld
             _layers.Add(root);
             _rain = new CityRain(root, _cityAssets);
         }
-        _rain.Follow(Story?.Eye ?? camera.GlobalPosition, BuildCollision ? GetWorld3D().DirectSpaceState : null);
+        _rain.Follow(Tale?.Eye ?? camera.GlobalPosition, BuildCollision ? GetWorld3D().DirectSpaceState : null);
         _rain.Visible = true;
     }
 
@@ -105,7 +105,7 @@ public partial class CityWorld
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (Engine.IsEditorHint() || @event is not InputEventKey { Pressed: true, Echo: false } key ||
+        if (Engine.IsEditorHint() || Player.Binds.Keys(@event) is not InputEventKey { Pressed: true, Echo: false } key ||
             key.CtrlPressed || key.AltPressed || key.MetaPressed) return;
         var code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
         if (code == Key.R)

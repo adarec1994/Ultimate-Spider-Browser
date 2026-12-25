@@ -196,6 +196,8 @@ internal sealed class SceneStage
     private static bool Bodied(SceneTrack track) =>
         track.Kind == SceneReel.Body || track.Kind == SceneReel.Thing && track.Rig != PageRig && track.Rig != FaceRig && track.Rig != ThingRig && track.Rig != MarkRig;
 
+    public bool Casts(StoryEntity entity) => _roles.Values.Any(r => r.Entity == entity) || _made.ContainsValue(entity) || Started && !Over && _file.Actors.Any(a => a.Name == GameAssets.Hash(entity.Name));
+
     private Role Cast(string name)
     {
         if (_roles.TryGetValue(name, out var known)) return known;
@@ -373,7 +375,7 @@ internal sealed class SceneStage
         _story.Hold(plays);
         if (_story.Hero.Player is { } hero)
         {
-            if (plays) hero.Visible = true;
+            if (plays && !_story.Echoes) hero.Visible = true;
             else hero.Frozen = Shot.HoldsHero;
             if (Shot.HoldsHero) SpiderMan.Deaf = true;
         }
@@ -399,7 +401,7 @@ internal sealed class SceneStage
         for (int i = 0; i < Shot.Layers.Length && i < 4; ++i)
             foreach (string name in Shot.Layers[i]) groups.TryAdd(name, i + 1);
         bool all = Shot.Layers.Length > 0 && Shot.Layers[0].Length == 0;
-        if (_story.Hero.Player is { } hero) Mark(hero.Visual, 0);
+        if (_story.Lead.Player is { } hero) Mark(hero.Visual, 0);
         foreach (var role in _roles.Values)
             if ((role.Figure?.Body ?? role.Entity?.Body) is { } body && !role.Name.Equals("HERO", StringComparison.OrdinalIgnoreCase)) Mark(body, Of(role.Name));
         foreach (var (name, thing) in _made)
@@ -443,7 +445,7 @@ internal sealed class SceneStage
         {
             var (pose, width) = keys.At(share);
             if (Shot.Eyes.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } hung)
-                pose = GameSpace.ToGodot((Living(hung.On) ?? _story.Hero).Pose) * pose;
+                pose = GameSpace.ToGodot((Living(hung.On) ?? _story.Lead).Pose) * pose;
             else pose = GameSpace.ToGodot(_around) * pose;
             _eyes[name] = (pose, width);
             if (!_made.TryGetValue(name, out var eye)) _made[name] = eye = _story.Enter(name, new Node3D());

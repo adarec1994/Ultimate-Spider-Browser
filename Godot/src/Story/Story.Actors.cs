@@ -287,6 +287,9 @@ public partial class Story
             case StoryWard { Valid: true } thing:
                 thing.Ward.Suffer(blow.Amount);
                 break;
+            case StoryPasser { Valid: true } passer:
+                passer.Mark.Struck(blow with { Way = GameSpace.ToGodot(blow.Way) });
+                break;
             case { Valid: true }:
                 float left = entity.Number("HIT_POINTS");
                 if (left > 0f) entity.SetNumber("HIT_POINTS", Math.Max(0f, left - blow.Amount));

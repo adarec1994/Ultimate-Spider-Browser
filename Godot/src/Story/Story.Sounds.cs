@@ -79,7 +79,7 @@ public partial class Story
     {
         if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return null;
         if (who.Groups(_assets)?.Find(cue)?.Pick((float)_random.NextDouble()) is { } choice)
-            return Say(who, _assets.Mount.HashNames.GetValueOrDefault(choice.Sample, ""), rank);
+            return Say(who, _assets.Mount.HashNames.GetValueOrDefault(choice.Sample, _banks.Lent(choice.Sample)), rank);
         who.Shout(cue);
         return null;
     }

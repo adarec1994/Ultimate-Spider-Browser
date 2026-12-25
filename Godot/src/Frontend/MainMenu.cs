@@ -74,14 +74,13 @@ public partial class MainMenu : Control
         {
             if (!_directCity)
             {
-                string[] args = OS.GetCmdlineUserArgs();
-                int option = Array.IndexOf(args, "--usm-dir");
-                using var cfg = new ConfigFile();
-                cfg.Load("res://.godot/editor/project_metadata.cfg");
-                string path = option >= 0 && option + 1 < args.Length ? args[option + 1]
-                    : cfg.GetValue("usm_mount", "game_directory", "").AsString();
-                if (path.Length == 0) throw new DirectoryNotFoundException("Choose the game folder in the FileSystem dock.");
-                _mount = GameMount.Scan(path);
+                string path = GameFolder.Find();
+                if (path.Length == 0)
+                {
+                    SetUp("");
+                    return;
+                }
+                _mount = GameFolder.Open(path);
             }
             _panel = new MenuPanel(_mount);
             GameArt.Use(_panel.Assets);
@@ -96,10 +95,22 @@ public partial class MainMenu : Control
         }
         catch (Exception e)
         {
-            _error = e.Message;
             GD.PushError("[Frontend] " + e);
+            if (_mount == null)
+            {
+                SetUp(e.Message);
+                return;
+            }
+            _error = e.Message;
             Enter(Screen.Error);
         }
+    }
+
+    private void SetUp(string problem)
+    {
+        GameFolder.Problem = problem;
+        (Visible, ProcessMode) = (false, ProcessModeEnum.Disabled);
+        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://ui/Setup.tscn");
     }
 
     private void Enter(Screen screen, int selection = 0)
@@ -117,7 +128,7 @@ public partial class MainMenu : Control
         {
             Screen.Menu => Array.ConvertAll(_entries, e => e switch
             {
-                Entry.Continue => _panel.Text(296), Entry.NewGame => _panel.Local("NEW_GAME", "NEW GAME"), Entry.FreeRoam => "FREE ROAM", Entry.Load => _panel.Text(298),
+                Entry.Continue => _panel.Text(296), Entry.NewGame => _panel.Local("NEW_GAME", "NEW GAME"), Entry.FreeRoam => "FREE ROAM", Entry.Load => _panel.Text(298), Entry.Online => Together,
                 Entry.Credits => _panel.Text(297), Entry.Options => _panel.Text(259), _ => _panel.Local("QUIT", "QUIT")
             }),
             Screen.Pause => [_panel.Text(3), _panel.Text(259), _panel.Text(297), "MAIN MENU", _panel.Local("QUIT", "QUIT")],
@@ -129,6 +140,7 @@ public partial class MainMenu : Control
         };
         if (story == null && screen == Screen.Pause && _city?.CanSwitchHero == true)
             _choices = [.. _choices[..3], SelectCharacter, .. _choices[3..]];
+        if (story == null && screen == Screen.Pause) _choices = [.. _choices[..^2], Together, .. _choices[^2..]];
         GD.Print($"[Frontend] {screen}");
         Refresh();
     }
@@ -181,6 +193,8 @@ public partial class MainMenu : Control
 
     public override void _ExitTree()
     {
+        _duo?.Dispose();
+        _duo = null;
         ReleasePausedFrame();
         if (_inPause || _directCity) SpiderBrowser.Story.Mixer.GoOn(GetTree());
         _film?.Dispose();
@@ -205,6 +219,7 @@ public partial class MainMenu : Control
     public override void _Process(double delta)
     {
         if (_screen == Screen.Error) return;
+        UpdateOnline((float)delta);
         if (_screen == Screen.City)
         {
             if (_city?.Tokens?.ShowingHud == true || _drewTokenHud) QueueRedraw();
@@ -273,7 +288,10 @@ public partial class MainMenu : Control
         _city.SetCityVolume(_musicVolume / 10f, _effectsVolume / 10f);
         _city.EnterPlay();
         if (_city.Story is { } story) story.UnlockablesWanted += ShowUnlockables;
+        if (_duo?.Hosting == true) _city.DefaultToSpidey(StoryBeaten);
         Enter(Screen.City);
+        if (_late.Length > 0) Parted(_late);
+        _late = "";
     }
 
     private void PlayCity(bool fresh)
@@ -311,8 +329,9 @@ public partial class MainMenu : Control
             _world = new SubViewport { Name = "Game", HandleInputLocally = false, AudioListenerEnable3D = true };
             _session.AddChild(_world);
             _city = GD.Load<PackedScene>("res://NYC.tscn").Instantiate<CityWorld>();
-            _city.StoryMode = StoryWanted && !_freeRoam;
+            _city.StoryMode = _visiting ? _tells : StoryWanted && !_freeRoam;
             _city.FreshTokens = fresh;
+            if (_visiting) (_city.StartAs, _city.Visiting) = (Player.HeroRole.Gwen.Name, true);
             _city.Resume = _begin;
             _begin = null;
             _city.UseMount(_mount);
@@ -347,6 +366,12 @@ public partial class MainMenu : Control
         if (_world != null) _world.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         else if (!GetViewport().Disable3D && DisplayServer.GetName() != "headless")
         {
+            if (_chat is { Visible: true } chat)
+            {
+                chat.Visible = false;
+                RenderingServer.ForceDraw(false);
+                chat.Visible = true;
+            }
             using var frame = GetViewport().GetTexture().GetImage();
             if (frame != null && !frame.IsEmpty())
             {
@@ -368,6 +393,12 @@ public partial class MainMenu : Control
 
     private void ReturnFromCity()
     {
+        if (_visiting && !_directCity)
+        {
+            _duo?.Leave();
+            DropSession();
+            (_visiting, _freeRoam) = (false, false);
+        }
         _inPause = false;
         if (_session != null)
         {
@@ -422,7 +453,7 @@ public partial class MainMenu : Control
     {
         if (_ask != Ask.None)
         {
-            if (_ask != Ask.Told) _askSecond = !_askSecond;
+            if (!Telling) _askSecond = !_askSecond;
             Sound("FE_MM_UDSCROLL");
             return;
         }
@@ -473,6 +504,7 @@ public partial class MainMenu : Control
                     case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
                     case Entry.Credits: Enter(Screen.Credits); break;
                     case Entry.Options: OpenOptions(); break;
+                    case Entry.Online: OpenOnline(); break;
                     case Entry.Quit: Enter(Screen.Quit); break;
                 }
                 break;
@@ -487,6 +519,7 @@ public partial class MainMenu : Control
                     case 3 when _city?.CanSwitchHero == true: OpenCharacters(); break;
                     default:
                         if (_selection == _choices.Length - 1) Enter(Screen.Quit);
+                        else if (_choices[_selection] == Together) OpenOnline();
                         else ReturnFromCity();
                         break;
                 }
@@ -521,16 +554,25 @@ public partial class MainMenu : Control
             case Screen.Collection: Enter(Screen.Pause); break;
             case Screen.Credits: LeaveCredits(); break;
             case Screen.ConfirmDisplay: FinishDisplay(false); break;
+            case Screen.Options when Online:
+                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Online, _city?.CanSwitchHero == true ? 4 : 3) : At(Entry.Online));
+                break;
             case Screen.Options: Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Options, 1) : At(Entry.Options)); break;
             case Screen.Quit:
-                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? _city?.CanSwitchHero == true ? 5 : 4 : At(Entry.Quit));
+                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? _city?.CanSwitchHero == true ? 6 : 5 : At(Entry.Quit));
                 break;
         }
     }
 
     public override void _Input(InputEvent e)
     {
+        if (ChatBox.Writes) return;
         if (_screen == Screen.Loading)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (Rebind(e) || TypeOnline(e))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -586,7 +628,7 @@ public partial class MainMenu : Control
             bool click = e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left };
             if (_ask != Ask.None)
             {
-                if (hit >= 0 && _ask != Ask.Told && _askSecond != (hit == 1)) Move(1);
+                if (hit >= 0 && !Telling && _askSecond != (hit == 1)) Move(1);
                 if (click && hit >= 0) Accept();
                 GetViewport().SetInputAsHandled();
                 return;
@@ -597,7 +639,7 @@ public partial class MainMenu : Control
             else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Move(1);
             if (click && (_choices.Length == 0 || hit == _selection))
             {
-                if (_screen == Screen.Options && Options.Rows[hit].Side(point) is not 0 and var side) Adjust(side);
+                if (_screen == Screen.Options && (Binding(OptionKey, out _, out _) ? Options.Rows[hit].Arrow(point) : Options.Rows[hit].Side(point)) is not 0 and var side) Adjust(side);
                 else Accept();
             }
         }

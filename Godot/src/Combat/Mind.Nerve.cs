@@ -32,7 +32,7 @@ internal sealed partial class Mind
         if (what == Fright.Hurt) World.Daunts(Body, Fright.FriendHurt, share);
         if (_nerve is not { } nerve) return;
         var (cost, spread) = Toll(what);
-        nerve.Left = MathF.Max(-1f, nerve.Left - (cost + spread * (2f * Chance - 1f)) * share * Number("internal_fear_mul", 1f));
+        nerve.Left = MathF.Max(-1f, nerve.Left - (cost + spread * (2f * Chance - 1f)) * share * Number("internal_fear_mul", 1f) / Body.Fierce);
         (nerve.Next, nerve.Rests) = (0f, 0.5f);
     }
 

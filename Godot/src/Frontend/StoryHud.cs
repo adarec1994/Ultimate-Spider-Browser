@@ -118,6 +118,7 @@ public partial class StoryHud : Control
         if (on)
         {
             _chase.Panel = Panel("chase_meter_" + Chased[Math.Clamp(prey, 0, Chased.Length - 1)]) ?? Panel("chase_meter_question");
+            (_chaseWho, _chasePrey) = (who, prey);
             _venomChases = who == 1;
             _chase.Time = 0f;
         }
@@ -128,6 +129,7 @@ public partial class StoryHud : Control
 
     internal void ShowBoss(int kind, StoryEntity? who)
     {
+        _bossKind = kind;
         string name = Bosses[Math.Clamp(kind, 0, Bosses.Length - 1)];
         (_boss.Panel, _bossOf, _bossIcon) = (Panel("hg_boss_" + name) ?? Panel("hg_boss_venom"), who, $"HG_boss_{name.Split('_')[0]}_icon_white");
         _boss.Time = 0f;
@@ -138,6 +140,7 @@ public partial class StoryHud : Control
 
     internal void ShowGuest(int kind, StoryEntity? who)
     {
+        _guestKind = kind;
         string name = Guests[Math.Clamp(kind, 0, Guests.Length - 1)];
         (_guest.Panel, _guestOf, _guestIcon) = (Panel("hg_tp_" + name) ?? Panel("hg_tp_spiderman"), who, $"HG_TP_{name}_icon_white");
         _guest.Time = 0f;
@@ -170,9 +173,10 @@ public partial class StoryHud : Control
 
     public override void _Input(InputEvent input)
     {
+        if (ChatBox.Writes) return;
         if (_medal < 0 || _hud.Covered || !_hud.Holding) return;
         bool click = input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left };
-        if (!click && !CombatHud.Agrees(input)) return;
+        if (!click && !CombatHud.Agrees(Player.Binds.Keys(input))) return;
         GetViewport().SetInputAsHandled();
         Accept();
     }

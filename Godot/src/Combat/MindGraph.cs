@@ -9,12 +9,12 @@ namespace SpiderBrowser.Combat;
 internal sealed record MindState(string Name, bool Answers, int Kind, IReadOnlyDictionary<string, object> Settings)
 {
     public string Text(string name) => Settings.GetValueOrDefault(name) as string ?? "";
-    public float Number(string name, float fallback = 0f) => Settings.GetValueOrDefault(name) switch
+    public float Number(string name, float fallback = 0f) => Coop.Sooner(name, Settings.GetValueOrDefault(name) switch
     {
         float real => real,
         int whole => whole,
         _ => fallback
-    };
+    });
     public bool Has(string name) => Settings.ContainsKey(name);
 }
 

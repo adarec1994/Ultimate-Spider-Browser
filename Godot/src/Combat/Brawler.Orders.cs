@@ -50,7 +50,7 @@ internal sealed partial class Brawler
 
     private (float From, float To)[] _warnings = [];
     private float _striking;
-    public bool Warns => Stance == Stance.Striking && Array.Exists(_warnings, w => _striking >= w.From && _striking <= w.To) || Mind?.Looms == true;
+    public bool Warns => _warned || Stance == Stance.Striking && Array.Exists(_warnings, w => _striking >= w.From && _striking <= w.To) || Mind?.Looms == true;
 
     private Vector3? _aim;
 
@@ -357,7 +357,8 @@ internal sealed partial class Brawler
             return true;
         }
         Face(eye, dt);
-        way = Heed(Leashed(goal), true, near, dt, 0f);
+        var corner = Via(Leashed(goal), near, dt);
+        way = Heed(corner, corner == Leashed(goal), near, dt, 0f);
         int side = (int)MathF.Round(MathF.Atan2(way.X * -Forward.Z + way.Z * Forward.X, way.Dot(Forward)) * 4f / MathF.PI) & 7;
         if (side == 0 || moves.State(Sides[side]) is not { Path: not null } sideways) sideways = Pace(ref speed);
         if (!(Loops && _clock < 0.5f && Array.Exists(Sides, s => s.Equals(Move?.State, StringComparison.OrdinalIgnoreCase)))) Play(sideways, true);

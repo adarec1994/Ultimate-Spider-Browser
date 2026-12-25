@@ -45,6 +45,7 @@ internal sealed partial class TrafficCar(ITrafficWorld world, int model)
     public Lane? NextLane { get; private set; }
     public int Turn { get; private set; }
     public int Index { get; private set; }
+    internal float Steers => _steer;
     public Vector3 Target { get; private set; }
 
     private Lane? _previous;
@@ -81,6 +82,17 @@ internal sealed partial class TrafficCar(ITrafficWorld world, int model)
         Position = a + Forward * along;
         Target = b;
         _drift = Vector3.Zero;
+    }
+
+    public void Mirror(CarGlimpse from, Vector3 position, Vector3 forward, float dt)
+    {
+        if (!Active) ResetControl(from.Most);
+        (Active, Position, Speed, _steer, Pitch, Roll) = (true, position, from.Speed, from.Steer, from.Pitch, from.Roll);
+        if (!forward.IsZeroApprox()) Forward = forward.Normalized();
+        (Health, Hurt, NoseDamage, TailDamage) = (from.Most, Math.Max(0, from.Most - from.Left), from.Damage & 15, from.Damage >> 4);
+        State = from.Is(CarLooks.Parked) ? Drive.Parked : from.Left == 0 ? Drive.Crippled : Drive.Following;
+        (Siren, Recyclable, OpenToDrivers) = (from.Is(CarLooks.Siren), false, false);
+        Travelled += Speed * dt;
     }
 
     public void Remove()

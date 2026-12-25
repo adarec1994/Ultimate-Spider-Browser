@@ -50,7 +50,7 @@ internal sealed partial class Mind
 
     private void Tick(float dt)
     {
-        _ready -= dt;
+        _ready -= dt * Body.Fierce;
         _quiet -= dt;
         if (_nerve is { } nerve) Steel(nerve, dt);
         if (!_soldier) return;

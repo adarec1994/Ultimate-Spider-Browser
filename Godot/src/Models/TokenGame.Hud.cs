@@ -89,7 +89,7 @@ public partial class TokenGame
                 Label(c, p.Title, _countdown > 1 ? "READY" : _countdown > 0 ? "SET" : "GO!",
                     320, 201, 1.36f, 190, Gold);
             }
-            string hint = p.Text(race.Storm ? 711 : Hint[(int)gate.Kind]).Replace("~cross", "SPACE / A");
+            string hint = p.Text(race.Storm ? 711 : Hint[(int)gate.Kind]).Replace("~cross", $"{Player.Binds.Name(Player.Act.Jump)} / {Player.Binds.At(Player.Act.Jump, Player.Binds.PadSlot).Name}");
             if (race.Storm) hint = hint.Replace(" BEFORE ", "\\nBEFORE ");
             if (!race.Storm && _countdown > 0) hint += "\\nBRONZE  " + Clock(race.Times[3]);
             Notice(c, p, hint);
@@ -104,8 +104,8 @@ public partial class TokenGame
         }
         else if (_near != null && At(_near) is { } start)
         {
-            string title = start.Storm ? "JOHNNY STORM\\nPRESS Q / X TO START THE RACE!" :
-                Format(p.Text(686).Replace("~square", "Q / X"), "%s", p.Text(695-start.Tier),
+            string title = start.Storm ? $"JOHNNY STORM\\nPRESS {Player.Binds.Name(Player.Act.Punch)} / {Player.Binds.At(Player.Act.Punch, Player.Binds.PadSlot).Name} TO START THE RACE!" :
+                Format(p.Text(686).Replace("~square", $"{Player.Binds.Name(Player.Act.Punch)} / {Player.Binds.At(Player.Act.Punch, Player.Binds.PadSlot).Name}"), "%s", p.Text(695-start.Tier),
                     p.Text(691-start.Medal(_best.GetValueOrDefault(start.Id))));
             Notice(c, p, title);
         }

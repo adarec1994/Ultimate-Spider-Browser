@@ -18,8 +18,8 @@ public partial class WebControls : RefCounted
     {
         Swing = Shot = Reel = _blockedTriggers = 0;
         Pending = Zip = ThrowWeb = false;
-        if (Input.GetJoyAxis(0, JoyAxis.TriggerRight) > 0.35f) _blockedTriggers |= 1;
-        if (Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.35f) _blockedTriggers |= 2;
+        if (Binds.Down(JoyAxis.TriggerRight)) _blockedTriggers |= 1;
+        if (Binds.Down(JoyAxis.TriggerLeft)) _blockedTriggers |= 2;
     }
 
     private void Button(bool right, int source, bool pressed)

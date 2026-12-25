@@ -81,15 +81,20 @@ public partial class TokenGame : Node3D
         var last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
         _previous = here;
         _angle = (_angle + Mathf.Tau * dt) % Mathf.Tau;
-        TokenSite? inside = null;
+        var mate = MateMoves();
+        TokenSite? inside = null, theirs = null;
         foreach (var site in _sites)
         {
-            if (!site.Icon.Visible || site.Position.DistanceSquaredTo(here) > Turning * Turning) continue;
+            if (!site.Icon.Visible) continue;
+            bool reached = mate is var (from, to) && Touches(site.Position, Touch, from, to);
+            if (!reached && site.Position.DistanceSquaredTo(here) > Turning * Turning) continue;
             site.Icon.Rotation = new Vector3(0f, _angle, 0f);
-            if (!Touches(site.Position, Touch, last, here)) continue;
+            bool own = Touches(site.Position, Touch, last, here);
+            if (!own && !reached) continue;
             if (!site.Pickup)
             {
-                inside ??= site;
+                if (own) inside ??= site;
+                else theirs ??= site;
                 continue;
             }
             site.Icon.Visible = false;
@@ -97,6 +102,7 @@ public partial class TokenGame : Node3D
             Burst(site.Position, new Color("ffe580"));
             script.TokenFound(site.Type, site.Id, TotalOf(site.Type), site.Label);
         }
+        inside ??= theirs;
         if (inside == _inside) return;
         if (_inside != null) script.TokenLeft();
         _inside = inside;
@@ -202,6 +208,7 @@ public partial class TokenGame : Node3D
 
     private void Refresh()
     {
+        if (Follows) return;
         if (Script != null)
         {
             (_look, _inside) = (0f, null);
@@ -232,6 +239,11 @@ public partial class TokenGame : Node3D
             return;
         }
         float dt = (float)delta;
+        if (Follows)
+        {
+            FollowOn(dt);
+            return;
+        }
         if (Script != null)
         {
             Follow(Script, dt);
@@ -240,9 +252,10 @@ public partial class TokenGame : Node3D
         Vector3 here = Center;
         Vector3 last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
         _previous = here;
+        var mate = MateMoves();
         if (_race != null)
         {
-            RaceStep(last, here, dt);
+            RaceStep(last, here, mate, dt);
             return;
         }
         _notice = Math.Max(0, _notice - dt);
@@ -253,14 +266,15 @@ public partial class TokenGame : Node3D
             if (!site.Icon.Visible) continue;
             Vector3 at = site.Icon.Position;
             float d = at.DistanceSquaredTo(here);
-            if (d > Turning * Turning) continue;
+            bool reached = site.Pickup && mate is var (from, to) && Touches(at, Touch, from, to);
+            if (d > Turning * Turning && !reached) continue;
             site.Icon.Rotation = new Vector3(0, _angle, 0);
             if (!site.Pickup)
             {
                 if (d <= Touch * Touch) _near = site;
                 continue;
             }
-            if (d > 144 || !Touches(at, Touch, last, here) || !_found.Add(site.Id)) continue;
+            if (!reached && (d > 144 || !Touches(at, Touch, last, here)) || !_found.Add(site.Id)) continue;
             site.Icon.Visible = false;
             _category = site.Type;
             _counts[_category]++;
@@ -293,6 +307,12 @@ public partial class TokenGame : Node3D
 
     internal bool Command(string input)
     {
+        if (Follows)
+        {
+            if (!_playing || input == "accept" && _near == null && !(_race != null && _result) || input != "accept" && _race == null) return false;
+            _shared?.Order(input, _near?.Id ?? -1);
+            return true;
+        }
         if (!_playing || Script != null) return false;
         if (_race == null)
         {
@@ -316,8 +336,11 @@ public partial class TokenGame : Node3D
         _marker = _rival = null;
     }
 
+    private int _races;
+
     private void Start(Course race)
     {
+        _races = (_races + 1) % 250;
         ClearMarkers();
         _near = _tracked = null;
         _race = race;
@@ -326,7 +349,13 @@ public partial class TokenGame : Node3D
         _grade = _gate = 0;
         _countdown = 2;
         _hero.RaceLocked = true;
-        _hero.RaceStart(race.Spawn, race.Gates[0].Center);
+        var spawn = race.Spawn;
+        if (Follows && (race.Gates[0].Center - spawn).Slide(Vector3.Up) is var way && !way.IsZeroApprox())
+        {
+            var side = spawn + way.Normalized().Cross(Vector3.Up) * Aside;
+            if (_hero.Ray(side + Vector3.Up, side + Vector3.Down * 1.5f) != null) spawn = side;
+        }
+        _hero.RaceStart(spawn, race.Gates[0].Center);
         _previous = Center;
         Refresh();
         ShowGate();
@@ -347,12 +376,17 @@ public partial class TokenGame : Node3D
 
     internal void WallJump(Vector3 center)
     {
+        if (Follows)
+        {
+            _shared?.Press(100);
+            return;
+        }
         if (_race == null || _countdown > 0 || _result) return;
         Gate g = _race.Gates[_gate];
         _jumped = g.Kind == GateKind.WallJump && center.DistanceTo(g.Center) <= g.Radius;
     }
 
-    private bool Passed(Gate g, Vector3 from, Vector3 to)
+    private bool Passed(Gate g, Vector3 from, Vector3 to, SpiderMan who)
     {
         if (g.Kind == GateKind.Hoop)
         {
@@ -363,13 +397,13 @@ public partial class TokenGame : Node3D
         if (!Touches(g.Center, g.Radius, from, to)) return false;
         return g.Kind switch
         {
-            GateKind.Land or GateKind.Platform => _hero.IsOnFloor(),
-            GateKind.Grab => !_hero.Wall.IsZeroApprox(),
+            GateKind.Land or GateKind.Platform => who.Grounded,
+            GateKind.Grab => !who.Wall.IsZeroApprox(),
             _ => true
         };
     }
 
-    private void RaceStep(Vector3 last, Vector3 here, float dt)
+    private void RaceStep(Vector3 last, Vector3 here, (Vector3 Last, Vector3 Here)? mate, float dt)
     {
         if (_result) return;
         if (_countdown > 0)
@@ -387,9 +421,10 @@ public partial class TokenGame : Node3D
             Finish(false);
             return;
         }
-        if (!Passed(race.Gates[_gate], last, here)) return;
+        bool own = Passed(race.Gates[_gate], last, here, _hero);
+        if (!own && !(mate is var (from, to) && Mate is { } friend && Passed(race.Gates[_gate], from, to, friend))) return;
         _jumped = false;
-        Burst(here, GateColor(race.Gates[_gate].Kind));
+        Burst(own ? here : race.Gates[_gate].Center, GateColor(race.Gates[_gate].Kind));
         if (_checkpoint.Stream != null) _checkpoint.Play();
         if (++_gate == race.Gates.Length) Finish(true);
         else ShowGate();

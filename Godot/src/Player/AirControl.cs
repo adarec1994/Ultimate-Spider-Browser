@@ -89,7 +89,7 @@ public partial class AirControl : RefCounted
         if (Type is >= JumpType.Run and <= JumpType.WallCrawl and not JumpType.WallRelease || Super || Type == JumpType.OffPole)
         {
             bool held = Super ? body.Controls.Swing != 0
-                : !SpiderMan.Deaf && (Input.IsPhysicalKeyPressed(Key.Space) || Input.IsJoyButtonPressed(0, JoyButton.A));
+                : !SpiderMan.Deaf && (Binds.Down(Key.Space) || Binds.Down(JoyButton.A));
             _released |= !held;
             if (_released && vertical > -tuning.Get("jump_mario_peak"))
             {

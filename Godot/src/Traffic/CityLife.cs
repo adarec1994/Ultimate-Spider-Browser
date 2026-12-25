@@ -1,5 +1,6 @@
 using Godot;
 using SpiderBrowser.Models;
+using SpiderBrowser.Online;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,7 +31,6 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private VoiceLines? _voices;
     private Lane[] _near = [];
     private Vector3 _scanned = new(float.MaxValue, 0, 0), _eye, _look = new(0, 0, 1);
-    private Vector3? _hero;
     private float _minimum = 10f;
     private int _turn;
 
@@ -133,7 +133,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             var view = new CarView(model) { Name = $"Vehicle{i}" };
             view.Fit(new CarSounds(banks[kind], _voices, _random));
             AddChild(view);
-            _cars.Add(new Ride(car, view));
+            _cars.Add(new Ride(car, view) { Tag = i });
         }
     }
 
@@ -144,6 +144,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         {
             bool female = _random.Next(2) == 0;
             if (!world.Shared.TryGetValue(female ? "PED_FEM" : "PED_MALE", out var pcm)) return;
+            _pedestrians[female ? 1 : 0] = pcm.Entry;
             if (i == 0) _feeding.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
             var body = new WalkerModel(assets, pcm.Entry, female);
             body.Root.Name = $"Ped{i}";
@@ -205,9 +206,15 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         if (new Vector2(look.X, look.Z).LengthSquared() > 1e-4f)
             _look = GameSpace.ToGodot(new Vector3(look.X, 0f, look.Z).Normalized());
         var hero = _city.ActiveHero;
-        _hero = hero == null ? null : GameSpace.ToGodot(hero.GlobalPosition + Vector3.Up);
+        _ours = hero == null ? null : GameSpace.ToGodot(hero.GlobalPosition + Vector3.Up);
+        MeetSides();
 
         _gain = _city.EffectsGain;
+        if (Mirrored)
+        {
+            MirrorOn(dt);
+            return;
+        }
         _signals.Advance(dt);
         _lamps?.Show(_signals);
         _voices?.Advance(dt);
@@ -221,7 +228,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             _near = [.. _graph.Near(_eye, Maximum, LaneKind.Traffic)];
         }
         ((ITrafficWorld)this).LaneChanges = 0;
-        AdvanceCars(dt, _trafficOn && _carless.Count == 0 && SpawnCar());
+        AdvanceCars(dt, _trafficOn && _carless.Count == 0 && Beside(SpawnCar));
         AdvancePeople(dt);
         AdvanceChase(dt);
         AdvanceBrawl();
@@ -236,7 +243,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         if (hero != null) _threats.Add(new(_hero!.Value, GameSpace.ToGodot(hero.Velocity)));
         foreach (var (car, _) in _cars)
             if (car.Active && car.Speed > 0.5f) _threats.Add(new(car.Position, car.Forward * car.Speed));
-        if (_peopleOn && _peopleless.Count == 0) SpawnWalkers();
+        if (_theirs is { } mate) _threats.Add(new(mate, GameSpace.ToGodot(_city.Mate!.Velocity)));
+        if (_peopleOn && _peopleless.Count == 0) Beside(SpawnWalkers);
         AdvanceWalkers(dt);
         Greet(dt, hero);
     }
@@ -262,14 +270,14 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         {
             var (car, view) = ride;
             if (!car.Active) continue;
-            float distance = Flat(car.Position - _eye);
+            float distance = Flat(car.Position - _eye), apart = Apart(car.Position);
             if (!car.Recyclable) { }
             else if (car.Parked)
             {
-                if (distance > ParkRange * ParkRange * 1.1025f) Withdraw(ride);
+                if (apart > ParkRange * ParkRange * 1.1025f) Withdraw(ride);
             }
-            else if (distance > Maximum * Maximum * 1.21f) Withdraw(ride);
-            else if (refilled && !car.Visible && visible < 16 && car.Chaser == null && distance > _minimum * _minimum && car.State != Drive.Spawned)
+            else if (apart > Maximum * Maximum * 1.21f) Withdraw(ride);
+            else if (refilled && !car.Visible && visible < 16 && car.Chaser == null && apart > _minimum * _minimum && !Watches(car.Position) && car.State != Drive.Spawned)
             {
                 Withdraw(ride);
                 refilled = false;
@@ -285,7 +293,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     {
         int visible = 0;
         foreach (var (car, _) in _cars) if (car.Active && !car.Parked && car.Visible) visible++;
-        if (visible >= VisibleCars * TrafficDensity || ActiveCars >= CarPool * TrafficDensity) return false;
+        if (visible >= VisibleCars * TrafficDensity || ActiveCars >= CarPool * TrafficDensity || Crowds(_cars.Count(c => c.Car.Active && Flat(c.Car.Position - _eye) < Maximum * Maximum * 1.21f), CarPool)) return false;
         bool first = true;
         foreach (var ride in _cars)
         {
@@ -374,7 +382,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         int limit = 0;
         foreach (var walker in _walkers) if (!walker.Active) limit++;
         limit -= WalkerPool - (int)MathF.Round(WalkerPool * PedestrianDensity);
-        if (limit <= 0) return;
+        if (limit <= 0 || Crowds(_walkers.Count(w => w.Active && Flat(w.Position - _eye) < 3025f * Reach * Reach), WalkerPool)) return;
         float near = 25f, far = 50f * Reach, sight = 35f * Reach;
         int budget = 2;
         var lanes = _graph!.Near(_eye, far, LaneKind.Pedestrian).ToArray();
@@ -433,12 +441,12 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             if (walker.Active)
             {
                 var to = walker.Position - _eye;
-                float distance = Flat(to), limit = 55f * Reach;
+                float distance = Flat(to), limit = 55f * Reach, apart = Apart(walker.Position);
                 if (walker.Mood == Mood.Fed)
                 {
                     if (walker.Fly(dt)) HitGround(walker.Position);
                 }
-                else if (distance > limit * limit || (distance > 400f && to.Dot(_look) < 0f)) walker.Remove();
+                else if (apart > limit * limit || (distance > 400f && to.Dot(_look) < 0f && !Nears(walker.Position))) walker.Remove();
                 else
                 {
                     walker.Advance(dt);
@@ -460,6 +468,12 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
 
     internal void Flash(Impacts? impacts, uint when, Vector3 at)
     {
+        if (impacts != null) Tell(News.Flash, to =>
+        {
+            to.Write((ushort)(impacts == _city.ActiveHero?.Impacts ? 0 : _people.Find(p => p.Body.Moves.Impacts == impacts)?.Body.Tag ?? 0));
+            to.Write(when);
+            to.Point(at);
+        });
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

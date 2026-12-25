@@ -11,6 +11,7 @@ internal interface ICarDeck
     Transform3D Spot(bool bonnet);
     void Pound(float damage);
     Rid Body { get; }
+    Vector3? Heart => null;
     Saddle Saddle => Saddle.Car;
     bool Guarded => false;
 }
@@ -56,13 +57,14 @@ public partial class SpiderMan
 
     private void Dismount()
     {
-        if (_deck == null) return;
+        if (_deck is not { } deck) return;
         _deck = null;
         _stance = "";
         ActionTime = 0f;
         var ahead = (-Visual.GlobalBasis.Z).Slide(Up);
         if (!ahead.IsZeroApprox()) Facing = ahead.Normalized();
         Visual.Transform = new Transform3D(Basis.LookingAt(Facing, Up), RootOffset);
+        if (deck.Heart is { } heart) GuardTunnel(heart);
     }
 
     internal void LetGo()

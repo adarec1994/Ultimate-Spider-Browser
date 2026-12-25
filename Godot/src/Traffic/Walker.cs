@@ -49,6 +49,13 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     private PointsOfInterest.Point? _seen;
     private Vector3 _throw;
     public string? Cry { get; set; }
+    public Action? Forwards { get; set; }
+
+    public void Mirror(Vector3 position, Vector3 forward, Mood mood, string clip, int serial, float speed, int look, Transform3D? held, bool swallowed)
+    {
+        (Active, Position, Forward, Mood, Clip, ClipSerial, Speed, Look) = (true, position, forward, mood, clip, serial, speed, look);
+        (Held, Swallowed, Health) = (held, swallowed, mood == Mood.Down ? 0f : FullHealth);
+    }
     public Transform3D? Held { get; private set; }
 
     private static float Flat(Vector3 v) => v.X * v.X + v.Z * v.Z;
@@ -562,6 +569,11 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     public void Hit()
     {
         if (!Active || Mood is Mood.Down or Mood.Fed) return;
+        if (Forwards != null)
+        {
+            Forwards();
+            return;
+        }
         (Health, Mood, Speed, Cry) = (0f, Mood.Down, 0f, "thug_hit");
         Play("knockdown");
     }

@@ -19,6 +19,7 @@ public partial class Story
     private StoryFilm? _film;
     private SceneStage? _stage;
 
+    internal bool Busy => _film is { Over: false } || _stage is { Over: false } || Credits != null;
     public string Scene => _stage?.Name ?? "";
     private bool _bare;
     internal bool Quiet => _bare || _stage?.Quiet == true || Credits != null;
@@ -55,6 +56,7 @@ public partial class Story
             if (!c.First) return _film is not { Over: false };
             string name = c.Text();
             GD.Print($"[Story] Film {name}");
+            _filmName = name;
             _film = StoryFilm.Show(this, _assets, name, _city.EffectsGain);
             return _film == null;
         });
@@ -106,6 +108,7 @@ public partial class Story
 
     internal bool Skip(InputEvent input)
     {
+        if (Echoes) return false;
         if (_film is { Over: false } film)
         {
             film._Input(input);

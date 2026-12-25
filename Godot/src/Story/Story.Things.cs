@@ -29,7 +29,7 @@ public partial class Story
         var home = _assets.Find(Inside(pack), 4, GameAssets.Hash(file)) is { } source ? HomeOf(source) : null;
         StoryEntity made;
         if (Places.Contains(file)) made = Thing(new Node3D());
-        else if (Cast(owner, pack, path, file, name) is { } actor) made = actor;
+        else if (!Echoes && Cast(owner, pack, path, file, name) is { } actor) made = actor;
         else
         {
             uint hash = GameAssets.Hash(file);
@@ -38,7 +38,7 @@ public partial class Story
             if (effect == null && model == null && _assets.Find(Inside(pack), 4, hash) is { } entity && Figure(entity) is { Body: { } body } figure)
             {
                 _things.AddChild(body);
-                made = new StoryFigure { Name = name, File = path, Owner = owner, Body = body, Figure = figure, Home = home };
+                made = new StoryFigure { Name = name, File = path, Owner = owner, Body = body, Figure = figure, Home = home, Spec = (NameOf(pack), path) };
                 _entities.Add(made);
                 return made;
             }
@@ -52,10 +52,10 @@ public partial class Story
             if (_assets.Find(Inside(pack), 4, hash) is { } says)
             {
                 if (model != null) made = Solidify(made, says, owner);
-                if (ScriptOf(says) is { } script && Role(owner, HomeOf(says) ?? pack, script) is { } role) made.Own = _machine.Make(role, "ENX_MASTER_OBJECT", _machine.IdOf(made));
+                if (!Echoes && ScriptOf(says) is { } script && Role(owner, HomeOf(says) ?? pack, script) is { } role) made.Own = _machine.Make(role, "ENX_MASTER_OBJECT", _machine.IdOf(made));
             }
         }
-        made.Home = home;
+        (made.Home, made.Spec) = (home, (NameOf(pack), path));
         _entities.Add(made);
         return made;
 
@@ -71,6 +71,8 @@ public partial class Story
             return new StoryEntity { Name = name, File = path, Owner = owner, Body = body };
         }
     }
+
+    private static string NameOf(GameEntry pack) => System.IO.Path.GetFileNameWithoutExtension(pack.Name).ToUpperInvariant();
 
     private readonly Dictionary<GameEntry, GameEntry?> _scripts = [];
 
@@ -104,7 +106,7 @@ public partial class Story
 
     internal StoryEntity? FindEntity(string name)
     {
-        if (name.Equals("HERO", StringComparison.OrdinalIgnoreCase)) return _hero.Valid ? _hero : null;
+        if (name.Equals("HERO", StringComparison.OrdinalIgnoreCase)) return Lead.Valid ? Lead : null;
         if (name.Equals("CHASE_CAM", StringComparison.OrdinalIgnoreCase)) return Camera();
         return _entities.LastOrDefault(e => e.Valid && e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Standing(name);
     }
@@ -274,7 +276,8 @@ public partial class Story
                 foreach (var (hash, _) in _city.MarksAround(GameSpace.ToGodot(at), radius).ToArray())
                     if (_assets.Mount.HashNames.TryGetValue(hash, out var name)) FindEntity(name);
             var found = _entities.Append(_hero).Where(e => e.Valid && e.Place.DistanceTo(at) <= radius && ((kinds & 1) != 0 || (kinds & 10) != 0 && e is StoryPerson or StoryHero or StoryCar)).ToList();
-            if ((kinds & 10) != 0 && _city.Life is { } life) found.AddRange(life.CarsAround(at, radius).Where(r => CarOf(r) == null).Select(r => Stranger(r, life)).ToArray());
+            if ((kinds & 10) != 0 && _city.Life is { } life)
+                found.AddRange([.. life.CarsAround(at, radius).Where(r => CarOf(r) == null).Select(r => Stranger(r, life)), .. life.PeopleAround(at, radius).Select(Passer)]);
             list?.Items.AddRange(found);
             c.Return((float)found.Count);
         });
@@ -284,7 +287,12 @@ public partial class Story
         add("entity.get_debug_name()", c => c.Return(c.Thing<StoryEntity>()?.Name ?? ""));
         add("entity.get_hash_name()", c => c.Return(HashOf(c.Thing<StoryEntity>()?.Name ?? "")));
 
-        Point("get_abs_position()", e => e.Place);
+        add("entity.get_abs_position()", c =>
+        {
+            var who = c.Thing<StoryEntity>();
+            bool lent = who == _hero && Lends && c.Thread.Code?.Name.StartsWith("watch_for_hero", StringComparison.OrdinalIgnoreCase) == true;
+            c.Return(lent ? _mate.Place : who is { Valid: true } ? who.Place : Vector3.Zero);
+        });
         Point("get_rel_position()", e => e.Parent == null ? e.Place : e.Relative.Origin);
         Point("get_facing()", e => e.Forward);
         Point("get_z_facing()", e => e.Pose.Basis.Z);

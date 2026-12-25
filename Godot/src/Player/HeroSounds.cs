@@ -11,6 +11,8 @@ public partial class HeroSounds : Node
     private sealed record Request(SoundTable.Group Group, bool Wait, bool Equal, int Priority);
 
     internal SoundTable Table { get; set; } = null!;
+    internal bool Afar { get; set; }
+    internal event Action<uint, float>? Heard;
     public Map Played { get; } = new();
     private readonly List<Request> _queue = [];
     private AudioStreamPlayer _output = null!;
@@ -32,6 +34,7 @@ public partial class HeroSounds : Node
         return (AudioStreamPlaybackPolyphonic)_output.GetStreamPlayback();
     }
 
+    public string[] Lines() => [.. Table.Lines()];
     public bool Has(string group) => Table.Find(group) != null;
     public bool HasSamples(string group) => Table.Find(group) is { } found && Table.Playable(found);
     public int Count(string group) => Played.TryGetValue(group.ToLowerInvariant(), out var count) ? count.AsInt32() : 0;
@@ -42,10 +45,11 @@ public partial class HeroSounds : Node
     {
         if (group == null || volume <= 0f) return AudioStreamPlaybackPolyphonic.InvalidId;
         Played[group.Name] = Count(group.Name) + 1;
+        Heard?.Invoke(GameAssets.Hash(group.Name), volume);
         if (group.Pick(GD.Randf()) is not { } choice || Table.Sample(choice.Sample) is not { Wave: { } wave } clip)
             return AudioStreamPlaybackPolyphonic.InvalidId;
         float pitch = clip.Tone.Pitch * (1f + (2f * GD.Randf() - 1f) * choice.Variation);
-        if (clip.Tone.Placed && GetParent() is Node3D body && GetViewport()?.GetCamera3D() is { } ear) volume *= clip.Tone.At(ear.GlobalPosition.DistanceTo(body.GlobalPosition));
+        if ((clip.Tone.Placed || Afar) && GetParent() is Node3D body && GetViewport()?.GetCamera3D() is { } ear) volume *= clip.Tone.At(ear.GlobalPosition.DistanceTo(body.GlobalPosition));
         if (volume <= 0f) return AudioStreamPlaybackPolyphonic.InvalidId;
         return Mixer().PlayStream(wave, 0f, Mathf.LinearToDb(volume * clip.Tone.Volume), pitch, AudioServer.PlaybackType.Default, Story.Mixer.For(clip.Tone.Kind));
     }

@@ -46,7 +46,11 @@ public partial class Story
             var left = c.Point();
             c.Return(left.Cross(c.Point()));
         });
-        add("distance3d(vector3d,vector3d)", c => c.Return(c.Point().DistanceTo(c.Point())));
+        add("distance3d(vector3d,vector3d)", c =>
+        {
+            Vector3 left = c.Point(), right = c.Point();
+            c.Return(Reach(left, right));
+        });
         add("angle_between(vector3d,vector3d)", c =>
         {
             Vector3 left = c.Point(), right = c.Point();

@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
+using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
@@ -97,6 +98,17 @@ public partial class CityLife
 
     private void Hurt(Ride ride, int damage, Vector3 at, bool shot = false)
     {
+        if (Mirrored)
+        {
+            Tell(News.Car, to =>
+            {
+                to.Write((ushort)ride.Tag);
+                to.Write((ushort)Math.Clamp(damage, 0, 1000));
+                to.Point(at);
+                to.Write(shot);
+            });
+            return;
+        }
         if (ride.Invulnerable) return;
         var (car, view) = ride;
         bool killed = car.Damage(damage);
@@ -128,7 +140,10 @@ public partial class CityLife
             if (walker.Active && Ahead(walker.Position)) walker.Ram(force, car.Forward);
         foreach (var person in _people)
             if (person.Active && Ahead(person.Position)) person.Hit(new Blow(force, Harm.Blast, person.Position - nose, force < 2.5f ? "Wounded_Upper" : "Enter_Prop_Physics"));
-        if (_hero is { } hero && Ahead(hero)) _city.ActiveHero?.Shove(GameSpace.ToGodot((hero - nose).Normalized()), force);
+        EachSide(() =>
+        {
+            if (_hero is { } hero && Ahead(hero)) Him?.Shove(GameSpace.ToGodot((hero - nose).Normalized()), force);
+        });
         _city.RamProps(GameSpace.ToGodot(nose), GameSpace.ToGodot(nose + car.Forward * 1.5f), 1.1f, force);
     }
 
@@ -140,12 +155,18 @@ public partial class CityLife
     {
         if (walker.Cry is not { } cue) return;
         walker.Cry = null;
-        if (!walker.Active || Flat(walker.Position - _eye) > 2500f) return;
+        if (!walker.Active || Apart(walker.Position) > 2500f) return;
         Say(walker, cue, cue != "bump");
     }
 
     private void Say(Walker walker, string cue, bool interrupt = false)
     {
+        Tell(News.Cue, to =>
+        {
+            to.Write((ushort)walker.Index);
+            to.Write(cue);
+            to.Write(interrupt);
+        });
         var voice = _bodies[walker.Index].Voice;
         voice.Gain = _gain;
         if (voice.Say(_voices, cue, interrupt)) Voices++;
@@ -157,7 +178,7 @@ public partial class CityLife
         foreach (var walker in _walkers)
         {
             if (!walker.Active || walker.Mood is not (Mood.Walking or Mood.WaitingToCross) || _random.Next(3) != 0) continue;
-            var to = _hero!.Value - walker.Position;
+            var to = _ours!.Value - walker.Position;
             float distance = to.LengthSquared();
             if (distance >= 144f) continue;
             Say(walker, distance < 25f && to.Dot(walker.Forward) > 0f ? "greet" : "thug_idle");
@@ -193,8 +214,7 @@ public partial class CityLife
         if (prey is Walker walker) Say(walker, cue, true);
         else if (prey is CarPerson person)
         {
-            person.Body.Mouth.Gain = _gain;
-            if (person.Body.Mouth.Say(_voices, cue, true)) Voices++;
+            Talk(person.Body, cue);
         }
     }
 

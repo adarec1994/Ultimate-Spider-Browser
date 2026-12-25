@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
+using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
@@ -46,6 +47,7 @@ public partial class CityLife
 
     private void Explode(Ride ride)
     {
+        Tell(News.Explode, to => to.Write((ushort)ride.Tag));
         var (car, view) = ride;
         var pose = view.GlobalTransform;
         Raise("DESTROYED", ride, car.Position);
@@ -93,13 +95,19 @@ public partial class CityLife
     internal void Blast(Vector3 at, float radius, float damage, float inner = 0f, bool alone = false, bool spares = false)
     {
         bool Near(Vector3 place) => at.DistanceSquaredTo(place) is var apart && apart <= radius * radius && apart >= inner * inner;
-        var hero = _city.ActiveHero;
-        if (!spares && hero != null && _hero is { } target && Near(target))
+        if (Mirrored)
         {
-            hero.Sounds?.Say("PAIN", "2", "1");
-            if (hero.Suffer(new Blow(damage, Harm.Blast, GameSpace.ToGodot(target - at), "Wounded_Upper_Big", Radius: radius)))
-                EmitSignal(SignalName.HeroHit, damage, GameSpace.ToGodot(at));
+            _city.Shake(GameSpace.ToGodot(at), inner, radius, damage);
+            return;
         }
+        if (!spares)
+            EachSide(() =>
+            {
+                if (Him is not { } hero || _hero is not { } target || !Near(target)) return;
+                hero.Sounds?.Say("PAIN", "2", "1");
+                if (hero.Suffer(new Blow(damage, Harm.Blast, GameSpace.ToGodot(target - at), "Wounded_Upper_Big", Radius: radius)))
+                    EmitSignal(SignalName.HeroHit, damage, GameSpace.ToGodot(at));
+            });
         if (alone) return;
         Knock(at, radius);
         _city.Shake(GameSpace.ToGodot(at), inner, radius, damage);
@@ -169,7 +177,7 @@ public partial class CityLife
 
     private void Collide(Wreck wreck, RigidBody3D piece)
     {
-        if (piece.LinearVelocity.LengthSquared() < 1f) return;
+        if (Mirrored || piece.LinearVelocity.LengthSquared() < 1f) return;
         var box = ((BoxShape3D)piece.GetChild<CollisionShape3D>(0).Shape).Size * 0.5f + Vector3.One * 0.35f;
         var inverse = piece.GlobalTransform.AffineInverse();
         bool Touches(Vector3 at)
@@ -177,9 +185,12 @@ public partial class CityLife
             var local = (inverse * at).Abs();
             return local.X < box.X && local.Y < box.Y && local.Z < box.Z;
         }
-        if (_city.ActiveHero is { } hero && _hero is { } spot && Touches(GameSpace.ToGodot(spot)) && wreck.Hit.Add(hero) &&
-            hero.Suffer(new Blow(10f, Harm.Directed, piece.LinearVelocity, "Enter_Prop_Physics"), piece.LinearVelocity.LimitLength(10f)))
-            EmitSignal(SignalName.HeroHit, 10f, piece.GlobalPosition);
+        EachSide(() =>
+        {
+            if (Him is { } hero && _hero is { } spot && Touches(GameSpace.ToGodot(spot)) && wreck.Hit.Add(hero) &&
+                hero.Suffer(new Blow(10f, Harm.Directed, piece.LinearVelocity, "Enter_Prop_Physics"), piece.LinearVelocity.LimitLength(10f)))
+                EmitSignal(SignalName.HeroHit, 10f, piece.GlobalPosition);
+        });
         foreach (var walker in _walkers)
             if (walker.Active && Touches(GameSpace.ToGodot(walker.Position)) && wreck.Hit.Add(walker)) walker.Ram(5f, GameSpace.ToGodot(piece.LinearVelocity));
         foreach (var person in _people)
@@ -189,14 +200,18 @@ public partial class CityLife
 
     private void AdvanceFires(float dt)
     {
-        if ((_burn -= dt) > 0f || _hero is not { } hero || _city.ActiveHero is not { } body) return;
-        var at = GameSpace.ToGodot(hero);
-        foreach (var ride in _cars)
+        if ((_burn -= dt) > 0f) return;
+        EachSide(() =>
         {
-            if (!ride.Car.Active || ride.View.Fire is not { } fire || fire.DistanceSquaredTo(at) > 1f) continue;
-            _burn = 0.1f;
-            body.Suffer(new Blow(1f, Harm.Plain, Vector3.Zero));
-            return;
-        }
+            if (_hero is not { } hero || Him is not { } body) return;
+            var at = GameSpace.ToGodot(hero);
+            foreach (var ride in _cars)
+            {
+                if (!ride.Car.Active || ride.View.Fire is not { } fire || fire.DistanceSquaredTo(at) > 1f) continue;
+                _burn = 0.1f;
+                body.Suffer(new Blow(1f, Harm.Plain, Vector3.Zero));
+                return;
+            }
+        });
     }
 }

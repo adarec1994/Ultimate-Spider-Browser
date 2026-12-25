@@ -26,6 +26,7 @@ internal sealed class Arm
     public float Spread { get; }
     public float Give { get; }
     public int Pellets { get; } = 1;
+    public int Rounds { get; }
     public bool Automatic { get; }
     public float Refire { get; }
     public float Delay { get; }
@@ -70,7 +71,7 @@ internal sealed class Arm
             if (there >= 0 && Array.IndexOf(data, (byte)')', there) is > 0 and var end) _acts[moment] = Encoding.ASCII.GetString(data, there, end + 1 - there);
         }
         (Damage, Spread, Give) = (Real(70), Real(85), Real(220));
-        Pellets = (int)Math.Clamp(Word(86), 1u, 16u);
+        (Pellets, Rounds) = ((int)Math.Clamp(Word(86), 1u, 16u), (int)Word(71));
         uint flags = Word(67);
         (Automatic, Pointed, Flying) = ((flags & Repeats) != 0, (flags & Points) != 0, (flags & Slow) != 0);
         (Refire, Delay) = (MathF.Max(Real(77), 0.01f), MathF.Max(Real(81), 0f));

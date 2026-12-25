@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Player;
 using SpiderBrowser.Models;
 using System;
 using System.Collections.Generic;
@@ -8,7 +9,7 @@ namespace SpiderBrowser.Frontend;
 public partial class OverheadMap : Control
 {
     private enum Kind { All, Hero, Citizens, Enemies, Missions, Races, Storm, Boss, Hospital, Tours }
-    private readonly record struct Line(string Icon, int Text, Kind Kind);
+    private readonly record struct Line(string Icon, int Text, Kind Kind, Player.HeroRole? Partner = null);
     private readonly record struct Mark(Vector3 Place, string Icon, Kind Kind, float Depth, int Medal);
 
     private static readonly Dictionary<int, (string Icon, Kind Kind)> Pictures = new()
@@ -72,7 +73,7 @@ public partial class OverheadMap : Control
     }
 
     private bool May => _panel != null && !GetTree().Paused && _city is { Loaded: true, ActiveHero: { } hero } && !_city.Encloses(hero.GlobalPosition) &&
-        !_hud.Asking && !_hud.Covered && _city.Story?.MayLookDown != false;
+        !_hud.Asking && !_hud.Covered && _city.Tale?.MayLookDown != false;
 
     public bool Open()
     {
@@ -190,8 +191,9 @@ public partial class OverheadMap : Control
 
     private static Vector2 Stick()
     {
-        static float Held(Key one, Key other) => Input.IsPhysicalKeyPressed(one) || Input.IsPhysicalKeyPressed(other) ? 1f : 0f;
-        static float Pad(JoyButton button) => Input.IsJoyButtonPressed(0, button) ? 1f : 0f;
+        if (ChatBox.Writes) return Vector2.Zero;
+        static float Held(Key one, Key other) => Binds.Down(one) || Binds.Down(other) ? 1f : 0f;
+        static float Pad(JoyButton button) => Binds.Down(button) ? 1f : 0f;
         var stick = new Vector2(Input.GetJoyAxis(0, JoyAxis.LeftX), Input.GetJoyAxis(0, JoyAxis.LeftY));
         if (stick.Length() < 0.2f) stick = Vector2.Zero;
         stick += new Vector2(Held(Key.D, Key.Right) - Held(Key.A, Key.Left) + Pad(JoyButton.DpadRight) - Pad(JoyButton.DpadLeft),
@@ -213,7 +215,7 @@ public partial class OverheadMap : Control
     private void Survey()
     {
         _marks.Clear();
-        if (_city.Story is { } story)
+        if (_city.Tale is { } story)
             foreach (var tracker in story.Trackers)
                 if (tracker is { Gone: false, Mapped: true, Target.Valid: true } && Pictures.TryGetValue(tracker.Icon, out var picture))
                     _marks.Add(new Mark(GameSpace.ToGodot(tracker.Target.Place), picture.Icon, picture.Kind, tracker.Icon == 13 ? 10f : 5f, 0));
@@ -232,12 +234,13 @@ public partial class OverheadMap : Control
         bool venom = _city.IsVenom;
         Line missions = new("mission_start", 434, Kind.Missions), races = new("race_start", 435, Kind.Races), enemies = new("enemy", 430, Kind.Enemies),
             citizens = new("citizen", 429, Kind.Citizens), boss = new("boss", 431, Kind.Boss), aim = new("mission_waypoint", 434, Kind.Missions);
-        var story = _city.Story;
+        var story = _city.Tale;
         bool busy = story is { MissionName: not "" } && story.Var("g_mission_status") != 2f;
         int type = busy ? (int)story!.Var("g_mission_type") : 0;
         _lines.Clear();
         _lines.Add(new Line("", 426, Kind.All));
         _lines.Add(venom ? new Line("venom", 428, Kind.Hero) : new Line("hero", 427, Kind.Hero));
+        if (_city.Partner is { Shown: true } ally) _lines.Add(new Line(ally.Role.Symbiote ? "venom" : "hero", 427, Kind.Hero, ally.Role));
         if (!busy)
             _lines.AddRange(venom ? [races] : [missions, races, new Line("combat", 432, Kind.Tours), new Line("storm_start", 436, Kind.Storm)]);
         else if (type == 4) _lines.AddRange(venom ? [aim, enemies, boss] : [aim, citizens, enemies, boss]);
@@ -293,6 +296,8 @@ public partial class OverheadMap : Control
 
     public override void _Input(InputEvent input)
     {
+        if (ChatBox.Writes) return;
+        input = Binds.Keys(input);
         bool toggles = Pressed(input, JoyButton.Back, Key.M);
         if (!Up)
         {
@@ -365,7 +370,9 @@ public partial class OverheadMap : Control
         var page = Page();
         float height = _at.Y, shrink = height > Storey ? 1f - (height - Storey) * 0.0005f : 1f;
         bool dots = height > High;
-        var guest = _city.Role is var role && (role.Guest || role == Player.HeroRole.Sable) ? role : null;
+        static Player.HeroRole? Special(Player.HeroRole role) => role.Guest || role == Player.HeroRole.Sable ? role : null;
+        var self = Special(_city.Role);
+        var guest = self;
         Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : dot ? SableMark.Dot : SableMark.Mark;
         void Stamp(string icon, Vector2 at, float size, Color? tint = null)
         {
@@ -377,9 +384,9 @@ public partial class OverheadMap : Control
             }
             else panel.Stamp(this, icon, at, page.X * size, page.Y * size, tint);
         }
-        void Show(string icon, Vector3 place)
+        void Show(string icon, Vector3 place, Vector2 aside = default)
         {
-            var at = _eye.UnprojectPosition(place);
+            var at = _eye.UnprojectPosition(place) + aside;
             if (dots) Stamp("zm_icon_2000_" + icon, at, 1f);
             else Stamp("zm_icon_0500_" + icon, at, shrink);
         }
@@ -407,15 +414,24 @@ public partial class OverheadMap : Control
         if (_legend)
             for (int i = 0; i < _lines.Count; ++i)
             {
-                var (icon, text, kind) = _lines[i];
+                var (icon, text, kind, partner) = _lines[i];
+                guest = partner is { } other ? Special(other) : self;
                 bool chosen = i == _chosen;
                 float alpha = _shown[(int)kind] || kind == Kind.Hero ? 1f : Dim, y = 52f + 30f * i;
                 if (icon != "") Stamp("zm_icon_0500_" + icon, page * new Vector2(61f, y), (chosen ? 1f : Small) * (kind == Kind.Hero && guest?.Guest == true ? 0.7f : 1f), new Color(1f, 1f, 1f, alpha));
                 float size = chosen ? 1f : Shrunk;
-                var words = _hud.Body?.Lines(kind == Kind.Hero && guest != null ? guest.Title : _hud.Words(text), 110f / size) ?? [];
+                var words = _hud.Body?.Lines(kind == Kind.Hero && guest != null ? guest.Title : partner is { Symbiote: true } ? _hud.Words(428) : _hud.Words(text), 110f / size) ?? [];
                 for (int j = 0; j < words.Count; ++j)
                     Write(page, words[j], new Vector2(84f, y + 14f * (j - 0.5f * (words.Count - 1))), size, new Color(chosen ? Lit : Idle, alpha), 0f);
             }
+        if (_city.Partner is { Shown: true } ally)
+        {
+            guest = Special(ally.Role);
+            var gap = _city.ActiveHero is { } me ? _eye.UnprojectPosition(ally.Place) - _eye.UnprojectPosition(me.GlobalPosition + me.RootOffset) : Vector2.Right * float.MaxValue;
+            float wide = (dots ? 14f : 40f * shrink) * page.X.Length(), near = gap.Length();
+            Show(ally.Role.Symbiote ? "venom" : "hero", ally.Place, near < wide ? (near < 1f ? Vector2.Right : gap / near) * (wide - near) : Vector2.Zero);
+        }
+        guest = self;
         if (_city.ActiveHero is { } hero) Show(_city.IsVenom ? "venom" : "hero", hero.GlobalPosition + hero.RootOffset);
     }
 

@@ -9,6 +9,12 @@ internal sealed class TrafficSignals
     private int _axis;
     private float _time;
 
+    public (bool Green, int Axis, float Time) State
+    {
+        get => (_green, _axis, _time);
+        set => (_green, _axis, _time) = value;
+    }
+
     public void Advance(float dt)
     {
         _time -= dt;

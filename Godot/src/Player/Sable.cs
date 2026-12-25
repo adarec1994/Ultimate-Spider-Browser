@@ -255,7 +255,7 @@ public partial class Sable : SpiderMan
     public override void _Input(InputEvent input)
     {
         base._Input(input);
-        if (_grabbing is not { } since || input is not (InputEventKey { Pressed: false, PhysicalKeycode: Key.F or Key.Shift } or InputEventJoypadButton { Pressed: false, ButtonIndex: JoyButton.B })) return;
+        if (_grabbing is not { } since || Binds.Read(input) is not (InputEventKey { Pressed: false, PhysicalKeycode: Key.F or Key.Shift } or InputEventJoypadButton { Pressed: false, ButtonIndex: JoyButton.B })) return;
         _grabbing = null;
         if (Engine.GetPhysicsFrames() - since <= Brief) Tap(MoveTree.Grab);
     }

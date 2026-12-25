@@ -84,6 +84,7 @@ internal static class HeroData
                 ? ["VENOM", "VENOM_EN", "STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]
                 : ["ULTIMATE_SPIDERMAN", "ULTIMATE_SPIDERMAN_EN", "STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]);
             sounds.Read(entity);
+            if (role == HeroRole.Gwen) GwenVoice.Teach(assets, sounds);
             body.AddChild(new HeroSounds { Name = "Foley", Table = sounds });
             if (venom)
             {

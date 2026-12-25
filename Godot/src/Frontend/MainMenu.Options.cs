@@ -12,10 +12,14 @@ public partial class MainMenu
 
     private OptionsList Options => _inPause ? _desk.Options : _optionsPage.List;
     private string OptionKey => _selection >= 0 && _selection < Options.Rows.Count ? Options.Rows[_selection].Option : "";
-    private string OptionHeader => _page == TopPage ? _panel.Text(259) : _page.ToUpperInvariant();
+    private string OptionHeader => _page == TopPage ? _panel.Text(259) : _page == OnlinePage ? Together : _page.ToUpperInvariant();
     private int OptionAt(string key) => Math.Max(0, Array.FindIndex(Options.Turn(_page), r => r.Option == key));
 
-    private string[] TurnOptions() => Array.ConvertAll(Options.Turn(_page), r => r.Caption);
+    private string[] TurnOptions()
+    {
+        if (_page == OnlinePage) SetOnlineRows();
+        return Array.ConvertAll(Options.Turn(_page), r => r.Caption);
+    }
 
     private void OpenOptions()
     {
@@ -34,12 +38,17 @@ public partial class MainMenu
 
     private bool LeaveOptionPage()
     {
-        if (_page == TopPage) return false;
+        if (_page is TopPage or OnlinePage) return false;
+        if (_page is KeysPage or PadPage)
+        {
+            TurnTo(ControlsPage, "page:" + _page);
+            return true;
+        }
         TurnTo(TopPage, "page:" + _page);
         return true;
     }
 
-    private (string Value, bool Open) ReadOption(string key) => key switch
+    private (string Value, bool Open) ReadOption(string key) => _page == OnlinePage ? ReadOnline(key) : ReadControl(key) ?? key switch
     {
         "music" => ($"{_musicVolume * 10}%", true),
         "effects" => ($"{_effectsVolume * 10}%", true),
@@ -51,7 +60,7 @@ public partial class MainMenu
         _ => ("", true)
     };
 
-    private string OptionHint => OptionKey switch
+    private string OptionHint => _page == OnlinePage ? OnlineHint : ControlHint ?? OptionKey switch
     {
         "mode" or "resolution" or "apply" => _display.Hint,
         "music" or "effects" or "show_fps" => "LEFT / RIGHT TO ADJUST",
@@ -61,6 +70,8 @@ public partial class MainMenu
 
     private bool AdjustOption(int by)
     {
+        if (_page == OnlinePage) return AdjustOnline(by);
+        if (AdjustControl(by)) return true;
         switch (OptionKey)
         {
             case "music": _musicVolume = Math.Clamp(_musicVolume + by, 0, 10); break;
@@ -84,6 +95,8 @@ public partial class MainMenu
         switch (OptionKey)
         {
             case "back": Back(); break;
+            case var _ when AcceptControl(): break;
+            case var _ when _page == OnlinePage: AcceptOnline(); break;
             case "apply":
                 if (!_display.Changed) return;
                 _display.Preview();

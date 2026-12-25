@@ -56,7 +56,8 @@ public partial class SpiderMan : CharacterBody3D
     private Vector3 _wall;
     public Vector3 Facing { get; set; } = Vector3.Forward;
     public bool RaceLocked { get; set; }
-    internal static bool Deaf { get; set; }
+    private static bool s_deaf;
+    internal static bool Deaf { get => s_deaf || Frontend.ChatBox.Writes; set => s_deaf = value; }
     private protected bool Allows(string what) => !(Laden && Busy.Contains(what)) && Tuning.Flag("loco_allow_" + what, true);
     internal bool Frozen { get; set; }
     public bool Swinging => Line == WebLine.Swing;
@@ -152,6 +153,8 @@ public partial class SpiderMan : CharacterBody3D
 
     public override void _Input(InputEvent input)
     {
+        if (Frontend.ChatBox.Writes) return;
+        input = Binds.Read(input);
         var key = input is InputEventKey { Pressed: true, Echo: false } k ? k.PhysicalKeycode : Key.None;
         var button = input is InputEventJoypadButton { Pressed: true } b ? b.ButtonIndex : JoyButton.Invalid;
         if (key == Key.Home) Race("cancel");
@@ -185,7 +188,7 @@ public partial class SpiderMan : CharacterBody3D
     }
 
     protected static bool Held(Key primary, Key alternate) =>
-        !Deaf && (Input.IsPhysicalKeyPressed(primary) || Input.IsPhysicalKeyPressed(alternate));
+        !Deaf && (Binds.Down(primary) || Binds.Down(alternate));
 
     private static float Axis(bool positive, bool negative) => (positive ? 1f : 0f) - (negative ? 1f : 0f);
 
@@ -369,7 +372,8 @@ public partial class SpiderMan : CharacterBody3D
         LeaveWall();
         WallCooldown = 0.3f;
         City?.RaceWallJump(GlobalPosition + RootOffset);
-        City?.Story?.WallJumped();
+        if (City is { Visiting: true } theirs) theirs.Press(100);
+        else City?.Story?.WallJumped();
         PlayOnce(clip);
         _wallLaunch = FirstAction(clip);
         if (_wallLaunch <= 0f) FinishLeap();
@@ -826,6 +830,26 @@ public partial class SpiderMan : CharacterBody3D
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
     }
 
+    private readonly PhysicsPointQueryParameters3D _buried = new() { CollisionMask = BoxWorld.Solid };
+    private Vector3? _open;
+
+    private void Unbury()
+    {
+        const float Near = 4f;
+        var centre = GlobalPosition + _capsuleCenter;
+        _buried.Position = centre;
+        if (GetWorld3D().DirectSpaceState.IntersectPoint(_buried, 1).Count == 0)
+        {
+            _open = GlobalPosition;
+            return;
+        }
+        if (City?.Boxes?.Escape(centre, Radius, _capsuleCenter.Y) is { } free) GlobalPosition = free - _capsuleCenter;
+        else if (_open is { } open && open.DistanceTo(GlobalPosition) < Near) GlobalPosition = open;
+        else return;
+        Velocity = Vector3.Zero;
+        TunnelSaves++;
+    }
+
     public void GuardTunnel(Vector3 before)
     {
         var after = GlobalPosition + _capsuleCenter;
@@ -1026,6 +1050,7 @@ public partial class SpiderMan : CharacterBody3D
         }
         else
         {
+            if (_plight != Plight.Held) Unbury();
             if (grounded && Line == WebLine.None && Velocity.Y <= 0f) StepUp(dt);
             SweptAlong(dt);
             _lag += _push * 0.5f;

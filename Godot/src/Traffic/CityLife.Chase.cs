@@ -73,6 +73,13 @@ public partial class CityLife
 
     public int StartChase(bool police = true) => StartChase(police, 0);
 
+    private void LightUp(CarView view)
+    {
+        if (_assets.TryGet("game://packs/pc/PK_PN06_COP_CHASE.PCPACK", out var pack))
+            view.Beacons(CopLights.Select(l => (Light: GameEffect.Create(_assets, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(l.Name))), At: GameSpace.ToGodot(l.At)))
+                .Where(l => l.Light != null).Select(l => (l.Light!, l.At)));
+    }
+
     private void CallPolice(Pursuit chase)
     {
         var quarry = chase.Quarry;
@@ -88,11 +95,8 @@ public partial class CityLife
         patrol.Car.Follow(quarry.Car, null, 20f);
         patrol.Car.SetDriver(Driver.Pursuer);
         patrol.Car.Siren = true;
-        if (_assets.TryGet("game://packs/pc/PK_PN06_COP_CHASE.PCPACK", out var pack))
-            patrol.View.Beacons(CopLights.Select(l => (Light: GameEffect.Create(_assets, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(l.Name))), At: GameSpace.ToGodot(l.At)))
-                .Where(l => l.Light != null).Select(l => (l.Light!, l.At)));
-        cop.Body.Mouth.Gain = _gain;
-        if (cop.Body.Mouth.Say(_voices, "pn06_copradio", true)) Voices++;
+        LightUp(patrol.View);
+        Talk(cop.Body, "pn06_copradio");
         chase.Notices.Add(AddCivilianInfoEntity(patrol.View, 3, 10f, 0.8f));
         (chase.Patrol, chase.Cop) = (patrol, cop);
     }

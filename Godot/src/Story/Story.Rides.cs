@@ -18,6 +18,7 @@ public partial class Story
         public bool Usable => !Lost && beast.Valid && !beast.Fight.Beaten;
         public Vector3 Velocity => Vector3.Zero;
         public Rid Body => default;
+        public Vector3? Heart => beast.Valid ? GameSpace.ToGodot(beast.Person.Position) : null;
 
         public Transform3D Spot(bool bonnet)
         {

@@ -14,6 +14,7 @@ internal sealed class StoryCar : StoryEntity
     public required Ride Ride { get; init; }
     public required CityLife Life { get; init; }
     public bool Asleep { get; set; }
+    public bool Borrowed { get; init; }
     public bool Invulnerable
     {
         get => Ride.Invulnerable;
@@ -98,6 +99,7 @@ internal sealed class StoryCar : StoryEntity
     {
         if (Gone) return;
         Gone = true;
+        if (Borrowed) return;
         Life.TakeAway(Ride);
     }
 }
@@ -133,6 +135,14 @@ public partial class Story
         if (CarOf(ride) is { } known) return known;
         if (!_strangers.TryGetValue(ride, out var car)) _strangers[ride] = car = new StoryCar { Name = $"traffic_{++_count}", File = "", Ride = ride, Life = life };
         return car;
+    }
+
+    private readonly Dictionary<IMark, StoryPasser> _passers = [];
+
+    private StoryPasser Passer(IMark mark)
+    {
+        if (!_passers.TryGetValue(mark, out var passer)) _passers[mark] = passer = new StoryPasser { Name = $"passer_{++_count}", Mark = mark };
+        return passer;
     }
 
     private void HearCar(string signal, Ride? ride)

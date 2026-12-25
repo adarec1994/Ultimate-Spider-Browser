@@ -135,12 +135,13 @@ public partial class CityLife
             var local = (inverse * GameSpace.ToGodot(at)).Abs();
             return local.X < half.X && local.Y < half.Y && local.Z < half.Z;
         }
-        if (_city.ActiveHero is { Down: false } hero && _hero is { } spot && !hero.Mounted && Touches(spot) && flight.Hit.Add(hero) &&
-            hero.Suffer(new Blow(Struck, Harm.Directed, speed, "Enter_Prop_Physics"), speed.LimitLength(10f)))
+        EachSide(() =>
         {
+            if (Him is not { Down: false } hero || _hero is not { } spot || hero.Aboard || !Touches(spot) || !flight.Hit.Add(hero) ||
+                !hero.Suffer(new Blow(Struck, Harm.Directed, speed, "Enter_Prop_Physics"), speed.LimitLength(10f))) return;
             if (flight.By is { } by) LastAttacker = Whose(by);
             EmitSignal(SignalName.HeroHit, Struck, flight.Body.GlobalPosition);
-        }
+        });
         foreach (var walker in _walkers)
             if (walker.Active && Touches(walker.Position) && flight.Hit.Add(walker)) walker.Ram(Grazed, GameSpace.ToGodot(speed));
         foreach (var person in _people)
@@ -251,7 +252,7 @@ public partial class CityLife
     {
         if (Whose(who) is not { } person) return false;
         if ((person.Quarry as CarPerson ?? Meant(person)) is { } other) return other.Hit(blow);
-        if (_city.ActiveHero is not { } hero || !hero.Suffer(blow with { Way = GameSpace.ToGodot(blow.Way), Push = GameSpace.ToGodot(blow.Push) })) return false;
+        if (Him is not { } hero || !hero.Suffer(blow with { Way = GameSpace.ToGodot(blow.Way), Push = GameSpace.ToGodot(blow.Push) })) return false;
         LastAttacker = person;
         EmitSignal(SignalName.HeroHit, blow.Amount, GameSpace.ToGodot(who.Position));
         return true;

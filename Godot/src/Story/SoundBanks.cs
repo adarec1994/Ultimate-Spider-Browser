@@ -27,7 +27,17 @@ internal sealed class SoundBanks
     private static readonly ConditionalWeakTable<GameMount, SoundBanks> Known = new();
     private readonly Dictionary<uint, Sample> _samples = [];
     private readonly Dictionary<uint, Alias> _aliases = [];
+    private readonly Dictionary<uint, (string Name, AudioStreamWav Wave, Tone Tone)> _lent = [];
     public int Count => _samples.Count;
+
+    internal uint Lend(string name, AudioStreamWav wave, Tone tone)
+    {
+        uint hash = GameAssets.Hash(name);
+        _lent[hash] = (name, wave, tone);
+        return hash;
+    }
+
+    internal string Lent(uint hash) => _lent.TryGetValue(hash, out var line) ? line.Name : "";
 
     public static SoundBanks Of(GameAssets assets) => Of(assets.Mount);
 
@@ -101,7 +111,7 @@ internal sealed class SoundBanks
         }
     }
 
-    public bool Has(string name) => Look(name) != null;
+    public bool Has(string name) => Look(name) != null || _lent.ContainsKey(GameAssets.Hash(name));
 
     private Sample? Look(string name)
     {
@@ -118,14 +128,14 @@ internal sealed class SoundBanks
     }
 
     internal Tone About(string name) => Look(name)?.Tone ?? Tone.Plain;
-    internal Tone About(uint hash) => Look(hash)?.Tone ?? Tone.Plain;
+    internal Tone About(uint hash) => _lent.TryGetValue(hash, out var line) ? line.Tone : Look(hash)?.Tone ?? Tone.Plain;
     internal uint Behind(uint hash) => _samples.ContainsKey(hash) || !_aliases.TryGetValue(hash, out var alias) ? hash : alias.Sample;
 
-    public Clip? Open(string name, bool loop = false) => Look(name) is { } sample ? new Clip(Task.Run(() => Decode(sample, loop)), sample.Tone) : null;
+    public Clip? Open(string name, bool loop = false) => _lent.TryGetValue(GameAssets.Hash(name), out var line) ? new Clip(Task.FromResult<AudioStreamWav?>(line.Wave), line.Tone) : Look(name) is { } sample ? new Clip(Task.Run(() => Decode(sample, loop)), sample.Tone) : null;
 
     public Clip? Open(uint hash) => Look(hash) is { } sample ? new Clip(Task.Run(() => Decode(sample, false)), sample.Tone) : null;
 
-    internal AudioStreamWav? Read(uint hash) => _samples.TryGetValue(hash, out var sample) ? Decode(sample, false) : null;
+    internal AudioStreamWav? Read(uint hash) => _lent.TryGetValue(hash, out var line) ? line.Wave : _samples.TryGetValue(hash, out var sample) ? Decode(sample, false) : null;
 
     private static AudioStreamWav? Decode(Sample sample, bool loop)
     {

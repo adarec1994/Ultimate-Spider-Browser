@@ -30,6 +30,8 @@ internal sealed class Ride(TrafficCar car, CarView view)
     public bool Told;
     public Transform3D? Loose;
     public CityLife.Flight? Flight;
+    public int Tag;
+    public (string Pack, string Name)? Kind;
 }
 
 internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, IPrey
@@ -66,8 +68,13 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     public Action<CityLife.Shot, object?>? WentOff { get; set; }
     public object? Quarry { get; set; }
     public Meal? Meal { get; set; }
-    public static readonly object Hero = new();
+    public static readonly object Hero = new(), Mate = new();
+    public bool Aside { get; set; }
+    public int Tag { get; set; }
+    public Func<Blow, bool>? Forwards { get; set; }
+    public Action<Vector3, float>? Ties { get; set; }
     public readonly Regard Eye = new();
+    public readonly System.Collections.Generic.Dictionary<int, int> Fired = [];
     public readonly System.Collections.Generic.HashSet<object> Spared = [];
     public readonly System.Collections.Generic.HashSet<object> Ignores = [];
     public readonly Godot.Collections.Array<Rid> Through = [];
@@ -91,14 +98,25 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     void IMark.Hang(Vector3 from, float length, Material? web)
     {
         Body.Web = web;
+        if (Ties != null)
+        {
+            Ties(from, length);
+            return;
+        }
         Fight.Hang(GameSpace.ToGodot(from), length);
     }
     bool IMark.Alive => !Fight.Health.Gone;
     string IMark.Surface => Body.Moves.Impacts?.Surface ?? "DEFAULT";
     private static Blow Here(in Blow blow) => blow with { Way = GameSpace.ToGodot(blow.Way), Spot = blow.Spot is { } spot ? GameSpace.ToGodot(spot) : null };
-    bool IMark.Expects(in Blow blow, float soon) => ((IMark)this).Around && Fight.Expects(Here(blow), soon);
+    bool IMark.Expects(in Blow blow, float soon) => Forwards == null && ((IMark)this).Around && Fight.Expects(Here(blow), soon);
 
-    bool IMark.Struck(in Blow blow) => ((IMark)this).Around && Fight.Suffer(Here(blow), blow.By?.Name ?? "");
+    bool IMark.Struck(in Blow blow)
+    {
+        if (!((IMark)this).Around) return false;
+        if (Forwards != null) return Forwards(blow);
+        if (blow.ByHero) Aside = false;
+        return Fight.Suffer(Here(blow), blow.By?.Name ?? "");
+    }
     public bool Edible => Active && !InsideCar && !Hidden && !Overlooked && (State is Step.Fighting or Step.OnFoot) && !Fight.Asleep && Fight is { Beaten: false, Tasty: true, Stance: not (Stance.Eaten or Stance.Cuffed) };
     bool IPrey.Fed => Fight.Stance == Stance.Eaten;
     Transform3D? IPrey.Held => Fight.Stance == Stance.Eaten && Fight.Led is { } led ? GameSpace.ToGodot(led) : null;
@@ -144,6 +162,15 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
         _stuck = _time = _wait = 0f;
         Enter(Step.OnFoot, "idle");
         Stand();
+    }
+
+    public void Mirror(PersonGlimpse seen, Vector3 position, Vector3 forward)
+    {
+        (Active, Position, State) = (true, position, seen.Is(Looks.Fights) ? Step.Fighting : seen.Is(Looks.Inside) ? Step.Driving : Step.OnFoot);
+        if (!Level(forward).IsZeroApprox()) Forward = Level(forward).Normalized();
+        (Hidden, Marked, Overlooked) = (seen.Is(Looks.Hidden), seen.Is(Looks.Marked), seen.Is(Looks.Overlooked));
+        Fight.Stature = Body.Stature;
+        Fight.Mirror((Stance)Math.Min(seen.Stance, (byte)Stance.Led), position, Forward, seen.Is(Looks.Rounds), seen.Is(Looks.Webbed), seen.Is(Looks.Tied), seen.Is(Looks.Asleep), seen.Is(Looks.Warns), seen.Left, seen.Most);
     }
 
     public void Remove()
@@ -294,6 +321,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     public bool Hit(in Blow blow, string attack = "")
     {
         if (!Active || InsideCar || State is Step.GettingIn or Step.GettingOut or Step.Down) return false;
+        if (Forwards != null) return Forwards(blow with { Way = GameSpace.ToGodot(blow.Way), Spot = blow.Spot is { } spot ? GameSpace.ToGodot(spot) : null });
         if (State != Step.Fighting) Brawl();
         return Fight.Suffer(blow, attack);
     }

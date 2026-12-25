@@ -1,5 +1,6 @@
 #include "../../source/nal/NalPose.h"
 #include "ClipGaps.h"
+#include "ExtraBones.h"
 #include "EyeTrack.h"
 #include "PathClips.h"
 #include "PedPose.h"
@@ -46,12 +47,13 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v4(
 
     std::vector<uint8_t> bytes(data, data + size);
     ClipGaps::close(bytes);
-    const auto file = ParseNalAnimationBytes(bytes, {{hash, source->name, source}}, nullptr, true, true);
+    auto file = ParseNalAnimationBytes(bytes, {{hash, source->name, source}}, nullptr, true, true);
     int emitted = 0;
     TentacleTracks tentacles(*target, bones);
     EyeTrack eye(*target);
     std::vector<float> poses, curves, root;
-    for (const auto& clip : file.animations) {
+    for (auto& clip : file.animations) {
+        if (clip.skeleton) ExtraBones::remap(clip, *source, *target);
         const bool generic = clip.is_gen_anim() && clip.generic_decoded.complete &&
                              !clip.generic_decoded.world_frames.empty();
         const bool ped = pedRig && clip.version == PedPose::Version && size >= 112 &&

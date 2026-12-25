@@ -52,13 +52,14 @@ public partial class CityLife
         {
             if ((_people.Find(p => !p.Active && !p.Scripted) ?? _people.Where(p => !p.Scripted && p.Fight.Finished && !p.InsideCar).MaxBy(p => Flat(p.Position - _eye))) is not { } spare) return null;
             spare.Remove();
+            if (_described.Remove(spare.Tag)) Parts(spare.Tag);
             spare.Body.Root.QueueFree();
             _people.Remove(spare);
         }
         if (PersonModel.Load(_assets, role, _random, pack) is not { } body) return null;
         body.Root.Name = $"{role}{_people.Count}";
         AddChild(body.Root);
-        var person = new CarPerson(this, body);
+        var person = new CarPerson(this, body) { Tag = body.Tag = ++_tags };
         if (role is Cast.Thug or Cast.Cop) person.Thinks = () => _machines.Find(body.Moves.Machine) is { } graph ? new Mind(person.Fight, this, graph, [], _machines.Find) : null;
         _people.Add(person);
         return person;
@@ -99,13 +100,14 @@ public partial class CityLife
         if (PersonModel.Of(_assets, pack, owner, _random) is not { } body) return null;
         body.Root.Name = $"{owner}{_people.Count}";
         AddChild(body.Root);
-        var person = new CarPerson(this, body) { Scripted = true };
+        var person = new CarPerson(this, body) { Scripted = true, Tag = body.Tag = ++_tags };
         _people.Add(person);
         return person;
     }
 
     internal void Dismiss(CarPerson person)
     {
+        if (_described.Remove(person.Tag)) Parts(person.Tag);
         person.Remove();
         _people.Remove(person);
         _strolls.Remove(person.Fight);
@@ -148,7 +150,9 @@ public partial class CityLife
             {
                 Frightens(person);
                 if (person.Through.Count > 0) _ray.Exclude = person.Through;
+                Aims(person);
                 person.Advance(dt * person.Pace);
+                _aside = false;
                 if (person.Through.Count > 0) _ray.Exclude = [];
                 Dine(person, dt * person.Pace);
                 if (person.Scripted)
@@ -157,8 +161,8 @@ public partial class CityLife
                     if (person.Body.Hum is { } hum) hum.Advance(person.Fight.Speed.Length(), person.Fight.Mind?.Hums != false && !person.Hidden && !person.Fight.Asleep, _gain, dt);
                     continue;
                 }
-                if (!person.InsideCar && person.State != Step.Searching && Flat(person.Position - _eye) > 120f * 120f * Reach * Reach) person.Remove();
-                else if ((person.Dismissed || person.State == Step.Fighting && person.Fight.Finished) && _hero is { } hero && Flat(person.Position - hero) >= Leaving * Leaving) person.Remove();
+                if (!person.InsideCar && person.State != Step.Searching && Apart(person.Position) > 120f * 120f * Reach * Reach) person.Remove();
+                else if ((person.Dismissed || person.State == Step.Fighting && person.Fight.Finished) && _hero is { } hero && Nearness(person.Position, hero) >= Leaving * Leaving) person.Remove();
             }
             person.Body.Show(person);
         }
