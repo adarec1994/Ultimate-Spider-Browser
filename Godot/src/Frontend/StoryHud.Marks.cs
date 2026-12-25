@@ -1,0 +1,314 @@
+using Godot;
+using SpiderBrowser.Models;
+using SpiderBrowser.Story;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SpiderBrowser.Frontend;
+
+public partial class StoryHud
+{
+    private const float ArrowAhead = 2f, ArrowAbove = 0.7f, ArrowSpin = 3f;
+    private Node3D? _arrow;
+    private bool _noArrow, _indoors;
+    private float _spin, _alarmAge;
+
+    public bool Pointing => _arrow is { Visible: true };
+    public Vector3 Aimed { get; private set; }
+
+    private void Aim(float dt)
+    {
+        var aim = Visible && _story.Credits == null ? _story.Trackers.FirstOrDefault(t => t is { Gone: false, Pointed: true, Target.Valid: true }) : null;
+        if (aim == null || GetViewport()?.GetCamera3D() is not { } camera || Arrow() is not { } arrow)
+        {
+            if (_arrow != null) _arrow.Visible = false;
+            return;
+        }
+        _spin = (_spin + ArrowSpin * dt) % MathF.Tau;
+        var eye = camera.IsPhysicsInterpolatedAndEnabled() ? camera.GetGlobalTransformInterpolated() : camera.GlobalTransform;
+        var at = GameSpace.ToGodot(eye * new Vector3(0f, ArrowAbove, -ArrowAhead));
+        var way = aim.Target.Place - at;
+        way = way.LengthSquared() > 1e-6f ? way.Normalized() : Vector3.Back;
+        var side = MathF.Abs(way.Y) < 0.999f ? Vector3.Up.Cross(way).Normalized() : Vector3.Right;
+        var pose = new Basis(side, way.Cross(side), way) * new Basis(Vector3.Back, -_spin);
+        arrow.GlobalTransform = GameSpace.ToGodot(new Transform3D(pose, at));
+        arrow.Visible = true;
+        Aimed = GameSpace.ToGodot(aim.Target.Place);
+    }
+
+    private Node3D? Arrow()
+    {
+        if (_arrow != null || _noArrow) return _arrow;
+        _noArrow = true;
+        if (_assets.Resources.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash("US_ARROW")) is not { } entry) return null;
+        try { _arrow = _assets.Build(entry, out _, out _, animate: false); }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[HUD] The arrow: {e.Message}");
+            return null;
+        }
+        (_arrow.Name, _arrow.ProcessMode, _arrow.PhysicsInterpolationMode) = ("Arrow", ProcessModeEnum.Always, PhysicsInterpolationModeEnum.Off);
+        foreach (var part in _arrow.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Append(_arrow as GeometryInstance3D))
+            if (part != null) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _city.AddChild(_arrow);
+        return _arrow;
+    }
+
+    private const float Close = 1f, Distant = 11f, Least = 0.5f, Beside = 65f, Above = 55f, Apart = 30f;
+    private const float Crown = 1.33f;
+    private readonly List<Vector2> _taken = [];
+
+    internal void Appear() => _alarmAge = 0f;
+
+    public Vector2[] Clocks() => [.. _taken];
+    public float[] Times() => [.. _story.Alarms.Select(a => a.Left)];
+
+    private void DrawAlarms(Transform2D page)
+    {
+        _taken.Clear();
+        if (_story.Alarms.Count == 0 || Panel("tam_poi") is not { } panel || GetViewport()?.GetCamera3D() is not { } camera) return;
+        if (_alarmAge < panel.Length(0))
+        {
+            panel.Draw(this, page, 0, _alarmAge);
+            return;
+        }
+        foreach (var alarm in _story.Alarms)
+        {
+            if (alarm.Of is { Valid: true } someone) alarm.Place = someone.Place;
+            var place = GameSpace.ToGodot(alarm.Place);
+            float far = Math.Clamp(camera.GlobalPosition.DistanceTo(place), Close, Distant), scale = (1f - (far - Close) / Distant) * (1f - Least) + Least;
+            if (alarm.Of is StoryPerson { Valid: true }) place += Vector3.Up * Crown;
+            var (spot, way) = Edge(camera, page, place);
+            spot.X = Free(spot, page);
+            _taken.Add(spot);
+            var frame = page * new Transform2D(0f, spot);
+            panel.Stamp(this, "TAM_meter_icon", frame.Origin, frame.X * scale, frame.Y * scale);
+            if (way is { } turn)
+            {
+                var turned = page * new Transform2D(turn, spot);
+                panel.Stamp(this, "TAM_meter_arrow", turned * new Vector2(-52f * scale, 0f), turned.X * scale, turned.Y * scale);
+            }
+            DrawTime(panel, frame.ScaledLocal(Vector2.One * scale), alarm.Left);
+        }
+    }
+
+    private (Vector2 At, float? Way) Edge(Camera3D camera, Transform2D page, Vector3 place)
+    {
+        var inverse = page.AffineInverse();
+        Vector2 low = inverse * Vector2.Zero + new Vector2(Beside, Above), high = inverse * Size - new Vector2(Beside, Above), middle = (low + high) * 0.5f;
+        var at = inverse * camera.UnprojectPosition(place);
+        float? way = null;
+        if (camera.IsPositionBehind(place) || at.X < low.X || at.X > high.X)
+        {
+            var seen = camera.GlobalTransform.AffineInverse() * place;
+            bool right = seen.X >= 0f;
+            way = right ? MathF.PI : 0f;
+            float tall = MathF.Tan(Mathf.DegToRad(camera.Fov) * 0.5f) * (camera.KeepAspect == Camera3D.KeepAspectEnum.Width ? Size.Y / Size.X : 1f);
+            float unit = (inverse.BasisXform(Size).Y * 0.5f) / tall, aside = (high.X - middle.X) / unit;
+            float flat = new Vector2(seen.X, seen.Z).Length() / MathF.Sqrt(1f + aside * aside);
+            at = new Vector2(right ? high.X : low.X, middle.Y - (flat > 0.001f ? seen.Y / flat * unit : 0f));
+        }
+        if (at.Y < low.Y) (at.Y, way) = (low.Y, MathF.PI * 0.5f);
+        else if (at.Y > high.Y) (at.Y, way) = (high.Y, MathF.PI * 1.5f);
+        return (at, way);
+    }
+
+    private float Free(Vector2 spot, Transform2D page)
+    {
+        var inverse = page.AffineInverse();
+        float low = (inverse * Vector2.Zero).X + Beside, high = (inverse * Size).X - Beside;
+        bool Covered(float x) => _taken.Exists(t => t.DistanceSquaredTo(new Vector2(x, spot.Y)) < Apart * Apart);
+        float Look(float step)
+        {
+            float x = spot.X;
+            for (int i = 0; i < 64 && Covered(x); ++i)
+            {
+                x += step;
+                if (x >= low && x <= high) continue;
+                step = -step;
+                x = spot.X + step;
+            }
+            return x;
+        }
+        if (!Covered(spot.X)) return spot.X;
+        float left = Look(-Apart), right = Look(Apart);
+        return MathF.Abs(right - spot.X) < MathF.Abs(left - spot.X) ? right : left;
+    }
+
+    private static readonly (string Name, Vector2[] At, Vector2[] From)[] Quarters =
+    [
+        ("TAM_meter_gauge_01", [new(64.5f, -0.5f), new(-0.5f, -0.5f), new(64.5f, 64.5f), new(-0.5f, 64.5f)], [new(1, 0), new(0, 0), new(1, 1), new(0, 1)]),
+        ("TAM_meter_gauge_02", [new(0.5f, 64.5f), new(0.5f, -0.5f), new(-64.5f, 64.5f), new(-64.5f, -0.5f)], [new(1, 1), new(1, 0), new(0, 1), new(0, 0)]),
+        ("TAM_meter_gauge_03", [new(0.5f, -64.5f), new(-64.5f, -64.5f), new(0.5f, 0.5f), new(-64.5f, 0.5f)], [new(1, 0), new(0, 0), new(1, 1), new(0, 1)]),
+        ("TAM_meter_gauge_04", [new(64.5f, 0.5f), new(64.5f, -64.5f), new(-0.5f, 0.5f), new(-0.5f, -64.5f)], [new(1, 1), new(1, 0), new(0, 1), new(0, 0)])
+    ];
+    private static readonly Color[] White = [Colors.White, Colors.White, Colors.White];
+
+    private void DrawTime(HudPanel panel, Transform2D frame, float left)
+    {
+        for (int k = 0; k < Quarters.Length; ++k)
+        {
+            var (name, at, from) = Quarters[k];
+            float part = left - (0.75f - 0.25f * k);
+            if (part <= 0f || panel.Picture(name) is not { } art) continue;
+            var (points, uv) = ((Vector2[])at.Clone(), (Vector2[])from.Clone());
+            if (part < 0.25f)
+            {
+                var (first, next, last) = k < 2 ? (0, 2, 3) : (3, 1, 0);
+                bool half = part <= 0.125f;
+                float gone = 1f - MathF.Tan((half ? part : part - 0.125f) * MathF.Tau);
+                if (half) (points[first], uv[first]) = (points[next], uv[next]) = (at[next].Lerp(at[last], gone), from[next].Lerp(from[last], gone));
+                else (points[first], uv[first]) = (at[first].Lerp(at[next], gone), from[first].Lerp(from[next], gone));
+            }
+            for (int i = 0; i < 4; ++i) points[i] = frame * points[i];
+            foreach (var (a, b, c) in new[] { (0, 1, 2), (1, 3, 2) })
+                DrawPrimitive(new[] { points[a], points[b], points[c] }, White, new[] { uv[a], uv[b], uv[c] }, art);
+        }
+    }
+
+    private sealed partial class Plan : Control
+    {
+        private const float Away = 200f, Tall = 0.46631f, Wide = Tall * 4f / 3f;
+        private const float Beneath = 1f;
+        private const float Pin = 0.609f, Behind = 190f;
+        private const int Most = 10;
+        private const float Near = 200f;
+
+        private const string Ground = """
+            shader_type canvas_item;
+            uniform sampler2D art : repeat_disable, filter_linear_mipmap;
+            uniform vec4 area;
+            uniform vec2 ahead;
+            uniform vec2 tilt;
+            uniform vec3 view;
+            void fragment() {
+                vec2 at = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0) * view.xy;
+                float along = at.y * view.z / (tilt.x - at.y * tilt.y);
+                float aside = at.x * (view.z + along * tilt.y);
+                vec2 part = (ahead * along + vec2(ahead.y, -ahead.x) * aside - area.xy) / (area.zw - area.xy);
+                if (part.x < 0.0 || part.y < 0.0 || part.x > 1.0 || part.y > 1.0) discard;
+                COLOR = vec4(textureLod(art, vec2(1.0 - part.x, part.y), 0.0).rgb, 1.0);
+            }
+            """;
+        private static Shader? _shader;
+
+        private readonly StoryHud _hud;
+        private readonly Control _window = new() { Name = "Window", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        private readonly List<(ColorRect Sheet, ShaderMaterial Look, int Street)> _sheets = [];
+        private Vector3 _ahead = Vector3.Back;
+        private float _tick;
+
+        public Plan(StoryHud hud)
+        {
+            (_hud, Name, MouseFilter) = (hud, "Plan", MouseFilterEnum.Ignore);
+            var ground = new ColorRect { Name = "Ground", Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore };
+            _window.ShowBehindParent = true;
+            _window.AddChild(ground);
+            ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            hud.AddChild(_window);
+            VisibilityChanged += () => _window.Visible = Visible;
+        }
+
+        public void Turn(float dt)
+        {
+            var page = _hud.Page();
+            var window = new Rect2(457f, 335f, 110f, 90f);
+            (Position, Size) = (page * window.Position, page.BasisXform(window.Size));
+            window = window.Grow(Beneath);
+            (_window.Position, _window.Size) = (page * window.Position, page.BasisXform(window.Size));
+            for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f)
+                foreach (var tracker in _hud._story.Trackers)
+                    if (tracker.Ring > 0) --tracker.Ring;
+            _ahead = _hud.Ahead();
+            var (sin, cos) = MathF.SinCos(_hud.Lean());
+            var here = _hud._story.Hero.Place;
+            int used = 0;
+            for (int i = 0; i < _hud._streets.Count; ++i)
+            {
+                var (_, area, art) = _hud._streets[i];
+                if (!area.Grow(500f).HasPoint(new Vector2(here.X, here.Z))) continue;
+                if (used == _sheets.Count) _sheets.Add(Sheet());
+                var (sheet, look, street) = _sheets[used];
+                if (street != i)
+                {
+                    look.SetShaderParameter("art", art);
+                    _sheets[used] = (sheet, look, i);
+                }
+                look.SetShaderParameter("area", new Vector4(area.Position.X - here.X, area.Position.Y - here.Z, area.End.X - here.X, area.End.Y - here.Z));
+                look.SetShaderParameter("ahead", new Vector2(_ahead.X, _ahead.Z));
+                look.SetShaderParameter("tilt", new Vector2(sin, cos));
+                sheet.Visible = true;
+                ++used;
+            }
+            for (int i = used; i < _sheets.Count; ++i) _sheets[i].Sheet.Visible = false;
+            QueueRedraw();
+        }
+
+        private (ColorRect, ShaderMaterial, int) Sheet()
+        {
+            var look = new ShaderMaterial { Shader = _shader ??= new Shader { Code = Ground } };
+            look.SetShaderParameter("view", new Vector3(Wide * (1f + Beneath / 55f), Tall * (1f + Beneath / 45f), Away));
+            var sheet = new ColorRect { Material = look, MouseFilter = MouseFilterEnum.Ignore };
+            _window.AddChild(sheet);
+            sheet.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            return (sheet, look, -1);
+        }
+
+        private (Vector2 Foot, float Pin) Spot(Vector3 place, Vector3 here, float low, float sin, float cos)
+        {
+            var half = new Vector2(55f, 45f);
+            var off = new Vector3(place.X - here.X, low, place.Z - here.Z);
+            Vector3 Seen(Vector3 off)
+            {
+                float along = off.X * _ahead.X + off.Z * _ahead.Z, aside = off.X * _ahead.Z - off.Z * _ahead.X;
+                return new Vector3(aside, off.Y * cos + along * sin, along * cos - off.Y * sin + Away);
+            }
+            var seen = Seen(off);
+            if (seen.Z <= 0f) seen = Seen(off.Normalized() * Behind);
+            var at = new Vector2(seen.X / (seen.Z * Wide) * half.X, -seen.Y / (seen.Z * Tall) * half.Y);
+            if (MathF.Abs(at.X) > half.X) at *= half.X / MathF.Abs(at.X);
+            if (MathF.Abs(at.Y) > half.Y) at *= half.Y / MathF.Abs(at.Y);
+            float pin = (place.Y - low) * cos * Pin;
+            return (at, pin is > -0.1f and < 0.1f ? 1f : pin);
+        }
+
+        public override void _Draw()
+        {
+            if (!_hud._story.Hero.Valid || _hud.Panel("MINI_MAP_ITEMS") is not { } items) return;
+            var here = _hud._story.Hero.Place;
+            float low = _hud._hoods?.Low(here) ?? 0f;
+            var (sin, cos) = MathF.SinCos(_hud.Lean());
+            float zoom = Size.Y / 90f;
+            var middle = Size * 0.5f;
+            void Mark(string picture, Vector3 place, Color tint, int ring)
+            {
+                var (foot, pin) = Spot(place, here, low, sin, cos);
+                foot = middle + foot * zoom;
+                var head = foot - new Vector2(0f, pin * zoom);
+                var (from, tall) = (Math.Min(head.Y, foot.Y), MathF.Abs(foot.Y - head.Y));
+                DrawRect(new Rect2(foot.X - 1.5f * zoom, from, zoom, tall), Colors.Black);
+                DrawRect(new Rect2(foot.X + 0.5f * zoom, from, zoom, tall), Colors.Black);
+                items.Stamp(this, picture, head, Vector2.Right * zoom, Vector2.Down * zoom, tint);
+                DrawRect(new Rect2(foot.X - 0.5f * zoom, from, zoom, tall), tint);
+                if (ring <= 0) return;
+                float grow = ((ring % 4) switch { 0 => 0.5f, 1 => 0.83f, 2 => 1.16f, _ => 1.5f }) * zoom;
+                items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
+            }
+            Mark("map_icon_spidey", here, Marks[0], 0);
+            var marked = _hud._story.Trackers.Where(t => t is { Gone: false, Mapped: true, Target.Valid: true }).Select(t => (t.Target.Place, t.Icon, t.Ring))
+                .Concat(_hud._story.Alarms.Select(a => (a.Place, StoryTracker.Danger, 0)))
+                .Concat((_hud._city.Life?.Marked ?? []).Select(p => (p, StoryTracker.Enemy, 0)))
+                .OrderBy(m => m.Item1.DistanceSquaredTo(here)).ToArray();
+            for (int i = marked.Length - 1; i >= 0; --i)
+                if (i < Most || marked[i].Item1.DistanceTo(here) <= Near)
+                    Mark("map_icon_others", marked[i].Item1, Marks[Math.Clamp(marked[i].Item2, 0, Marks.Length - 1)], marked[i].Item3);
+        }
+    }
+
+    private float Lean()
+    {
+        float up = GetViewport()?.GetCamera3D()?.GlobalBasis.Y.Y ?? 1f;
+        return Math.Clamp(MathF.PI * 0.5f - MathF.Asin(Math.Clamp(up, -1f, 1f)), MathF.PI * 0.25f, MathF.PI * 0.5f);
+    }
+}

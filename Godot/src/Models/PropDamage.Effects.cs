@@ -4,6 +4,7 @@ using SpiderBrowser.Frontend;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace SpiderBrowser.Models;
 
@@ -26,30 +27,28 @@ internal sealed partial class PropDamage
         node.CreateTween().TweenCallback(Callable.From(node.QueueFree)).SetDelay(seconds);
     }
 
-    private void Sound(Vector3 point, string bank, string name, float gain, bool loop = false)
+    private void Sound(Vector3 point, string bank, string name, bool loop = false)
     {
         if (!_sounds.TryGetValue(name, out var clip))
             _sounds[name] = clip = MenuAudio.Read(_assets.Mount, bank, name, loop);
         if (clip == null) return;
-        var player = new AudioStreamPlayer3D
-        {
-            Stream = clip, VolumeLinear = _volume() * gain, UnitSize = 7, MaxDistance = 55
-        };
+        var player = new Story.Speaker { Gain = _volume() };
         _root.AddChild(player);
         player.GlobalPosition = point;
-        player.Play();
+        player.Play(clip, Story.SoundBanks.Of(_assets).About(name));
         Expire(player, loop ? 6 : clip.GetLength() + 0.1);
     }
 
     private void BreakSound(Prop prop, Vector3 point)
     {
+        if (prop.Ward is { Own: true }) return;
         if (_assets.Mount.HashNames.TryGetValue(prop.Sound, out var cue) && cue.StartsWith("BR_"))
         {
             string bank = cue.StartsWith("BR_WOOD") ? "V02_WOLVERINE" : "V12_VENVSCAR";
-            Sound(point, bank, cue, 0.85f);
+            Sound(point, bank, cue);
             if (_sounds[cue] != null) return;
         }
-        Sound(point, "STREAMS_SFX", "S03_03EF01_SFX_DebriSmall1", 0.64f);
+        Sound(point, "STREAMS_SFX", "S03_03EF01_SFX_DebriSmall1");
     }
 
     private readonly Dictionary<ArrayMesh, ArrayMesh> _looseMeshes = [];
@@ -90,20 +89,47 @@ internal sealed partial class PropDamage
         Expire(tree, 3.5);
     }
 
+    private const uint Wrecks = 0x10000;
+    private const int MostHeaps = 10, MostPieces = 32;
+    private readonly Random _random = new();
+    private readonly List<Debris> _heaps = [];
+    private readonly Dictionary<GameEntry, Debris.Kit> _kits = [];
+    public Action<Debris, GameEntry>? Littered { get; set; }
+
+    private void Litter(GameEntry model, Transform3D pose, Debris.Burst burst)
+    {
+        if (!_kits.TryGetValue(model, out var kit)) _kits[model] = kit = Debris.KitOf(_assets, model);
+        if (kit.Pieces.Count is 0 or > MostPieces) return;
+        _heaps.RemoveAll(h => !GodotObject.IsInstanceValid(h) || h.Flying.Count == 0);
+        while (_heaps.Count >= MostHeaps || _heaps.Sum(h => h.Flying.Count) + kit.Pieces.Count > MostPieces)
+        {
+            var first = _heaps.MinBy(h => h.Left)!;
+            first.Stop();
+            _heaps.Remove(first);
+        }
+        var heap = Debris.Of(kit, pose, burst, _random);
+        heap.Name = Path.GetFileNameWithoutExtension(model.Name);
+        _root.AddChild(heap);
+        _heaps.Add(heap);
+        Littered?.Invoke(heap, model);
+    }
+
     private void SpawnRemains(Prop prop, Transform3D pose, Vector3 force)
     {
-        ArrayMesh? mesh = null;
-        if (_debris.TryGetValue(prop.Debris, out var debris))
-            mesh = Model(debris);
-        else if (_variants.TryGetValue(prop.Name, out var entry) && Model(entry) is { } replacement)
+        if (prop.Ward?.Wreck is { } wreck || (prop.Source.Flags & Wrecks) != 0 && _debris.TryGetValue(prop.Debris, out wreck))
+        {
+            Litter(wreck, pose.Orthonormalized(), prop.Source.Burst);
+            return;
+        }
+        if (_variants.TryGetValue(prop.Name, out var entry) && Model(entry) is { } replacement)
         {
             var remains = new MeshInstance3D { Mesh = replacement, Name = Path.GetFileNameWithoutExtension(entry.Name) };
             _root.AddChild(remains);
             remains.GlobalTransform = pose;
             return;
         }
-        if (mesh == null && prop.Mesh != null) mesh = LooseMesh(prop.Mesh);
-        if (mesh == null) return;
+        if (!prop.Ours || prop.Mesh == null) return;
+        var mesh = LooseMesh(prop.Mesh);
         if (prop.Name.StartsWith("TREE") && mesh.GetAabb().Size.Y > 4)
         {
             ToppleTree(mesh, pose, force.IsZeroApprox() ? Vector3.Forward : force);
@@ -159,7 +185,7 @@ internal sealed partial class PropDamage
         tween.TweenProperty(spray, "scale", new Vector3(1, 4, 1), 0.24);
         tween.TweenProperty(spray, "scale", low, 0.5).SetDelay(5.4);
         tween.TweenCallback(Callable.From(spray.QueueFree));
-        Sound(point, "V08_ELECTRO_FINALE", "tam_firehydrant_break", 0.8f);
-        Sound(point, "STREAMS_SFX", "tam_firehydrant_loop", 0.5f, true);
+        Sound(point, "V08_ELECTRO_FINALE", "tam_firehydrant_break");
+        Sound(point, "STREAMS_SFX", "tam_firehydrant_loop", true);
     }
 }

@@ -1,15 +1,20 @@
 #include "../../source/nal/NalPose.h"
+#include "ClipGaps.h"
+#include "EyeTrack.h"
+#include "PathClips.h"
 #include "PedPose.h"
+#include "RootTrack.h"
+#include "SceneTracks.h"
 #include "TentacleTracks.h"
 
 using Matrix = std::array<float, 16>;
-using ClipSink = int (*)(const char*, int, int, float, const float*, int, const float*);
+using ClipSink = int (*)(const char*, int, int, float, const float*, int, const float*, const float*, const float*);
 
 static std::shared_ptr<NalSkeletonData> ReadRig(const uint8_t* data, int size) {
     return std::make_shared<NalSkeletonData>(ParseNalSkeletonBytes(data, size));
 }
 
-extern "C" __declspec(dllexport) int usm_decode_clips_v2(
+extern "C" __declspec(dllexport) int usm_decode_clips_v4(
     const uint8_t* data, int size, const uint8_t* sourceBytes, int sourceSize,
     uint32_t hash, const uint8_t* targetBytes, int targetSize,
     int count, const int* logical, const int* parents, const float* bind,
@@ -39,11 +44,13 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
         std::copy_n(bind + 16 * i, 16, base[logical[i]].begin());
     GlbBuildRestLocalMatrices(base, target.get(), rest, rotations);
 
-    const auto file = ParseNalAnimationBytes({data, data + size},
-        {{hash, source->name, source}}, nullptr, true, true);
+    std::vector<uint8_t> bytes(data, data + size);
+    ClipGaps::close(bytes);
+    const auto file = ParseNalAnimationBytes(bytes, {{hash, source->name, source}}, nullptr, true, true);
     int emitted = 0;
     TentacleTracks tentacles(*target, bones);
-    std::vector<float> poses, curves;
+    EyeTrack eye(*target);
+    std::vector<float> poses, curves, root;
     for (const auto& clip : file.animations) {
         const bool generic = clip.is_gen_anim() && clip.generic_decoded.complete &&
                              !clip.generic_decoded.world_frames.empty();
@@ -59,6 +66,7 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
         if (tentacles.mask)
             curves.assign(TentacleTracks::chains * TentacleTracks::vectors * samples * 3, 0.f);
         bool valid = true;
+        eye.begin(samples);
         for (int t = 0; t < samples && valid; ++t) {
             const int frame = t == frames ? 0 : t;
             if (ped) {
@@ -71,6 +79,7 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
                 GlbBuildGenericAnimationWorldMatricesForFrame(clip, base, frame, world);
             else
                 GlbBuildAnimationWorldMatricesForFrame(clip, *target, base, rest, rotations, frame, world);
+            if (!ped && !generic) eye.sample(world, t);
 
             if (tentacles.mask)
                 tentacles.sample(clip, frame, world, curves.data() + 3*t, samples);
@@ -94,11 +103,75 @@ extern "C" __declspec(dllexport) int usm_decode_clips_v2(
             }
         }
         if (!valid) continue;
+        const bool carried = generic ? PathClips::readBody(bytes, clip.offset, frames, samples, *clip.skeleton, root) : !ped && RootTrack::read(bytes, clip, samples, root);
         if (!sink(clip.name.c_str(), samples, clip.is_looping(), NAL_PREVIEW_FPS,
-                  poses.data(), tentacles.mask, curves.data())) break;
+                  poses.data(), tentacles.mask, curves.data(), carried ? root.data() : nullptr, eye.keys())) break;
         ++emitted;
     }
     return emitted;
+} catch (...) {
+    return -1;
+}
+
+using PathSink = int (*)(const char*, int, int, float, const float*);
+
+extern "C" __declspec(dllexport) int usm_decode_paths_v1(const uint8_t* data, int size, const uint8_t* rigBytes, int rigSize,
+    uint32_t hash, PathSink sink) noexcept try {
+    if (!data || size < 64 || !rigBytes || rigSize < 124 || !sink) return -1;
+    auto rig = ReadRig(rigBytes, rigSize);
+    if (!PathClips::isRig(*rig)) return 0;
+    const std::vector<uint8_t> bytes(data, data + size);
+    const auto file = ParseNalAnimationBytes(bytes, {{hash, rig->name, rig}}, nullptr, true, true);
+    int emitted = 0;
+    std::vector<float> keys;
+    for (const auto& clip : file.animations) {
+        if (!clip.skeleton || !clip.is_gen_anim()) continue;
+        const int frames = clip.playback_frame_count();
+        if (!PathClips::read(bytes, clip.offset, frames, *rig, keys)) continue;
+        if (!sink(clip.name.c_str(), frames, clip.is_looping(), NAL_PREVIEW_FPS, keys.data())) break;
+        ++emitted;
+    }
+    return emitted;
+} catch (...) {
+    return -1;
+}
+
+using EyeSink = void (*)(int, const float*);
+extern "C" __declspec(dllexport) int usm_scene_eye_v1(const uint8_t* track, int size, EyeSink sink) noexcept try {
+    std::vector<float> keys;
+    if (!track || size <= 0 || !sink || !SceneTracks::readEye(track, size_t(size), keys)) return -1;
+    sink(int(keys.size() / 9), keys.data());
+    return 1;
+} catch (...) {
+    return -1;
+}
+
+using PoseSink = void (*)(int, int, const uint8_t*, const uint8_t*, int);
+extern "C" __declspec(dllexport) int usm_scene_poses_v1(const uint8_t* track, int size, const uint8_t* rigBytes, int rigSize, PoseSink sink) noexcept try {
+    if (!track || size < 128 || !rigBytes || rigSize < 124 || !sink) return -1;
+    const auto rig = ReadRig(rigBytes, rigSize);
+    int frames = 0;
+    std::vector<uint8_t> poses, records;
+    if (rig->generic_default_pose.empty() || !SceneTracks::readPoses(track, size_t(size), *rig, frames, poses, records)) return -1;
+    sink(frames, int(rig->generic_default_pose.size()), poses.data(), records.data(), int(records.size()));
+    return 1;
+} catch (...) {
+    return -1;
+}
+
+using PanelSink = void (*)(const int*, const char*, const uint32_t*);
+extern "C" __declspec(dllexport) int usm_scene_panel_v1(const uint8_t* track, int size, PanelSink sink) noexcept try {
+    SceneTracks::Panel panel;
+    if (!track || size <= 0 || !sink || !SceneTracks::readPanel(track, size_t(size), panel)) return -1;
+    std::vector<int> about = {panel.frames, panel.first, panel.last, panel.count};
+    std::string names;
+    for (int i = 0; i < SceneTracks::PanelKinds; ++i) {
+        about.push_back(panel.order[i]);
+        about.push_back(panel.flags[i]);
+        names += panel.names[i] + '\t';
+    }
+    sink(about.data(), names.c_str(), panel.poses.data());
+    return 1;
 } catch (...) {
     return -1;
 }

@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/Page.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+
+[node name="Legal" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="Text" type="Label" parent="."]
+layout_mode = 0
+offset_left = 80
+offset_top = 123
+offset_right = 560
+offset_bottom = 363
+mouse_filter = 2
+text = ""
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+autowrap_mode = 2
+self_modulate = Color(1, 0.7843, 0.7843, 1)

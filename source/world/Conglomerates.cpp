@@ -162,6 +162,36 @@ static bool FindConglomerateRootMatrix(const std::vector<uint8_t>& blockData,
     return found;
 }
 
+// Where each member with a mesh sits in its group, in the order the meshes are named. The members are
+// spelled out in the first entity of a run only; every entity has its own poses.
+static std::vector<std::array<float, 16>> ReadMemberMounts(const std::vector<uint8_t>& blockData,
+                                                           const SceneEntityMashRecord& rec) {
+    const uint32_t entityTag = 0x7ACE5BADu;
+    const size_t memberSize = 68;
+    const size_t objectStart = (rec.mashStart == rec.sharedMashStart)
+        ? rec.mashStart + 16
+        : rec.mashStart;
+    std::vector<std::array<float, 16>> mounts;
+    if (objectStart + 0x130 > blockData.size()) return mounts;
+
+    const size_t count = ReadU16LE(blockData, objectStart + 0xDC);
+    const size_t poses = objectStart + 0x130 + (size_t)ReadU16LE(blockData, objectStart + 0xD4) * 64;
+    const size_t recordEnd = std::min(rec.mashStart + rec.mashSize, blockData.size());
+    const size_t sharedEnd = std::min(rec.sharedMashStart + rec.sharedMashSize, blockData.size());
+    for (size_t at = AlignUp(rec.sharedMashStart + 32, 16); at + memberSize <= sharedEnd; at += 16) {
+        if (ReadU32LE(blockData, at) != entityTag) continue;
+        const uint32_t type = ReadU32LE(blockData, at + 8);
+        if ((type >> 24) != 0xC0 || (type & 0xFF) != 0) continue;
+        const size_t pose = poses + (size_t)ReadU16LE(blockData, at + 66) * 64;
+        std::array<float, 16> mount{};
+        if (ReadU16LE(blockData, at + 66) >= count || pose + 64 > recordEnd) return {};
+        memcpy(mount.data(), blockData.data() + pose, 64);
+        if (!IsValidPoMatrix(mount.data())) return {};
+        mounts.push_back(mount);
+    }
+    return mounts;
+}
+
 static bool BuildConglomerateMemberPlacements(
     const std::vector<uint8_t>& blockData,
     const SceneEntityMashRecord& rec,
@@ -189,10 +219,14 @@ static bool BuildConglomerateMemberPlacements(
     const size_t count = meshRefs.size();
     if (count == 0) return false;
 
+    const std::vector<std::array<float, 16>> mounts = ReadMemberMounts(blockData, rec);
     for (size_t i = 0; i < count; i++) {
         SceneMemberPlacement placement;
         placement.meshRef = meshRefs[i];
-        placement.matrix = rootMatrix;
+        placement.root = rootMatrix;
+        if (mounts.size() == count) placement.mount = mounts[i];
+        else for (int d = 0; d < 4; d++) placement.mount[d * 5] = 1.0f;
+        MultiplyMatrix4x4(placement.mount.data(), rootMatrix.data(), placement.matrix.data());
         placements.push_back(placement);
     }
 

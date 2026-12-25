@@ -48,7 +48,7 @@ internal sealed class IntroMovie : IDisposable
         return null;
     }
 
-    internal IntroMovie(string decoder, GameEntry file, bool embeddedSound)
+    internal IntroMovie(string decoder, GameEntry file, bool embeddedSound, float most = 15f)
     {
         var header = file.ReadPrefix(44);
         if (header.Length < 44 || !header.AsSpan().StartsWith("BIK"u8)) throw new InvalidDataException(file.Name);
@@ -59,10 +59,10 @@ internal sealed class IntroMovie : IDisposable
         _fps = Read(28) / (double)Read(32);
         if (_width is <= 0 or > 1920 || _height is <= 0 or > 1080 || _count <= 0 ||
             !double.IsFinite(_fps) || _fps is < 1 or > 120) throw new InvalidDataException(file.Name);
-        _decoder = Task.Run(() => Decode(decoder, file.Source, embeddedSound && Read(40) > 0, _stop.Token));
+        _decoder = Task.Run(() => Decode(decoder, file.Source, embeddedSound && Read(40) > 0, most, _stop.Token));
     }
 
-    private static Process Open(string exe, string file, bool sound)
+    private static Process Open(string exe, string file, bool sound, float most = 0f)
     {
         var info = new ProcessStartInfo(exe)
         {
@@ -72,7 +72,7 @@ internal sealed class IntroMovie : IDisposable
         foreach (string arg in new[] { "-nostdin", "-v", "error", "-f", "bink", "-i", file })
             info.ArgumentList.Add(arg);
         string[] output = sound
-            ? ["-vn", "-t", "15", "-ac", "2", "-ar", "44100", "-f", "s16le", "pipe:1"]
+            ? ["-vn", .. most > 0f ? new[] { "-t", $"{(int)most}" } : [], "-ac", "2", "-ar", "44100", "-f", "s16le", "pipe:1"]
             : ["-an", "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"];
         foreach (var arg in output) info.ArgumentList.Add(arg);
         return Process.Start(info) ?? throw new IOException("Cannot start the Bink decoder.");
@@ -84,14 +84,14 @@ internal sealed class IntroMovie : IDisposable
         catch (InvalidOperationException) { }
     }
 
-    private async Task Decode(string exe, string file, bool sound, CancellationToken stop)
+    private async Task Decode(string exe, string file, bool sound, float most, CancellationToken stop)
     {
         try
         {
             stop.ThrowIfCancellationRequested();
             if (sound)
             {
-                using var audio = Open(exe, file, true);
+                using var audio = Open(exe, file, true, most);
                 using var cancel = stop.Register(() => Stop(audio));
                 var errors = audio.StandardError.ReadToEndAsync();
                 using var buffer = new MemoryStream();

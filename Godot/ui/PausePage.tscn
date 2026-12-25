@@ -1,0 +1,3788 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/PausePage.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+[ext_resource type="PackedScene" path="res://ui/OptionsList.tscn" id="4"]
+
+[sub_resource type="Animation" id="rise"]
+resource_name = "rise"
+length = 0.3667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AllBack04:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-10, -10), Vector2(-10, -10), Vector2(-10, 20.8519), Vector2(-10, 78.1482), Vector2(-10, 109)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AllBack04:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AllBack04:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("AllBack05:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-10, 488), Vector2(-10, 389.7407), Vector2(-10, 207.2592), Vector2(-10, 109)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AllBack05:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("AllBack05:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("AllDetail04:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, -69), Vector2(320, -69), Vector2(320, -38.1481), Vector2(320, 19.1482), Vector2(320, 50)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("AllDetail04:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("AllDetail04:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("AllDetail06:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("AllDetail06:scale")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("AllDetail06:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("AllDetail02:position")
+tracks/12/interp = 1
+tracks/12/loop_wrap = false
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, -69), Vector2(320, -69), Vector2(320, -38.1481), Vector2(320, 19.1482), Vector2(320, 50)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("AllDetail02:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = false
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("AllDetail02:modulate")
+tracks/14/interp = 1
+tracks/14/loop_wrap = false
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("AllDetail09:position")
+tracks/15/interp = 1
+tracks/15/loop_wrap = false
+tracks/15/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("AllDetail09:scale")
+tracks/16/interp = 1
+tracks/16/loop_wrap = false
+tracks/16/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("AllDetail09:modulate")
+tracks/17/interp = 1
+tracks/17/loop_wrap = false
+tracks/17/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("AllDetail10:position")
+tracks/18/interp = 1
+tracks/18/loop_wrap = false
+tracks/18/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("AllDetail10:scale")
+tracks/19/interp = 1
+tracks/19/loop_wrap = false
+tracks/19/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("AllDetail10:modulate")
+tracks/20/interp = 1
+tracks/20/loop_wrap = false
+tracks/20/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("AllDetail07:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = false
+tracks/21/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("AllDetail07:scale")
+tracks/22/interp = 1
+tracks/22/loop_wrap = false
+tracks/22/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("AllDetail07:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = false
+tracks/23/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("AllDetail08:position")
+tracks/24/interp = 1
+tracks/24/loop_wrap = false
+tracks/24/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/25/type = "value"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("AllDetail08:scale")
+tracks/25/interp = 1
+tracks/25/loop_wrap = false
+tracks/25/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/26/type = "value"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("AllDetail08:modulate")
+tracks/26/interp = 1
+tracks/26/loop_wrap = false
+tracks/26/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/27/type = "value"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("AllDetail11:position")
+tracks/27/interp = 1
+tracks/27/loop_wrap = false
+tracks/27/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 679), Vector2(320, 580.7407), Vector2(320, 398.2592), Vector2(320, 300)]
+}
+tracks/28/type = "value"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("AllDetail11:scale")
+tracks/28/interp = 1
+tracks/28/loop_wrap = false
+tracks/28/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/29/type = "value"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("AllDetail11:modulate")
+tracks/29/interp = 1
+tracks/29/loop_wrap = false
+tracks/29/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/30/type = "value"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("AllDetail03:position")
+tracks/30/interp = 1
+tracks/30/loop_wrap = false
+tracks/30/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, -69), Vector2(320, -69), Vector2(320, -48.2593), Vector2(320, -9.7407), Vector2(320, 11)]
+}
+tracks/31/type = "value"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("AllDetail03:scale")
+tracks/31/interp = 1
+tracks/31/loop_wrap = false
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/32/type = "value"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("AllDetail03:modulate")
+tracks/32/interp = 1
+tracks/32/loop_wrap = false
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/33/type = "value"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("AllDetail05:position")
+tracks/33/interp = 1
+tracks/33/loop_wrap = false
+tracks/33/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, -69), Vector2(320, -69), Vector2(320, -38.1481), Vector2(320, 19.1482), Vector2(320, 50)]
+}
+tracks/34/type = "value"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("AllDetail05:scale")
+tracks/34/interp = 1
+tracks/34/loop_wrap = false
+tracks/34/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/35/type = "value"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("AllDetail05:modulate")
+tracks/35/interp = 1
+tracks/35/loop_wrap = false
+tracks/35/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/36/type = "value"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("AllBack01:position")
+tracks/36/interp = 1
+tracks/36/loop_wrap = false
+tracks/36/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, -129), Vector2(-1, -129), Vector2(-1, -98.1481), Vector2(-1, -40.8518), Vector2(-1, -10)]
+}
+tracks/37/type = "value"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("AllBack01:scale")
+tracks/37/interp = 1
+tracks/37/loop_wrap = false
+tracks/37/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/38/type = "value"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("AllBack01:modulate")
+tracks/38/interp = 1
+tracks/38/loop_wrap = false
+tracks/38/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/39/type = "value"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("AllBack03:position")
+tracks/39/interp = 1
+tracks/39/loop_wrap = false
+tracks/39/keys = {
+"times": PackedFloat32Array(0.1667, 0.2333, 0.3, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, 489), Vector2(-1, 390.7407), Vector2(-1, 208.2592), Vector2(-1, 110)]
+}
+tracks/40/type = "value"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("AllBack03:scale")
+tracks/40/interp = 1
+tracks/40/loop_wrap = false
+tracks/40/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/41/type = "value"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("AllBack03:modulate")
+tracks/41/interp = 1
+tracks/41/loop_wrap = false
+tracks/41/keys = {
+"times": PackedFloat32Array(0.1667),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/42/type = "value"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("AllBack02:position")
+tracks/42/interp = 1
+tracks/42/loop_wrap = false
+tracks/42/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-1281, 70)]
+}
+tracks/43/type = "value"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("AllBack02:scale")
+tracks/43/interp = 1
+tracks/43/loop_wrap = false
+tracks/43/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/44/type = "value"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("AllBack02:modulate")
+tracks/44/interp = 1
+tracks/44/loop_wrap = false
+tracks/44/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/45/type = "value"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("AllBack02a:position")
+tracks/45/interp = 1
+tracks/45/loop_wrap = false
+tracks/45/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-1281, 70)]
+}
+tracks/46/type = "value"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("AllBack02a:scale")
+tracks/46/interp = 1
+tracks/46/loop_wrap = false
+tracks/46/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/47/type = "value"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("AllBack02a:modulate")
+tracks/47/interp = 1
+tracks/47/loop_wrap = false
+tracks/47/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/48/type = "value"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("AllBack02b:position")
+tracks/48/interp = 1
+tracks/48/loop_wrap = false
+tracks/48/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-1281, 70)]
+}
+tracks/49/type = "value"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("AllBack02b:scale")
+tracks/49/interp = 1
+tracks/49/loop_wrap = false
+tracks/49/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/50/type = "value"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("AllBack02b:modulate")
+tracks/50/interp = 1
+tracks/50/loop_wrap = false
+tracks/50/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/51/type = "value"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("AllBox01:modulate")
+tracks/51/interp = 1
+tracks/51/loop_wrap = false
+tracks/51/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/52/type = "value"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("AllBox02:modulate")
+tracks/52/interp = 1
+tracks/52/loop_wrap = false
+tracks/52/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/53/type = "value"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("AllBox03:modulate")
+tracks/53/interp = 1
+tracks/53/loop_wrap = false
+tracks/53/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/54/type = "value"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("AllIcon:modulate")
+tracks/54/interp = 1
+tracks/54/loop_wrap = false
+tracks/54/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/55/type = "value"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Header:modulate")
+tracks/55/interp = 1
+tracks/55/loop_wrap = false
+tracks/55/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/56/type = "value"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("List/Highlight/StatusHiliteText01:modulate")
+tracks/56/interp = 1
+tracks/56/loop_wrap = false
+tracks/56/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/57/type = "value"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("List/Highlight/StatusHiliteText:modulate")
+tracks/57/interp = 1
+tracks/57/loop_wrap = false
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/58/type = "value"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("List/Left/Row1:modulate")
+tracks/58/interp = 1
+tracks/58/loop_wrap = false
+tracks/58/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/59/type = "value"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("List/Left/Row2:modulate")
+tracks/59/interp = 1
+tracks/59/loop_wrap = false
+tracks/59/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/60/type = "value"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("List/Left/Row3:modulate")
+tracks/60/interp = 1
+tracks/60/loop_wrap = false
+tracks/60/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/61/type = "value"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("List/Left/Row4:modulate")
+tracks/61/interp = 1
+tracks/61/loop_wrap = false
+tracks/61/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/62/type = "value"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("List/Left/Row5:modulate")
+tracks/62/interp = 1
+tracks/62/loop_wrap = false
+tracks/62/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/63/type = "value"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("List/Left/Row6:modulate")
+tracks/63/interp = 1
+tracks/63/loop_wrap = false
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/64/type = "value"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("List/Left/Row7:modulate")
+tracks/64/interp = 1
+tracks/64/loop_wrap = false
+tracks/64/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/65/type = "value"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("List/Left/Row8:modulate")
+tracks/65/interp = 1
+tracks/65/loop_wrap = false
+tracks/65/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/66/type = "value"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("List/Right/Row1:modulate")
+tracks/66/interp = 1
+tracks/66/loop_wrap = false
+tracks/66/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/67/type = "value"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("List/Right/Row2:modulate")
+tracks/67/interp = 1
+tracks/67/loop_wrap = false
+tracks/67/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/68/type = "value"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("List/Right/Row3:modulate")
+tracks/68/interp = 1
+tracks/68/loop_wrap = false
+tracks/68/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/69/type = "value"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("List/Right/Row4:modulate")
+tracks/69/interp = 1
+tracks/69/loop_wrap = false
+tracks/69/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/70/type = "value"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("List/Explain/StatusExplanationBox01:modulate")
+tracks/70/interp = 1
+tracks/70/loop_wrap = false
+tracks/70/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/71/type = "value"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("List/Explain/StatusExplanationBox02:modulate")
+tracks/71/interp = 1
+tracks/71/loop_wrap = false
+tracks/71/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/72/type = "value"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("List/Explain/Text:modulate")
+tracks/72/interp = 1
+tracks/72/loop_wrap = false
+tracks/72/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/73/type = "value"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("List/Scroll/ScrollBar03:modulate")
+tracks/73/interp = 1
+tracks/73/loop_wrap = false
+tracks/73/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/74/type = "value"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("List/Scroll/ScrollBar04:modulate")
+tracks/74/interp = 1
+tracks/74/loop_wrap = false
+tracks/74/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/75/type = "value"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("List/Scroll/ScrollArrowDown01:modulate")
+tracks/75/interp = 1
+tracks/75/loop_wrap = false
+tracks/75/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/76/type = "value"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("List/Scroll/ScrollArrowUp01:modulate")
+tracks/76/interp = 1
+tracks/76/loop_wrap = false
+tracks/76/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/77/type = "value"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("List/Scroll/ScrollSpiderIcon01:modulate")
+tracks/77/interp = 1
+tracks/77/loop_wrap = false
+tracks/77/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/78/type = "value"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("Slots/Highlight/SaveHiliteText01:modulate")
+tracks/78/interp = 1
+tracks/78/loop_wrap = false
+tracks/78/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/79/type = "value"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("Slots/Highlight/SaveHiliteText:modulate")
+tracks/79/interp = 1
+tracks/79/loop_wrap = false
+tracks/79/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/80/type = "value"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("Slots/Left/Row1:modulate")
+tracks/80/interp = 1
+tracks/80/loop_wrap = false
+tracks/80/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/81/type = "value"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("Slots/Right/Row1:modulate")
+tracks/81/interp = 1
+tracks/81/loop_wrap = false
+tracks/81/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/82/type = "value"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("Slots/Left/Row2:modulate")
+tracks/82/interp = 1
+tracks/82/loop_wrap = false
+tracks/82/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/83/type = "value"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("Slots/Right/Row2:modulate")
+tracks/83/interp = 1
+tracks/83/loop_wrap = false
+tracks/83/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("Slots/Left/Row3:modulate")
+tracks/84/interp = 1
+tracks/84/loop_wrap = false
+tracks/84/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/85/type = "value"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("Slots/Right/Row3:modulate")
+tracks/85/interp = 1
+tracks/85/loop_wrap = false
+tracks/85/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/86/type = "value"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("NavBar01:modulate")
+tracks/86/interp = 1
+tracks/86/loop_wrap = false
+tracks/86/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/87/type = "value"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("NavBar02:modulate")
+tracks/87/interp = 1
+tracks/87/loop_wrap = false
+tracks/87/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("Resume:modulate")
+tracks/88/interp = 1
+tracks/88/loop_wrap = false
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="Animation" id="open"]
+resource_name = "open"
+length = 0.4667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("List/Left/Row1:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 160.0004), Vector2(720, 160.0004), Vector2(501.76, 160.0004), Vector2(100, 160.0004)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("List/Left/Row1:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("List/Left/Row1:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Header:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(668, 99.0004), Vector2(668, 99.0004), Vector2(68, 99.0004)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Header:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Header:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("List/Right/Row1:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(980, 160.0004), Vector2(980, 160.0004), Vector2(761.76, 160.0004), Vector2(360, 160.0004)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("List/Right/Row1:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("List/Right/Row1:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("List/Left/Row2:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 190.0004), Vector2(720, 190.0004), Vector2(501.76, 190.0004), Vector2(100, 190.0004)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("List/Left/Row2:scale")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("List/Left/Row2:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("List/Right/Row2:position")
+tracks/12/interp = 1
+tracks/12/loop_wrap = false
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(980, 190.0004), Vector2(980, 190.0004), Vector2(761.76, 190.0004), Vector2(360, 190.0004)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("List/Right/Row2:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = false
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("List/Right/Row2:modulate")
+tracks/14/interp = 1
+tracks/14/loop_wrap = false
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("List/Left/Row3:position")
+tracks/15/interp = 1
+tracks/15/loop_wrap = false
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 220.0004), Vector2(720, 220.0004), Vector2(501.76, 220.0004), Vector2(100, 220.0004)]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("List/Left/Row3:scale")
+tracks/16/interp = 1
+tracks/16/loop_wrap = false
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("List/Left/Row3:modulate")
+tracks/17/interp = 1
+tracks/17/loop_wrap = false
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("List/Right/Row3:position")
+tracks/18/interp = 1
+tracks/18/loop_wrap = false
+tracks/18/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(980, 220.0004), Vector2(980, 220.0004), Vector2(761.76, 220.0004), Vector2(360, 220.0004)]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("List/Right/Row3:scale")
+tracks/19/interp = 1
+tracks/19/loop_wrap = false
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("List/Right/Row3:modulate")
+tracks/20/interp = 1
+tracks/20/loop_wrap = false
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("List/Left/Row4:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = false
+tracks/21/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 250.0004), Vector2(720, 250.0004), Vector2(501.76, 250.0004), Vector2(100, 250.0004)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("List/Left/Row4:scale")
+tracks/22/interp = 1
+tracks/22/loop_wrap = false
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("List/Left/Row4:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = false
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("List/Right/Row4:position")
+tracks/24/interp = 1
+tracks/24/loop_wrap = false
+tracks/24/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(980, 250.0004), Vector2(980, 250.0004), Vector2(761.76, 250.0004), Vector2(360, 250.0004)]
+}
+tracks/25/type = "value"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("List/Right/Row4:scale")
+tracks/25/interp = 1
+tracks/25/loop_wrap = false
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/26/type = "value"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("List/Right/Row4:modulate")
+tracks/26/interp = 1
+tracks/26/loop_wrap = false
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/27/type = "value"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("List/Left/Row5:position")
+tracks/27/interp = 1
+tracks/27/loop_wrap = false
+tracks/27/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 280.0004), Vector2(720, 280.0004), Vector2(501.76, 280.0004), Vector2(100, 280.0004)]
+}
+tracks/28/type = "value"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("List/Left/Row5:scale")
+tracks/28/interp = 1
+tracks/28/loop_wrap = false
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/29/type = "value"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("List/Left/Row5:modulate")
+tracks/29/interp = 1
+tracks/29/loop_wrap = false
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/30/type = "value"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("List/Left/Row6:position")
+tracks/30/interp = 1
+tracks/30/loop_wrap = false
+tracks/30/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 310.0004), Vector2(720, 310.0004), Vector2(501.76, 310.0004), Vector2(100, 310.0004)]
+}
+tracks/31/type = "value"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("List/Left/Row6:scale")
+tracks/31/interp = 1
+tracks/31/loop_wrap = false
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/32/type = "value"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("List/Left/Row6:modulate")
+tracks/32/interp = 1
+tracks/32/loop_wrap = false
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/33/type = "value"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("List/Explain/StatusExplanationBox01:position")
+tracks/33/interp = 1
+tracks/33/loop_wrap = false
+tracks/33/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(680, 344), Vector2(680, 344), Vector2(461.76, 344), Vector2(60, 344)]
+}
+tracks/34/type = "value"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("List/Explain/StatusExplanationBox01:scale")
+tracks/34/interp = 1
+tracks/34/loop_wrap = false
+tracks/34/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/35/type = "value"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("List/Explain/StatusExplanationBox01:modulate")
+tracks/35/interp = 1
+tracks/35/loop_wrap = false
+tracks/35/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/36/type = "value"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("List/Explain/StatusExplanationBox02:position")
+tracks/36/interp = 1
+tracks/36/loop_wrap = false
+tracks/36/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(682, 346), Vector2(682, 346), Vector2(463.76, 346), Vector2(62, 346)]
+}
+tracks/37/type = "value"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("List/Explain/StatusExplanationBox02:scale")
+tracks/37/interp = 1
+tracks/37/loop_wrap = false
+tracks/37/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/38/type = "value"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("List/Explain/StatusExplanationBox02:modulate")
+tracks/38/interp = 1
+tracks/38/loop_wrap = false
+tracks/38/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/39/type = "value"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("List/Explain/Text:position")
+tracks/39/interp = 1
+tracks/39/loop_wrap = false
+tracks/39/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 354.0004), Vector2(720, 354.0004), Vector2(501.76, 354.0004), Vector2(100, 354.0004)]
+}
+tracks/40/type = "value"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("List/Explain/Text:scale")
+tracks/40/interp = 1
+tracks/40/loop_wrap = false
+tracks/40/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/41/type = "value"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("List/Explain/Text:modulate")
+tracks/41/interp = 1
+tracks/41/loop_wrap = false
+tracks/41/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/42/type = "value"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("Slots/Left/Row1:position")
+tracks/42/interp = 1
+tracks/42/loop_wrap = false
+tracks/42/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 190.0004), Vector2(720, 190.0004), Vector2(501.76, 190.0004), Vector2(100, 190.0004)]
+}
+tracks/43/type = "value"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("Slots/Left/Row1:scale")
+tracks/43/interp = 1
+tracks/43/loop_wrap = false
+tracks/43/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/44/type = "value"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("Slots/Left/Row1:modulate")
+tracks/44/interp = 1
+tracks/44/loop_wrap = false
+tracks/44/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/45/type = "value"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("Slots/Left/Row2:position")
+tracks/45/interp = 1
+tracks/45/loop_wrap = false
+tracks/45/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 220.0004), Vector2(720, 220.0004), Vector2(501.76, 220.0004), Vector2(100, 220.0004)]
+}
+tracks/46/type = "value"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("Slots/Left/Row2:scale")
+tracks/46/interp = 1
+tracks/46/loop_wrap = false
+tracks/46/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/47/type = "value"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("Slots/Left/Row2:modulate")
+tracks/47/interp = 1
+tracks/47/loop_wrap = false
+tracks/47/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/48/type = "value"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("Slots/Left/Row3:position")
+tracks/48/interp = 1
+tracks/48/loop_wrap = false
+tracks/48/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 250.0004), Vector2(720, 250.0004), Vector2(501.76, 250.0004), Vector2(100, 250.0004)]
+}
+tracks/49/type = "value"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("Slots/Left/Row3:scale")
+tracks/49/interp = 1
+tracks/49/loop_wrap = false
+tracks/49/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/50/type = "value"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("Slots/Left/Row3:modulate")
+tracks/50/interp = 1
+tracks/50/loop_wrap = false
+tracks/50/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/51/type = "value"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("Slots/Right/Row1:position")
+tracks/51/interp = 1
+tracks/51/loop_wrap = false
+tracks/51/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(880, 190.0004), Vector2(880, 190.0004), Vector2(661.76, 190.0004), Vector2(260, 190.0004)]
+}
+tracks/52/type = "value"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("Slots/Right/Row1:scale")
+tracks/52/interp = 1
+tracks/52/loop_wrap = false
+tracks/52/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/53/type = "value"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("Slots/Right/Row1:modulate")
+tracks/53/interp = 1
+tracks/53/loop_wrap = false
+tracks/53/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/54/type = "value"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("Slots/Right/Row2:position")
+tracks/54/interp = 1
+tracks/54/loop_wrap = false
+tracks/54/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(880, 220.0004), Vector2(880, 220.0004), Vector2(661.76, 220.0004), Vector2(260, 220.0004)]
+}
+tracks/55/type = "value"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Slots/Right/Row2:scale")
+tracks/55/interp = 1
+tracks/55/loop_wrap = false
+tracks/55/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/56/type = "value"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("Slots/Right/Row2:modulate")
+tracks/56/interp = 1
+tracks/56/loop_wrap = false
+tracks/56/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/57/type = "value"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("Slots/Right/Row3:position")
+tracks/57/interp = 1
+tracks/57/loop_wrap = false
+tracks/57/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(880, 250.0004), Vector2(880, 250.0004), Vector2(661.76, 250.0004), Vector2(260, 250.0004)]
+}
+tracks/58/type = "value"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("Slots/Right/Row3:scale")
+tracks/58/interp = 1
+tracks/58/loop_wrap = false
+tracks/58/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/59/type = "value"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("Slots/Right/Row3:modulate")
+tracks/59/interp = 1
+tracks/59/loop_wrap = false
+tracks/59/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/60/type = "value"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("NavBar01:position")
+tracks/60/interp = 1
+tracks/60/loop_wrap = false
+tracks/60/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(25, 490), Vector2(25, 490), Vector2(25, 420), Vector2(25, 420)]
+}
+tracks/61/type = "value"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("NavBar01:scale")
+tracks/61/interp = 1
+tracks/61/loop_wrap = false
+tracks/61/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/62/type = "value"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("NavBar01:modulate")
+tracks/62/interp = 1
+tracks/62/loop_wrap = false
+tracks/62/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/63/type = "value"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("NavBar02:position")
+tracks/63/interp = 1
+tracks/63/loop_wrap = false
+tracks/63/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(27, 492), Vector2(27, 492), Vector2(27, 422), Vector2(27, 422)]
+}
+tracks/64/type = "value"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("NavBar02:scale")
+tracks/64/interp = 1
+tracks/64/loop_wrap = false
+tracks/64/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/65/type = "value"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("NavBar02:modulate")
+tracks/65/interp = 1
+tracks/65/loop_wrap = false
+tracks/65/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/66/type = "value"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("Resume:position")
+tracks/66/interp = 1
+tracks/66/loop_wrap = false
+tracks/66/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(43, 488.0004), Vector2(43, 488.0004), Vector2(43, 418.0004), Vector2(43, 418.0004)]
+}
+tracks/67/type = "value"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("Resume:scale")
+tracks/67/interp = 1
+tracks/67/loop_wrap = false
+tracks/67/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/68/type = "value"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("Resume:modulate")
+tracks/68/interp = 1
+tracks/68/loop_wrap = false
+tracks/68/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/69/type = "value"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("AllIcon:position")
+tracks/69/interp = 1
+tracks/69/loop_wrap = false
+tracks/69/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(9.5, 42)]
+}
+tracks/70/type = "value"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("AllIcon:scale")
+tracks/70/interp = 1
+tracks/70/loop_wrap = false
+tracks/70/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2667, 0.3, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.25, 0.25), Vector2(0.25, 0.25), Vector2(1.25, 1.25), Vector2(0.8, 0.8), Vector2(1, 1)]
+}
+tracks/71/type = "value"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("AllIcon:modulate")
+tracks/71/interp = 1
+tracks/71/loop_wrap = false
+tracks/71/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/72/type = "value"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("AllBack04:position")
+tracks/72/interp = 1
+tracks/72/loop_wrap = false
+tracks/72/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-10, 109), Vector2(-10, 69.5), Vector2(-10, 30), Vector2(-10, 90), Vector2(-10, 70)]
+}
+tracks/73/type = "value"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("AllBack04:scale")
+tracks/73/interp = 1
+tracks/73/loop_wrap = false
+tracks/73/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/74/type = "value"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("AllBack04:modulate")
+tracks/74/interp = 1
+tracks/74/loop_wrap = false
+tracks/74/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/75/type = "value"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("AllBack05:position")
+tracks/75/interp = 1
+tracks/75/loop_wrap = false
+tracks/75/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-10, 109), Vector2(-10, 148.5), Vector2(-10, 188), Vector2(-10, 128), Vector2(-10, 148)]
+}
+tracks/76/type = "value"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("AllBack05:scale")
+tracks/76/interp = 1
+tracks/76/loop_wrap = false
+tracks/76/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/77/type = "value"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("AllBack05:modulate")
+tracks/77/interp = 1
+tracks/77/loop_wrap = false
+tracks/77/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/78/type = "value"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("AllDetail04:position")
+tracks/78/interp = 1
+tracks/78/loop_wrap = false
+tracks/78/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 50), Vector2(320, 10.5), Vector2(320, -29), Vector2(320, 31), Vector2(320, 11)]
+}
+tracks/79/type = "value"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("AllDetail04:scale")
+tracks/79/interp = 1
+tracks/79/loop_wrap = false
+tracks/79/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/80/type = "value"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("AllDetail04:modulate")
+tracks/80/interp = 1
+tracks/80/loop_wrap = false
+tracks/80/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/81/type = "value"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("AllDetail06:position")
+tracks/81/interp = 1
+tracks/81/loop_wrap = false
+tracks/81/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 339.5), Vector2(320, 379), Vector2(320, 319), Vector2(320, 339)]
+}
+tracks/82/type = "value"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("AllDetail06:scale")
+tracks/82/interp = 1
+tracks/82/loop_wrap = false
+tracks/82/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/83/type = "value"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("AllDetail06:modulate")
+tracks/83/interp = 1
+tracks/83/loop_wrap = false
+tracks/83/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("AllDetail02:position")
+tracks/84/interp = 1
+tracks/84/loop_wrap = false
+tracks/84/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 50), Vector2(320, 10.5), Vector2(320, -29), Vector2(320, 31), Vector2(320, 11)]
+}
+tracks/85/type = "value"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("AllDetail02:scale")
+tracks/85/interp = 1
+tracks/85/loop_wrap = false
+tracks/85/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/86/type = "value"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("AllDetail02:modulate")
+tracks/86/interp = 1
+tracks/86/loop_wrap = false
+tracks/86/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/87/type = "value"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("AllBox01:position")
+tracks/87/interp = 1
+tracks/87/loop_wrap = false
+tracks/87/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(700, 130), Vector2(700, 130), Vector2(80, 130)]
+}
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("AllBox01:scale")
+tracks/88/interp = 1
+tracks/88/loop_wrap = false
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/89/type = "value"
+tracks/89/imported = false
+tracks/89/enabled = true
+tracks/89/path = NodePath("AllBox01:modulate")
+tracks/89/interp = 1
+tracks/89/loop_wrap = false
+tracks/89/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/90/type = "value"
+tracks/90/imported = false
+tracks/90/enabled = true
+tracks/90/path = NodePath("AllBox02:position")
+tracks/90/interp = 1
+tracks/90/loop_wrap = false
+tracks/90/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(705, 135), Vector2(705, 135), Vector2(85, 135)]
+}
+tracks/91/type = "value"
+tracks/91/imported = false
+tracks/91/enabled = true
+tracks/91/path = NodePath("AllBox02:scale")
+tracks/91/interp = 1
+tracks/91/loop_wrap = false
+tracks/91/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/92/type = "value"
+tracks/92/imported = false
+tracks/92/enabled = true
+tracks/92/path = NodePath("AllBox02:modulate")
+tracks/92/interp = 1
+tracks/92/loop_wrap = false
+tracks/92/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/93/type = "value"
+tracks/93/imported = false
+tracks/93/enabled = true
+tracks/93/path = NodePath("AllBox03:position")
+tracks/93/interp = 1
+tracks/93/loop_wrap = false
+tracks/93/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(707, 137), Vector2(707, 137), Vector2(87, 137)]
+}
+tracks/94/type = "value"
+tracks/94/imported = false
+tracks/94/enabled = true
+tracks/94/path = NodePath("AllBox03:scale")
+tracks/94/interp = 1
+tracks/94/loop_wrap = false
+tracks/94/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/95/type = "value"
+tracks/95/imported = false
+tracks/95/enabled = true
+tracks/95/path = NodePath("AllBox03:modulate")
+tracks/95/interp = 1
+tracks/95/loop_wrap = false
+tracks/95/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/96/type = "value"
+tracks/96/imported = false
+tracks/96/enabled = true
+tracks/96/path = NodePath("AllDetail09:position")
+tracks/96/interp = 1
+tracks/96/loop_wrap = false
+tracks/96/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 339.5), Vector2(320, 379), Vector2(320, 319), Vector2(320, 339)]
+}
+tracks/97/type = "value"
+tracks/97/imported = false
+tracks/97/enabled = true
+tracks/97/path = NodePath("AllDetail09:scale")
+tracks/97/interp = 1
+tracks/97/loop_wrap = false
+tracks/97/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/98/type = "value"
+tracks/98/imported = false
+tracks/98/enabled = true
+tracks/98/path = NodePath("AllDetail09:modulate")
+tracks/98/interp = 1
+tracks/98/loop_wrap = false
+tracks/98/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/99/type = "value"
+tracks/99/imported = false
+tracks/99/enabled = true
+tracks/99/path = NodePath("AllDetail10:position")
+tracks/99/interp = 1
+tracks/99/loop_wrap = false
+tracks/99/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 339.5), Vector2(320, 379), Vector2(320, 319), Vector2(320, 339)]
+}
+tracks/100/type = "value"
+tracks/100/imported = false
+tracks/100/enabled = true
+tracks/100/path = NodePath("AllDetail10:scale")
+tracks/100/interp = 1
+tracks/100/loop_wrap = false
+tracks/100/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/101/type = "value"
+tracks/101/imported = false
+tracks/101/enabled = true
+tracks/101/path = NodePath("AllDetail10:modulate")
+tracks/101/interp = 1
+tracks/101/loop_wrap = false
+tracks/101/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/102/type = "value"
+tracks/102/imported = false
+tracks/102/enabled = true
+tracks/102/path = NodePath("AllDetail07:position")
+tracks/102/interp = 1
+tracks/102/loop_wrap = false
+tracks/102/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 339.5), Vector2(320, 379), Vector2(320, 319), Vector2(320, 339)]
+}
+tracks/103/type = "value"
+tracks/103/imported = false
+tracks/103/enabled = true
+tracks/103/path = NodePath("AllDetail07:scale")
+tracks/103/interp = 1
+tracks/103/loop_wrap = false
+tracks/103/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/104/type = "value"
+tracks/104/imported = false
+tracks/104/enabled = true
+tracks/104/path = NodePath("AllDetail07:modulate")
+tracks/104/interp = 1
+tracks/104/loop_wrap = false
+tracks/104/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/105/type = "value"
+tracks/105/imported = false
+tracks/105/enabled = true
+tracks/105/path = NodePath("AllDetail08:position")
+tracks/105/interp = 1
+tracks/105/loop_wrap = false
+tracks/105/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 339.5), Vector2(320, 379), Vector2(320, 319), Vector2(320, 339)]
+}
+tracks/106/type = "value"
+tracks/106/imported = false
+tracks/106/enabled = true
+tracks/106/path = NodePath("AllDetail08:scale")
+tracks/106/interp = 1
+tracks/106/loop_wrap = false
+tracks/106/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/107/type = "value"
+tracks/107/imported = false
+tracks/107/enabled = true
+tracks/107/path = NodePath("AllDetail08:modulate")
+tracks/107/interp = 1
+tracks/107/loop_wrap = false
+tracks/107/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/108/type = "value"
+tracks/108/imported = false
+tracks/108/enabled = true
+tracks/108/path = NodePath("AllDetail11:position")
+tracks/108/interp = 1
+tracks/108/loop_wrap = false
+tracks/108/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 300), Vector2(320, 319.5), Vector2(320, 339)]
+}
+tracks/109/type = "value"
+tracks/109/imported = false
+tracks/109/enabled = true
+tracks/109/path = NodePath("AllDetail11:scale")
+tracks/109/interp = 1
+tracks/109/loop_wrap = false
+tracks/109/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/110/type = "value"
+tracks/110/imported = false
+tracks/110/enabled = true
+tracks/110/path = NodePath("AllDetail11:modulate")
+tracks/110/interp = 1
+tracks/110/loop_wrap = false
+tracks/110/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/111/type = "value"
+tracks/111/imported = false
+tracks/111/enabled = true
+tracks/111/path = NodePath("AllDetail03:position")
+tracks/111/interp = 1
+tracks/111/loop_wrap = false
+tracks/111/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 50), Vector2(320, 10.5), Vector2(320, -29), Vector2(320, 31), Vector2(320, 11)]
+}
+tracks/112/type = "value"
+tracks/112/imported = false
+tracks/112/enabled = true
+tracks/112/path = NodePath("AllDetail03:scale")
+tracks/112/interp = 1
+tracks/112/loop_wrap = false
+tracks/112/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/113/type = "value"
+tracks/113/imported = false
+tracks/113/enabled = true
+tracks/113/path = NodePath("AllDetail03:modulate")
+tracks/113/interp = 1
+tracks/113/loop_wrap = false
+tracks/113/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/114/type = "value"
+tracks/114/imported = false
+tracks/114/enabled = true
+tracks/114/path = NodePath("AllDetail05:position")
+tracks/114/interp = 1
+tracks/114/loop_wrap = false
+tracks/114/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(320, 50), Vector2(320, 30.5), Vector2(320, 11)]
+}
+tracks/115/type = "value"
+tracks/115/imported = false
+tracks/115/enabled = true
+tracks/115/path = NodePath("AllDetail05:scale")
+tracks/115/interp = 1
+tracks/115/loop_wrap = false
+tracks/115/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/116/type = "value"
+tracks/116/imported = false
+tracks/116/enabled = true
+tracks/116/path = NodePath("AllDetail05:modulate")
+tracks/116/interp = 1
+tracks/116/loop_wrap = false
+tracks/116/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/117/type = "value"
+tracks/117/imported = false
+tracks/117/enabled = true
+tracks/117/path = NodePath("List/Left/Row7:position")
+tracks/117/interp = 1
+tracks/117/loop_wrap = false
+tracks/117/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 340.0004), Vector2(720, 340.0004), Vector2(501.76, 340.0004), Vector2(100, 340.0004)]
+}
+tracks/118/type = "value"
+tracks/118/imported = false
+tracks/118/enabled = true
+tracks/118/path = NodePath("List/Left/Row7:scale")
+tracks/118/interp = 1
+tracks/118/loop_wrap = false
+tracks/118/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/119/type = "value"
+tracks/119/imported = false
+tracks/119/enabled = true
+tracks/119/path = NodePath("List/Left/Row7:modulate")
+tracks/119/interp = 1
+tracks/119/loop_wrap = false
+tracks/119/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/120/type = "value"
+tracks/120/imported = false
+tracks/120/enabled = true
+tracks/120/path = NodePath("List/Left/Row8:position")
+tracks/120/interp = 1
+tracks/120/loop_wrap = false
+tracks/120/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(720, 370.0004), Vector2(720, 370.0004), Vector2(501.76, 370.0004), Vector2(100, 370.0004)]
+}
+tracks/121/type = "value"
+tracks/121/imported = false
+tracks/121/enabled = true
+tracks/121/path = NodePath("List/Left/Row8:scale")
+tracks/121/interp = 1
+tracks/121/loop_wrap = false
+tracks/121/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/122/type = "value"
+tracks/122/imported = false
+tracks/122/enabled = true
+tracks/122/path = NodePath("List/Left/Row8:modulate")
+tracks/122/interp = 1
+tracks/122/loop_wrap = false
+tracks/122/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/123/type = "value"
+tracks/123/imported = false
+tracks/123/enabled = true
+tracks/123/path = NodePath("List/Scroll/ScrollArrowDown01:position")
+tracks/123/interp = 1
+tracks/123/loop_wrap = false
+tracks/123/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1185, 378), Vector2(1185, 378), Vector2(966.76, 378), Vector2(565, 378)]
+}
+tracks/124/type = "value"
+tracks/124/imported = false
+tracks/124/enabled = true
+tracks/124/path = NodePath("List/Scroll/ScrollArrowDown01:scale")
+tracks/124/interp = 1
+tracks/124/loop_wrap = false
+tracks/124/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/125/type = "value"
+tracks/125/imported = false
+tracks/125/enabled = true
+tracks/125/path = NodePath("List/Scroll/ScrollArrowDown01:modulate")
+tracks/125/interp = 1
+tracks/125/loop_wrap = false
+tracks/125/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/126/type = "value"
+tracks/126/imported = false
+tracks/126/enabled = true
+tracks/126/path = NodePath("List/Scroll/ScrollSpiderIcon01:position")
+tracks/126/interp = 1
+tracks/126/loop_wrap = false
+tracks/126/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1185, 172), Vector2(1185, 172), Vector2(966.76, 172), Vector2(565, 172)]
+}
+tracks/127/type = "value"
+tracks/127/imported = false
+tracks/127/enabled = true
+tracks/127/path = NodePath("List/Scroll/ScrollSpiderIcon01:scale")
+tracks/127/interp = 1
+tracks/127/loop_wrap = false
+tracks/127/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/128/type = "value"
+tracks/128/imported = false
+tracks/128/enabled = true
+tracks/128/path = NodePath("List/Scroll/ScrollSpiderIcon01:modulate")
+tracks/128/interp = 1
+tracks/128/loop_wrap = false
+tracks/128/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/129/type = "value"
+tracks/129/imported = false
+tracks/129/enabled = true
+tracks/129/path = NodePath("List/Scroll/ScrollBar03:position")
+tracks/129/interp = 1
+tracks/129/loop_wrap = false
+tracks/129/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1196, 178), Vector2(1196, 178), Vector2(977.76, 178), Vector2(576, 178)]
+}
+tracks/130/type = "value"
+tracks/130/imported = false
+tracks/130/enabled = true
+tracks/130/path = NodePath("List/Scroll/ScrollBar03:scale")
+tracks/130/interp = 1
+tracks/130/loop_wrap = false
+tracks/130/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/131/type = "value"
+tracks/131/imported = false
+tracks/131/enabled = true
+tracks/131/path = NodePath("List/Scroll/ScrollBar03:modulate")
+tracks/131/interp = 1
+tracks/131/loop_wrap = false
+tracks/131/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/132/type = "value"
+tracks/132/imported = false
+tracks/132/enabled = true
+tracks/132/path = NodePath("List/Scroll/ScrollBar04:position")
+tracks/132/interp = 1
+tracks/132/loop_wrap = false
+tracks/132/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1198, 180), Vector2(1198, 180), Vector2(979.76, 180), Vector2(578, 180)]
+}
+tracks/133/type = "value"
+tracks/133/imported = false
+tracks/133/enabled = true
+tracks/133/path = NodePath("List/Scroll/ScrollBar04:scale")
+tracks/133/interp = 1
+tracks/133/loop_wrap = false
+tracks/133/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/134/type = "value"
+tracks/134/imported = false
+tracks/134/enabled = true
+tracks/134/path = NodePath("List/Scroll/ScrollBar04:modulate")
+tracks/134/interp = 1
+tracks/134/loop_wrap = false
+tracks/134/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/135/type = "value"
+tracks/135/imported = false
+tracks/135/enabled = true
+tracks/135/path = NodePath("List/Scroll/ScrollArrowUp01:position")
+tracks/135/interp = 1
+tracks/135/loop_wrap = false
+tracks/135/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1185, 150), Vector2(1185, 150), Vector2(966.76, 150), Vector2(565, 150)]
+}
+tracks/136/type = "value"
+tracks/136/imported = false
+tracks/136/enabled = true
+tracks/136/path = NodePath("List/Scroll/ScrollArrowUp01:scale")
+tracks/136/interp = 1
+tracks/136/loop_wrap = false
+tracks/136/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/137/type = "value"
+tracks/137/imported = false
+tracks/137/enabled = true
+tracks/137/path = NodePath("List/Scroll/ScrollArrowUp01:modulate")
+tracks/137/interp = 1
+tracks/137/loop_wrap = false
+tracks/137/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/138/type = "value"
+tracks/138/imported = false
+tracks/138/enabled = true
+tracks/138/path = NodePath("List/Highlight/StatusHiliteText01:position")
+tracks/138/interp = 1
+tracks/138/loop_wrap = false
+tracks/138/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(680, 160.0001), Vector2(680, 160.0001), Vector2(461.76, 160.0001), Vector2(60, 160.0001)]
+}
+tracks/139/type = "value"
+tracks/139/imported = false
+tracks/139/enabled = true
+tracks/139/path = NodePath("List/Highlight/StatusHiliteText01:scale")
+tracks/139/interp = 1
+tracks/139/loop_wrap = false
+tracks/139/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/140/type = "value"
+tracks/140/imported = false
+tracks/140/enabled = true
+tracks/140/path = NodePath("List/Highlight/StatusHiliteText01:modulate")
+tracks/140/interp = 1
+tracks/140/loop_wrap = false
+tracks/140/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/141/type = "value"
+tracks/141/imported = false
+tracks/141/enabled = true
+tracks/141/path = NodePath("List/Highlight/StatusHiliteText:position")
+tracks/141/interp = 1
+tracks/141/loop_wrap = false
+tracks/141/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(683, 162.0001), Vector2(683, 162.0001), Vector2(464.76, 162.0001), Vector2(63, 162.0001)]
+}
+tracks/142/type = "value"
+tracks/142/imported = false
+tracks/142/enabled = true
+tracks/142/path = NodePath("List/Highlight/StatusHiliteText:scale")
+tracks/142/interp = 1
+tracks/142/loop_wrap = false
+tracks/142/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/143/type = "value"
+tracks/143/imported = false
+tracks/143/enabled = true
+tracks/143/path = NodePath("List/Highlight/StatusHiliteText:modulate")
+tracks/143/interp = 1
+tracks/143/loop_wrap = false
+tracks/143/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/144/type = "value"
+tracks/144/imported = false
+tracks/144/enabled = true
+tracks/144/path = NodePath("Slots/Highlight/SaveHiliteText:position")
+tracks/144/interp = 1
+tracks/144/loop_wrap = false
+tracks/144/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(683, 192.0001), Vector2(683, 192.0001), Vector2(464.76, 192.0001), Vector2(63, 192.0001)]
+}
+tracks/145/type = "value"
+tracks/145/imported = false
+tracks/145/enabled = true
+tracks/145/path = NodePath("Slots/Highlight/SaveHiliteText:scale")
+tracks/145/interp = 1
+tracks/145/loop_wrap = false
+tracks/145/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/146/type = "value"
+tracks/146/imported = false
+tracks/146/enabled = true
+tracks/146/path = NodePath("Slots/Highlight/SaveHiliteText:modulate")
+tracks/146/interp = 1
+tracks/146/loop_wrap = false
+tracks/146/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/147/type = "value"
+tracks/147/imported = false
+tracks/147/enabled = true
+tracks/147/path = NodePath("Slots/Highlight/SaveHiliteText01:position")
+tracks/147/interp = 1
+tracks/147/loop_wrap = false
+tracks/147/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(680, 190.0001), Vector2(680, 190.0001), Vector2(461.76, 190.0001), Vector2(60, 190.0001)]
+}
+tracks/148/type = "value"
+tracks/148/imported = false
+tracks/148/enabled = true
+tracks/148/path = NodePath("Slots/Highlight/SaveHiliteText01:scale")
+tracks/148/interp = 1
+tracks/148/loop_wrap = false
+tracks/148/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/149/type = "value"
+tracks/149/imported = false
+tracks/149/enabled = true
+tracks/149/path = NodePath("Slots/Highlight/SaveHiliteText01:modulate")
+tracks/149/interp = 1
+tracks/149/loop_wrap = false
+tracks/149/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/150/type = "value"
+tracks/150/imported = false
+tracks/150/enabled = true
+tracks/150/path = NodePath("AllBack01:position")
+tracks/150/interp = 1
+tracks/150/loop_wrap = false
+tracks/150/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, -10), Vector2(-1, -49.5), Vector2(-1, -89), Vector2(-1, -29), Vector2(-1, -49)]
+}
+tracks/151/type = "value"
+tracks/151/imported = false
+tracks/151/enabled = true
+tracks/151/path = NodePath("AllBack01:scale")
+tracks/151/interp = 1
+tracks/151/loop_wrap = false
+tracks/151/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/152/type = "value"
+tracks/152/imported = false
+tracks/152/enabled = true
+tracks/152/path = NodePath("AllBack01:modulate")
+tracks/152/interp = 1
+tracks/152/loop_wrap = false
+tracks/152/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/153/type = "value"
+tracks/153/imported = false
+tracks/153/enabled = true
+tracks/153/path = NodePath("AllBack03:position")
+tracks/153/interp = 1
+tracks/153/loop_wrap = false
+tracks/153/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, 110), Vector2(-1, 149.5), Vector2(-1, 189), Vector2(-1, 129), Vector2(-1, 149)]
+}
+tracks/154/type = "value"
+tracks/154/imported = false
+tracks/154/enabled = true
+tracks/154/path = NodePath("AllBack03:scale")
+tracks/154/interp = 1
+tracks/154/loop_wrap = false
+tracks/154/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/155/type = "value"
+tracks/155/imported = false
+tracks/155/enabled = true
+tracks/155/path = NodePath("AllBack03:modulate")
+tracks/155/interp = 1
+tracks/155/loop_wrap = false
+tracks/155/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Fold_library"]
+_data = {
+&"rise": SubResource("rise"),
+&"open": SubResource("open")
+}
+
+[sub_resource type="Animation" id="band"]
+resource_name = "band"
+length = 3.1333
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AllBack02:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.4, 1.4667, 1.5667, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, 70), Vector2(26.234, 70), Vector2(53.4681, 70), Vector2(80.7021, 70), Vector2(107.9362, 70), Vector2(135.1702, 70), Vector2(162.4043, 70), Vector2(189.6383, 70), Vector2(216.8723, 70), Vector2(244.1064, 70), Vector2(271.3405, 70), Vector2(298.5745, 70), Vector2(325.8085, 70), Vector2(353.0425, 70), Vector2(380.2766, 70), Vector2(407.5106, 70), Vector2(434.7447, 70), Vector2(461.9787, 70), Vector2(489.2128, 70), Vector2(516.4468, 70), Vector2(543.6808, 70), Vector2(570.9149, 70), Vector2(598.1489, 70), Vector2(639, 70), Vector2(639, 70)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AllBack02:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AllBack02:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.5667, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("AllBack02a:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.4, 1.4667, 1.5667, 1.6333, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2.0333, 2.1, 2.1667, 2.2333, 2.3, 2.3667, 2.4333, 2.5, 2.5667, 2.6333, 2.7, 2.7667, 2.8333, 2.9, 2.9667, 3.0333, 3.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-641, 70), Vector2(-613.766, 70), Vector2(-586.5319, 70), Vector2(-559.2979, 70), Vector2(-532.0638, 70), Vector2(-504.8298, 70), Vector2(-477.5957, 70), Vector2(-450.3617, 70), Vector2(-423.1277, 70), Vector2(-395.8936, 70), Vector2(-368.6596, 70), Vector2(-341.4255, 70), Vector2(-314.1915, 70), Vector2(-286.9575, 70), Vector2(-259.7234, 70), Vector2(-232.4894, 70), Vector2(-205.2553, 70), Vector2(-178.0213, 70), Vector2(-150.7872, 70), Vector2(-123.5532, 70), Vector2(-96.3191, 70), Vector2(-69.0851, 70), Vector2(-41.851, 70), Vector2(-1, 70), Vector2(26.234, 70), Vector2(53.4681, 70), Vector2(80.7021, 70), Vector2(107.9362, 70), Vector2(135.1702, 70), Vector2(162.4043, 70), Vector2(189.6383, 70), Vector2(216.8723, 70), Vector2(244.1064, 70), Vector2(271.3405, 70), Vector2(298.5745, 70), Vector2(325.8085, 70), Vector2(353.0425, 70), Vector2(380.2766, 70), Vector2(407.5106, 70), Vector2(434.7447, 70), Vector2(461.9787, 70), Vector2(489.2128, 70), Vector2(516.4468, 70), Vector2(543.6808, 70), Vector2(570.9149, 70), Vector2(598.1489, 70), Vector2(639, 70)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AllBack02a:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("AllBack02a:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("AllBack02b:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 1.5667, 1.6333, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2.0333, 2.1, 2.1667, 2.2333, 2.3, 2.3667, 2.4333, 2.5, 2.5667, 2.6333, 2.7, 2.7667, 2.8333, 2.9, 2.9667, 3.0333, 3.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-641, 70), Vector2(-641, 70), Vector2(-613.766, 70), Vector2(-586.5319, 70), Vector2(-559.2979, 70), Vector2(-532.0638, 70), Vector2(-504.8298, 70), Vector2(-477.5957, 70), Vector2(-450.3617, 70), Vector2(-423.1277, 70), Vector2(-395.8936, 70), Vector2(-368.6596, 70), Vector2(-341.4255, 70), Vector2(-314.1915, 70), Vector2(-286.9575, 70), Vector2(-259.7234, 70), Vector2(-232.4894, 70), Vector2(-205.2553, 70), Vector2(-178.0213, 70), Vector2(-150.7872, 70), Vector2(-123.5532, 70), Vector2(-96.3191, 70), Vector2(-69.0851, 70), Vector2(-41.851, 70), Vector2(-1, 70)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("AllBack02b:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("AllBack02b:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 1.5333, 1.5667, 3.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Band_library"]
+_data = {
+&"loop": SubResource("band")
+}
+
+[node name="PausePage" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="AllBack02" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = 70
+offset_right = 641
+offset_bottom = 150
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_cityband"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 40)
+
+[node name="AllBack02a" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -641
+offset_top = 70
+offset_right = 1
+offset_bottom = 150
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_cityband"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 40)
+flip_h = true
+
+[node name="AllBack02b" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1281
+offset_top = 70
+offset_right = -639
+offset_bottom = 150
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_cityband"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 40)
+
+[node name="AllBack01" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = -49
+offset_right = 641
+offset_bottom = 71
+mouse_filter = 2
+color = Color(0.5882, 0.5882, 0.5882, 1)
+pivot_offset = Vector2(321, 60)
+
+[node name="AllBack03" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = 149
+offset_right = 641
+offset_bottom = 529
+mouse_filter = 2
+color = Color(0.5882, 0.5882, 0.5882, 1)
+pivot_offset = Vector2(321, 190)
+
+[node name="AllDetail04" type="Polygon2D" parent="."]
+position = Vector2(553.2008, 39.3521)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(-0.6723, 0.6302, 3.7742, -0.63, -3.7744, 0.63, 0.6723, -0.6302, -2.2, 4.1211, -0.6723, 3.732, -3.7741, 3.732, -3.7741, 3.732, 0.6723, -0.6302, -3.7744, 0.63, -0.6725, -0.6302, -3.7745, -0.6301, -3.7747, -8.1425, -3.7745, -5.0405, -8.1363, -3.7319, -5.0346, -3.7322, -3.7741, 3.732, -8.1364, -0.6303, -3.7744, 0.63, -5.0346, -0.6303, -5.0346, -0.6303, -3.7744, 0.63, -3.7745, -0.6301, -3.7745, -0.6301, -22.2483, 24.1693, -2.2, 4.1211, -3.7741, 3.732, -3.7741, 3.732, -0.6723, 3.732, -2.2, 4.1211, 17.8467, 24.1679, 17.8467, 24.1679, -23.0484, 23.3691, -22.2483, 24.1693, -3.7741, 3.732, -3.7741, 3.732, -0.6723, 3.732, 17.8467, 24.1679, 18.6465, 23.3681, 18.6465, 23.3681, -22.8678, -28.0211, -23.6954, -28.8607, -24.5821, -27.9785, -24.5821, -27.9785, 20.1807, -27.9777, 19.2936, -28.8597, 18.4661, -28.0201, 18.4661, -28.0201, -27.9857, 18.4316, -28.8252, 19.2592, -27.9435, 20.1464, -27.9435, 20.1464, 23.5418, 20.1454, 24.4236, 19.2583, 23.584, 18.4305, 23.584, 18.4305, -2.2005, -9.1092, -21.991, -28.8996, -22.8678, -28.0211, -22.8678, -28.0211, 23.584, 18.4305, 24.4623, 17.5537, 4.4149, -2.4938, 4.4149, -2.4938, -8.8154, -2.4942, -28.864, 17.5542, -27.9857, 18.4316, -27.9857, 18.4316, 18.4661, -28.0201, 17.5887, -28.8984, -2.2005, -9.1092, -2.2005, -9.1092, -3.7745, -0.6301, -5.0346, -0.6303, -3.7745, -3.732, -5.0346, -3.7322, -3.7745, -5.0405, -5.0346, -3.7322, -3.7745, -3.732, -3.7745, -3.732, 18.6465, 23.3681, 19.4827, 24.2044, 20.3793, 23.3078, 20.3793, 23.3078, -27.7446, -24.8161, -28.6412, -23.9195, -27.8052, -23.0837, -27.8052, -23.0837, -25.6277, 24.1553, -28.7899, 20.993, -24.7812, 23.3087, -27.9435, 20.1464, -24.7812, 23.3087, -23.8844, 24.2053, -23.0484, 23.3691, -23.0484, 23.3691, 24.3885, 20.9921, 21.226, 24.1544, 23.5418, 20.1454, 20.3793, 23.3078, 4.4149, -2.4938, 24.2037, -22.2826, 23.4036, -23.0828, 23.4036, -23.0828, -27.8052, -23.0837, -28.6051, -22.2838, -8.8154, -2.4942, -8.8154, -2.4942, 23.4036, -23.0828, 24.2395, -23.9188, 23.3429, -24.8154, 23.3429, -24.8154, -3.7745, -5.0405, -0.6726, -5.0405, -3.7745, -3.732, -0.6726, -3.7319, 0.6723, -0.6302, -0.6725, -0.6302, 0.6723, -3.732, -0.6726, -3.7319, -0.6726, -5.0405, -0.6726, -3.7319, 0.6723, -3.732, 0.6723, -3.732, -25.4288, -28.8252, -24.5821, -27.9785, -28.5913, -25.6628, -27.7446, -24.8161, 21.0273, -28.8244, 24.1896, -25.6621, 20.1807, -27.9777, 23.3429, -24.8154, -23.0484, 23.3691, -3.7741, 3.732, -8.1364, -0.6303, -8.1364, -0.6303, -0.6723, 0.6302, 3.7742, -0.63, -0.6723, 3.732, 18.6465, 23.3681, 18.6465, 23.3681, 3.7742, -0.63, 20.3793, 23.3078, 23.5418, 20.1454, 23.5418, 20.1454, 3.7742, -0.63, 23.584, 18.4305, 4.4149, -2.4938, 3.7742, -0.63, 3.7742, -3.7322, 4.4149, -2.4938, 23.4036, -23.0828, -23.0484, 23.3691, -24.7812, 23.3087, -8.1364, -0.6303, -27.9435, 20.1464, -27.9435, 20.1464, -27.9857, 18.4316, -8.1364, -0.6303, -8.8154, -2.4942, -8.1364, -0.6303, -8.8154, -2.4942, -8.1363, -3.7319, -27.8052, -23.0837, -8.1363, -3.7319, -27.8052, -23.0837, -3.7747, -8.1425, -27.7446, -24.8161, -27.7446, -24.8161, -24.5821, -27.9785, -3.7747, -8.1425, -22.8678, -28.0211, -22.8678, -28.0211, -2.2005, -9.1092, -3.7747, -8.1425, -0.6725, -8.1425, -2.2005, -9.1092, 18.4661, -28.0201, -0.6725, -8.1425, 20.1807, -27.9777, 20.1807, -27.9777, 23.3429, -24.8154, -0.6725, -8.1425, 23.4036, -23.0828, 23.4036, -23.0828, 3.7742, -3.7322, -0.6725, -8.1425, 0.6723, -3.732, 0.6723, -3.732, -0.6725, -8.1425, -0.6726, -5.0405, -0.6726, -5.0405)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38), PackedInt32Array(40, 41, 43, 42), PackedInt32Array(44, 45, 47, 46), PackedInt32Array(48, 49, 51, 50), PackedInt32Array(52, 53, 55, 54), PackedInt32Array(56, 57, 59, 58), PackedInt32Array(60, 61, 63, 62), PackedInt32Array(64, 65, 67, 66), PackedInt32Array(68, 69, 71, 70), PackedInt32Array(72, 73, 75, 74), PackedInt32Array(76, 77, 79, 78), PackedInt32Array(80, 81, 83, 82), PackedInt32Array(84, 85, 87, 86), PackedInt32Array(88, 89, 91, 90), PackedInt32Array(92, 93, 95, 94), PackedInt32Array(96, 97, 99, 98), PackedInt32Array(100, 101, 103, 102), PackedInt32Array(104, 105, 107, 106), PackedInt32Array(108, 109, 111, 110), PackedInt32Array(112, 113, 115, 114), PackedInt32Array(116, 117, 119, 118), PackedInt32Array(120, 121, 123, 122), PackedInt32Array(124, 125, 127, 126), PackedInt32Array(128, 129, 131, 130), PackedInt32Array(132, 133, 135, 134), PackedInt32Array(136, 137, 139, 138), PackedInt32Array(140, 141, 143, 142), PackedInt32Array(144, 145, 147, 146), PackedInt32Array(148, 149, 151, 150), PackedInt32Array(152, 153, 155, 154), PackedInt32Array(156, 157, 159, 158), PackedInt32Array(160, 161, 163, 162), PackedInt32Array(164, 165, 167, 166), PackedInt32Array(168, 169, 171, 170), PackedInt32Array(172, 173, 175, 174), PackedInt32Array(176, 177, 179, 178), PackedInt32Array(180, 181, 183, 182), PackedInt32Array(184, 185, 187, 186), PackedInt32Array(188, 189, 191, 190)]
+
+[node name="AllDetail06" type="Polygon2D" parent="."]
+position = Vector2(32.2008, 210.4091)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(-0.6723, 0.6302, 3.7742, -0.63, -3.7744, 0.63, 0.6723, -0.6302, -2.2, 4.1211, -0.6723, 3.732, -3.7742, 3.732, -3.7742, 3.732, 0.6723, -0.6302, -3.7744, 0.63, -0.6725, -0.6302, -3.7745, -0.6301, -3.7747, -8.1425, -3.7745, -5.0405, -8.1363, -3.7319, -5.0346, -3.7322, -3.7742, 3.732, -8.1364, -0.6302, -3.7744, 0.63, -5.0346, -0.6302, -5.0346, -0.6302, -3.7744, 0.63, -3.7745, -0.6301, -3.7745, -0.6301, -22.2482, 24.1693, -2.2, 4.1211, -3.7742, 3.732, -3.7742, 3.732, -0.6723, 3.732, -2.2, 4.1211, 17.8467, 24.1679, 17.8467, 24.1679, -23.0484, 23.3691, -22.2482, 24.1693, -3.7742, 3.732, -3.7742, 3.732, -0.6723, 3.732, 17.8467, 24.1679, 18.6465, 23.3681, 18.6465, 23.3681, -22.8677, -28.0211, -23.6954, -28.8607, -24.5822, -27.9785, -24.5822, -27.9785, 20.1807, -27.9777, 19.2936, -28.8597, 18.4661, -28.0201, 18.4661, -28.0201, -27.9857, 18.4316, -28.8253, 19.2592, -27.9434, 20.1464, -27.9434, 20.1464, 23.5417, 20.1454, 24.4236, 19.2583, 23.584, 18.4306, 23.584, 18.4306, -2.2005, -9.1092, -21.991, -28.8996, -22.8677, -28.0211, -22.8677, -28.0211, 23.584, 18.4306, 24.4623, 17.5537, 4.4149, -2.4938, 4.4149, -2.4938, -8.8154, -2.4942, -28.864, 17.5542, -27.9857, 18.4316, -27.9857, 18.4316, 18.4661, -28.0201, 17.5887, -28.8984, -2.2005, -9.1092, -2.2005, -9.1092, -3.7745, -0.6301, -5.0346, -0.6302, -3.7745, -3.732, -5.0346, -3.7322, -3.7745, -5.0405, -5.0346, -3.7322, -3.7745, -3.732, -3.7745, -3.732, 18.6465, 23.3681, 19.4827, 24.2044, 20.3793, 23.3078, 20.3793, 23.3078, -27.7446, -24.8161, -28.6412, -23.9195, -27.8052, -23.0837, -27.8052, -23.0837, -25.6277, 24.1553, -28.7899, 20.993, -24.7812, 23.3087, -27.9434, 20.1464, -24.7812, 23.3087, -23.8844, 24.2053, -23.0484, 23.3691, -23.0484, 23.3691, 24.3884, 20.9921, 21.226, 24.1544, 23.5417, 20.1454, 20.3793, 23.3078, 4.4149, -2.4938, 24.2037, -22.2827, 23.4036, -23.0828, 23.4036, -23.0828, -27.8052, -23.0837, -28.605, -22.2838, -8.8154, -2.4942, -8.8154, -2.4942, 23.4036, -23.0828, 24.2395, -23.9188, 23.343, -24.8154, 23.343, -24.8154, -3.7745, -5.0405, -0.6727, -5.0405, -3.7745, -3.732, -0.6727, -3.7319, 0.6723, -0.6302, -0.6725, -0.6302, 0.6723, -3.732, -0.6727, -3.7319, -0.6727, -5.0405, -0.6727, -3.7319, 0.6723, -3.732, 0.6723, -3.732, -25.4288, -28.8252, -24.5822, -27.9785, -28.5913, -25.6628, -27.7446, -24.8161, 21.0273, -28.8244, 24.1896, -25.6621, 20.1807, -27.9777, 23.343, -24.8154, -23.0484, 23.3691, -3.7742, 3.732, -8.1364, -0.6302, -8.1364, -0.6302, -0.6723, 0.6302, 3.7742, -0.63, -0.6723, 3.732, 18.6465, 23.3681, 18.6465, 23.3681, 3.7742, -0.63, 20.3793, 23.3078, 23.5417, 20.1454, 23.5417, 20.1454, 3.7742, -0.63, 23.584, 18.4306, 4.4149, -2.4938, 3.7742, -0.63, 3.7742, -3.7322, 4.4149, -2.4938, 23.4036, -23.0828, -23.0484, 23.3691, -24.7812, 23.3087, -8.1364, -0.6302, -27.9434, 20.1464, -27.9434, 20.1464, -27.9857, 18.4316, -8.1364, -0.6302, -8.8154, -2.4942, -8.1364, -0.6302, -8.8154, -2.4942, -8.1363, -3.7319, -27.8052, -23.0837, -8.1363, -3.7319, -27.8052, -23.0837, -3.7747, -8.1425, -27.7446, -24.8161, -27.7446, -24.8161, -24.5822, -27.9785, -3.7747, -8.1425, -22.8677, -28.0211, -22.8677, -28.0211, -2.2005, -9.1092, -3.7747, -8.1425, -0.6725, -8.1425, -2.2005, -9.1092, 18.4661, -28.0201, -0.6725, -8.1425, 20.1807, -27.9777, 20.1807, -27.9777, 23.343, -24.8154, -0.6725, -8.1425, 23.4036, -23.0828, 23.4036, -23.0828, 3.7742, -3.7322, -0.6725, -8.1425, 0.6723, -3.732, 0.6723, -3.732, -0.6725, -8.1425, -0.6727, -5.0405, -0.6727, -5.0405)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38), PackedInt32Array(40, 41, 43, 42), PackedInt32Array(44, 45, 47, 46), PackedInt32Array(48, 49, 51, 50), PackedInt32Array(52, 53, 55, 54), PackedInt32Array(56, 57, 59, 58), PackedInt32Array(60, 61, 63, 62), PackedInt32Array(64, 65, 67, 66), PackedInt32Array(68, 69, 71, 70), PackedInt32Array(72, 73, 75, 74), PackedInt32Array(76, 77, 79, 78), PackedInt32Array(80, 81, 83, 82), PackedInt32Array(84, 85, 87, 86), PackedInt32Array(88, 89, 91, 90), PackedInt32Array(92, 93, 95, 94), PackedInt32Array(96, 97, 99, 98), PackedInt32Array(100, 101, 103, 102), PackedInt32Array(104, 105, 107, 106), PackedInt32Array(108, 109, 111, 110), PackedInt32Array(112, 113, 115, 114), PackedInt32Array(116, 117, 119, 118), PackedInt32Array(120, 121, 123, 122), PackedInt32Array(124, 125, 127, 126), PackedInt32Array(128, 129, 131, 130), PackedInt32Array(132, 133, 135, 134), PackedInt32Array(136, 137, 139, 138), PackedInt32Array(140, 141, 143, 142), PackedInt32Array(144, 145, 147, 146), PackedInt32Array(148, 149, 151, 150), PackedInt32Array(152, 153, 155, 154), PackedInt32Array(156, 157, 159, 158), PackedInt32Array(160, 161, 163, 162), PackedInt32Array(164, 165, 167, 166), PackedInt32Array(168, 169, 171, 170), PackedInt32Array(172, 173, 175, 174), PackedInt32Array(176, 177, 179, 178), PackedInt32Array(180, 181, 183, 182), PackedInt32Array(184, 185, 187, 186), PackedInt32Array(188, 189, 191, 190)]
+
+[node name="AllDetail02" type="Polygon2D" parent="."]
+position = Vector2(378.581, 45.4856)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(-0.1719, 13.219, -5.6856, -7.3833, 5.8526, 7.1939, 0.1719, -13.219, 7.6683, 5.3783, 2.1606, -15.2001, 13.3578, -0.3118, 7.6841, -20.7023, 15.1735, -2.127, 9.6717, -22.683, 20.9078, -7.8612, 15.2391, -28.2295, 22.7255, -9.679, 17.2297, -30.2127, 28.1417, -15.0957, 22.48, -35.4426, 29.9564, -16.91, 24.4666, -37.4222, 35.9134, -22.8664, 30.2576, -43.1903, 37.7232, -24.6771, 32.2402, -45.1655, 43.186, -30.14, 37.5362, -50.4417, 44.9879, -31.9423, 39.5109, -52.4084, 50.7082, -37.6622, 45.0643, -57.941, 43.7359, 2.5835, 30.6433, 14.6817, 42.9072, -0.5654, 35.2837, -7.6917, 35.2837, -7.6917, 30.6433, 14.6817, 31.9691, -7.6917, 16.5563, 8.2183, 16.5563, 8.2183, 30.6433, 14.6817, 17.0535, 18.4935, 29.9804, 17.9963, 17.0535, 18.4935, 29.9804, 17.9963, 24.01, 25.5144, 31.9691, 20.8137, 24.01, 25.5144, 31.9691, 20.8137, 49.1139, 25.5144, 35.7809, 19.4879, 35.7809, 19.4879, 46.719, 8.8812, 49.1139, 25.5144, 57.3257, 18.3278, 57.3257, 18.3278, 46.719, 8.8812, 56.6628, 14.0188, 50.3651, 8.0526, 148.0862, 25.5144, 73.4097, 25.5144, 140.4465, 20.697, 82.5192, 17.5041, 137.2536, 3.5925, 82.5192, 17.5041, 140.4465, 20.697, 140.4465, 20.697, -82.0755, 6.0279, -53.7191, -88.3248, -95.4486, -1.1265, -95.4486, -1.1265, -68.4751, 12.6198, -63.9861, -44.068, -75.6853, 3.8943, -75.6853, 3.8943, -388.581, 25.5144, -51.754, 25.5144, -68.4751, 12.6198, -68.4751, 12.6198, -95.4486, -1.1265, -85.1895, -95.4854, -194.3332, -95.4854, -194.3332, -95.4854, -388.5772, -16.041, -388.581, 25.5144, -68.4751, 12.6198, -68.4751, 12.6198, -303.0089, -95.4854, -388.5768, -95.4854, -388.5772, -65.8741, -388.5772, -65.8741, -388.5772, -65.8741, -388.5772, -16.041, -68.4751, 12.6198, -68.4751, 12.6198, -75.6853, 3.8943, -68.4751, 12.6198, -82.0755, 6.0279, -388.5772, -65.8741, -82.0755, 6.0279, -388.5772, -65.8741, -95.4486, -1.1265, -194.3332, -95.4854, -388.5772, -65.8741, -194.3332, -95.4854, -303.0089, -95.4854, -303.0089, -95.4854, 7.0692, 25.5152, -40.7534, 25.5152, 1.9772, 17.9378, -1.7125, 15.2392, -7.6176, -5.1844, -1.7125, 15.2392, -13.4835, 0.3861, -12.3701, 6.6572, -1.7125, 15.2392, -40.7534, 25.5152, -12.3701, 6.6572, -15.6895, 3.0496)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38), PackedInt32Array(40, 41, 43, 42), PackedInt32Array(44, 45, 47, 46), PackedInt32Array(48, 49, 51, 50), PackedInt32Array(52, 53, 55, 54), PackedInt32Array(56, 57, 59, 58), PackedInt32Array(60, 61, 63, 62), PackedInt32Array(64, 65, 67, 66), PackedInt32Array(68, 69, 71, 70), PackedInt32Array(72, 73, 75, 74), PackedInt32Array(76, 77, 79, 78), PackedInt32Array(80, 81, 83, 82), PackedInt32Array(84, 85, 87, 86), PackedInt32Array(88, 89, 91, 90), PackedInt32Array(92, 93, 95, 94), PackedInt32Array(96, 97, 99, 98), PackedInt32Array(100, 101, 103, 102), PackedInt32Array(104, 105, 107, 106), PackedInt32Array(108, 109, 111, 110), PackedInt32Array(112, 113, 115, 114)]
+
+[node name="AllDetail09" type="Polygon2D" parent="."]
+position = Vector2(305.3636, 382.4142)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(27.6964, 22.1179, 6.873, 7.4445, 20.3985, 14.1727, -27.6964, -22.1179, -36.4752, -22.9648, 6.873, 7.4445, -27.6964, -22.1179, -27.6964, -22.1179, -82.5686, -50.4294, -129.7413, -68.7224, -88.7801, -56.8406, -127.852, -72.818, -252.8514, -7.5638, -235.2847, 9.0703, -233.9504, -43.0104, -227.4196, -5.4914, -36.4752, -22.9648, -27.6964, -22.1179, -38.9157, -29.642, -38.9157, -29.642, -164.3784, 102.2611, -228.7439, -56.7611, -233.9504, -43.0104, -233.9504, -43.0104, -160.0187, 97.8268, -171.5712, 56.4611, -175.213, 62.6499, -175.213, 62.6499, -36.4752, -22.9648, -46.5202, -27.3377, -38.9157, -29.642, -52.6835, -34.5013, -56.0836, -30.1852, -46.5202, -27.3377, -52.6835, -34.5013, -52.6835, -34.5013, -199.0244, 72.834, -202.9075, 35.2213, -217.1072, 49.6628, -217.1072, 49.6628, -264.7336, 14.7187, -244.8344, 34.3006, -243.4083, 28.0768, -243.4083, 28.0768, -175.3384, -4.1562, -188.3183, 0.0965, -190.255, -18.8248, -193.4563, -12.583, -127.6022, 42.7766, -114.1774, 55.9766, -129.6221, 49.007, -121.843, 59.001, -242.2297, -69.927, -246.0447, -73.6772, -247.7178, -68.9542, -247.7178, -68.9542, -202.9075, 35.2213, -199.0244, 72.834, -185.8821, 64.9958, -185.8821, 64.9958, -52.6835, -34.5013, -56.0836, -30.1852, -67.4231, -38.0186, -73.7151, -32.8954, -67.4231, -38.0186, -73.7151, -32.8954, -78.7863, -39.6861, -86.2857, -33.9164, -78.7863, -39.6861, -86.2857, -33.9164, -115.1266, -42.0793, -101.5969, -34.3356, -101.5969, -34.3356, -121.9054, -33.4452, -115.1266, -42.0793, -137.1698, -41.7036, -121.9054, -33.4452, -147.6202, -30.5392, -137.1698, -41.7036, -157.5144, -40.0097, -147.6202, -30.5392, -167.4865, -26.7652, -157.5144, -40.0097, -179.2963, -36.7591, -178.6855, -23.9121, -167.4865, -26.7652, -179.2963, -36.7591, -179.2963, -36.7591, -320.0166, -39.6189, -333.1442, -52.5274, -317.12, -46.7464, -324.5958, -56.446, -308.6804, -28.4743, -286.3047, -6.4746, -283.1118, -13.8964, -283.1118, -13.8964, -212.847, -31.65, -206.3648, -34.664, -228.7439, -56.7611, -228.7439, -56.7611, -151.1718, 19.6035, -158.5349, 23.5117, -171.4581, -0.3435, -176.1224, 7.9791, -127.852, -72.818, -129.7413, -68.7224, -143.9543, -75.6607, -147.4679, -69.646, -143.9543, -75.6607, -147.4679, -69.646, -157.6483, -76.9533, -169.1501, -69.2277, -169.1501, -69.2277, -157.6483, -76.9533, -170.6021, -77.6053, -170.6021, -77.6053, -179.2963, -36.7591, -178.6855, -23.9121, -196.2692, -33.2068, -197.558, -18.4378, -196.2692, -33.2068, -197.558, -18.4378, -214.9213, -28.2499, -209.9394, -14.4738, -193.4563, -12.583, -188.3183, 0.0965, -204.642, -5.9807, -202.1466, 7.1199, -129.6221, 49.007, -121.843, 59.001, -156.6021, 77.0469, -154.2098, 91.9199, -317.12, -46.7464, -324.5958, -56.446, -286.6113, -77.7728, -277.9611, -104.4747, -277.9611, -104.4747, -257.3804, -84.8228, -286.6113, -77.7728, -266.049, -65.5021, -286.6113, -77.7728, -266.049, -65.5021, -308.6804, -28.4743, -283.1118, -13.8964, -266.049, -65.5021, -283.1118, -13.8964, -275.4666, -21.6723, -275.4666, -21.6723, -169.1501, -69.2277, -185.8381, -68.0098, -170.6021, -77.6053, -190.2181, -77.1369, -185.8381, -68.0098, -202.1746, -65.5797, -190.2181, -77.1369, -206.8338, -75.4837, -202.1746, -65.5797, -217.3447, -61.4879, -206.8338, -75.4837, -224.9871, -72.8587, -217.3447, -61.4879, -229.1357, -57.0536, -224.9871, -72.8587, -242.2297, -69.927, -229.1357, -57.0536, -240.7799, -51.8782, -242.2297, -69.927, -247.7178, -68.9542, -158.5349, 23.5117, -183.4644, 49.4632, -176.1224, 7.9791, -194.5616, 26.733, -258.7994, 3.5902, -264.7336, 14.7187, -243.4083, 28.0768, -243.4083, 28.0768, -240.7799, -51.8782, -250.6243, -46.9376, -247.7178, -68.9542, -247.793, -68.9409, -250.6243, -46.9376, -247.793, -68.9409, -256.7729, -67.2953, -256.7729, -67.2953, -258.7994, 3.5902, -243.4083, 28.0768, -242.5803, 27.6566, -242.5803, 27.6566, -256.7729, -67.2953, -250.6243, -46.9376, -266.049, -65.5021, -275.4666, -21.6723, -250.6243, -46.9376, -266.1971, -31.0993, -275.4666, -21.6723, -260.71, -21.0383, -275.4666, -21.6723, -260.71, -21.0383, -272.7616, -17.4716, -258.7994, 3.5902, -260.71, -21.0383, -252.8514, -7.5638, -258.7994, 3.5902, -235.2847, 9.0703, -258.7994, 3.5902, -235.2847, 9.0703, -242.5803, 27.6566, -234.9867, 9.3655, -133.27, 37.2048, -144.9059, 25.764, -183.4644, 49.4632, -183.4644, 49.4632, -164.3784, 102.2611, -160.0187, 97.8268, -175.213, 62.6499, -175.213, 62.6499, -214.9213, -28.2499, -212.847, -31.65, -228.7439, -56.7611, -228.7439, -56.7611, -220.2585, 1.5472, -234.9867, 9.3655, -242.5803, 27.6566, -242.5803, 27.6566, -233.9504, -43.0104, -227.4196, -5.4914, -220.2585, 1.5472, -220.2585, 1.5472, -202.1466, 7.1199, -204.642, -5.9807, -208.168, -9.4479, -208.168, -9.4479, -164.3784, 102.2611, -175.213, 62.6499, -177.1098, 59.7647, -177.1098, 59.7647, -118.4344, 146.0049, -128.1407, 123.6523, -144.3465, 104.5143, -144.3465, 104.5143, -123.8804, 145.7021, -131.5804, 135.9939, -155.5337, 114.8849, -155.5337, 114.8849, -185.8821, 64.9958, -202.9075, 35.2213, -180.7054, 71.9832, -211.6149, 15.6319, -118.4344, 146.0049, -144.3465, 104.5143, -154.2098, 91.9199, -154.2098, 91.9199, -209.9394, -14.4738, -214.9213, -28.2499, -228.7439, -56.7611, -228.7439, -56.7611, -212.9265, 12.5952, -211.6149, 15.6319, -180.7054, 71.9832, -180.7054, 71.9832, -209.2184, 75.1231, -214.4851, 68.5245, -196.3865, 88.4546, -222.4396, 57.1698, -196.3865, 88.4546, -222.4396, 57.1698, -185.1246, 98.8677, -230.6081, 45.2587, -185.1246, 98.8677, -230.6081, 45.2587, -171.5352, 110.7306, -150.4227, 128.0005, -230.6081, 45.2587, -242.5803, 27.6566, -150.4227, 128.0005, -143.388, 133.4173, -242.5803, 27.6566, -143.388, 133.4173, -131.7503, 143.0004, -131.7503, 143.0004, -209.9394, -14.4738, -208.168, -9.4479, -228.7439, -56.7611, -202.1466, 7.1199, -202.1466, 7.1199, -194.5616, 26.733, -228.7439, -56.7611, -164.3784, 102.2611, -194.5616, 26.733, -183.4644, 49.4632, -164.3784, 102.2611, -177.1098, 59.7647, -177.1098, 59.7647, -183.4644, 49.4632, -171.5712, 56.4611, -133.27, 37.2048, -133.27, 37.2048, -156.6021, 77.0469, -171.5712, 56.4611, -160.0187, 97.8268, -156.6021, 77.0469, -154.2098, 91.9199, -160.0187, 97.8268, -130.8494, 131.2171, -154.2098, 91.9199, -118.4344, 146.0049, -130.8494, 131.2171, -123.8804, 145.7021, -118.4344, 146.0049, -129.412, 146.0049, -123.8804, 145.7021, -131.7503, 143.0004, -131.7503, 143.0004, -123.8804, 145.7021, -187.9024, 84.2132, -187.9024, 84.2132, -155.5337, 114.8849, -123.8804, 145.7021, -165.785, 105.3783, -187.9024, 84.2132, -165.785, 105.3783, -187.9024, 84.2132, -164.3784, 102.2611, -180.7054, 71.9832, -164.3784, 102.2611, -180.7054, 71.9832, -233.9504, -43.0104, -212.9265, 12.5952, -233.9504, -43.0104, -212.9265, 12.5952, -220.2585, 1.5472, -234.0195, 23.3083, -220.2585, 1.5472, -234.0195, 23.3083, -242.5803, 27.6566, -224.505, 38.5211, -224.505, 38.5211, -217.1072, 49.6628, -242.5803, 27.6566, -199.0244, 72.834, -242.5803, 27.6566, -199.0244, 72.834, -131.7503, 143.0004, -187.9024, 84.2132, 54.0765, 48.2093, 62.2194, 55.6047, 78.5147, 81.0905, 74.0358, 69.9695, 74.0358, 69.9695, 106.3246, 112.5569, 78.5147, 81.0905, 99.3768, 109.5373, 99.3768, 109.5373, 106.3246, 112.5569, 103.9968, 118.7751, 109.7426, 119.6164, 103.9968, 118.7751, 109.7426, 119.6164, 107.2595, 128.3337, 111.9874, 126.1789, 116.5787, 146.0049, 110.8063, 146.0049, 114.6833, 136.4965, 107.2595, 128.3337, 107.2595, 128.3337, 114.6833, 136.4965, 111.9874, 126.1789, 111.9874, 126.1789, -118.1543, 75.5385, -103.1261, 90.3141, -134.5793, 92.2445, -113.7967, 112.68, -115.0542, 146.0049, -116.1983, 140.1464, 12.7164, 146.0049, -116.5858, 132.7699, -116.5858, 132.7699, -116.2745, 125.7049, 12.7164, 146.0049, -115.8018, 121.7512, -115.8018, 121.7512, -114.8655, 116.8077, 12.7164, 146.0049, -113.7967, 112.68, -113.7967, 112.68, -103.1261, 90.3141, 12.7164, 146.0049, -97.7719, 83.2973, -97.7719, 83.2973, -92.1518, 77.4889, 12.7164, 146.0049, -86.2771, 72.9314, -86.2771, 72.9314, -79.2272, 69.1036, 12.7164, 146.0049, -64.9163, 64.3135, -64.9163, 64.3135, -55.8839, 62.3707, 12.7164, 146.0049, 13.9135, 141.67, 13.9135, 141.67, -55.8839, 62.3707, 16.0531, 127.2142, 15.4985, 114.7315, 15.4985, 114.7315, -55.8839, 62.3707, 12.4979, 103.2945, 8.5214, 94.6983, 8.5214, 94.6983, -55.8839, 62.3707, 1.2435, 83.9861, -5.8841, 76.7328, -5.8841, 76.7328, -55.8839, 62.3707, -15.5401, 69.9165, -26.8182, 64.834, -26.8182, 64.834, -55.8839, 62.3707, -38.2826, 62.2543, -47.6359, 61.7633, -258.7454, 74.7729, -180.7891, 120.9544, -196.0492, 111.8841, -196.0492, 111.8841, -150.9418, 137.0907, -218.6185, 107.9608, -167.741, 128.169, -180.7891, 120.9544, -150.9418, 137.0907, -218.6185, 107.9608, -217.0004, 108.9695, -217.0004, 108.9695, -180.7891, 120.9544, -218.6185, 107.9608, -258.7454, 74.7729, -243.1201, 87.9474, -222.6129, 146.0049, -172.6959, 146.0049, -180.8478, 143.8663, -180.8478, 143.8663, -144.8088, 146.0049, -134.2538, 146.0049, -136.9739, 144.276, -136.9739, 144.276, -196.8876, 133.65, -187.0763, 129.0471, -203.7918, 126.988, -194.395, 121.9593, -136.9739, 144.276, -144.8088, 146.0049, -150.9418, 137.0907, -165.1855, 136.5485, -165.1855, 136.5485, -150.9418, 137.0907, -217.0004, 108.9695, -217.0004, 108.9695, -226.7245, 129.4286, -208.8181, 135.9561, -217.0004, 108.9695, -203.7918, 126.988, -278.043, 146.0049, -280.8984, 146.0049, -286.5218, 124.1037, -291.4525, 122.283, -291.4525, 122.283, -286.5218, 124.1037, -286.9993, 121.1711, -286.9993, 121.1711, -250.2637, 118.7864, -255.2569, 116.3582, -256.1105, 126.161, -256.1105, 126.161, -194.7073, 108.6979, -209.8481, 93.9204, -213.0485, 100.6543, -213.0485, 100.6543, -291.4525, 122.283, -293.4402, 109.6347, -286.9993, 121.1711, -287.9716, 108.8133, -243.1201, 87.9474, -255.432, 100.7224, -258.7454, 74.7729, -269.9648, 86.052, -293.4402, 109.6347, -294.3865, 99.5926, -287.9716, 108.8133, -288.3368, 96.308, -294.3865, 99.5926, -294.9718, 90.7769, -288.3368, 96.308, -287.8442, 81.7311, -295.3286, 81.6857, -294.9718, 90.7769, -287.8442, 81.7311, -287.8442, 81.7311, -256.8727, 146.0049, -256.5742, 134.2519, -243.1774, 146.0049, -241.9207, 137.403, -295.0338, 68.5226, -295.3286, 81.6857, -287.8442, 81.7311, -287.8442, 81.7311, -316.6829, 4.7305, -308.7637, -3.3234, -297.2908, 23.7957, -275.3498, 29.5303, -275.3498, 29.5303, -284.3675, 38.8703, -297.2908, 23.7957, -302.2791, 28.8697, -315.7039, 15.6698, -302.2791, 28.8697, -323.6221, 23.7238, -310.1973, 36.9237, -341.0303, 29.4934, -334.5764, 22.9298, -307.3187, 62.6404, -315.1834, 41.995, -307.3187, 62.6404, -315.1834, 41.995, -293.1411, 47.9567, -310.1973, 36.9237, -310.1973, 36.9237, -302.2791, 28.8697, -293.1411, 47.9567, -284.3675, 38.8703, -229.9306, 74.261, -236.734, 81.3205, -244.3267, 60.2766, -251.9899, 67.9804, -269.9648, 86.052, -282.4409, 74.1238, -287.6564, 79.4506, -287.6564, 79.4506, -194.7073, 108.6979, -196.0492, 111.8841, -213.0485, 100.6543, -258.7454, 74.7729, -213.0485, 100.6543, -258.7454, 74.7729, -220.6256, 95.1251, -228.0101, 88.9552, -228.0101, 88.9552, -258.7454, 74.7729, -236.734, 81.3205, -251.9899, 67.9804, -251.9899, 67.9804, -258.7454, 74.7729, -263.123, 58.085, -272.1537, 63.4448, -263.123, 58.085, -272.1537, 63.4448, -272.8207, 49.3232, -284.1002, 53.3478, -284.1002, 53.3478, -272.8207, 49.3232, -279.2628, 43.4229, -279.2628, 43.4229, -249.4797, 119.1621, -243.3666, 112.6496, -255.432, 100.7224, -255.432, 100.7224, -284.3675, 38.8703, -279.2628, 43.4229, -293.1411, 47.9567, -284.1002, 53.3478, -293.1411, 47.9567, -284.1002, 53.3478, -294.2815, 58.6546, -285.6039, 62.1938, -294.2815, 58.6546, -285.6039, 62.1938, -295.0338, 68.5226, -286.5294, 69.1888, -287.4416, 77.2305, -286.5294, 69.1888, -295.0338, 68.5226, -295.0338, 68.5226, -203.7918, 126.988, -217.0004, 108.9695, -194.395, 121.9593, -165.1855, 136.5485, -194.395, 121.9593, -165.1855, 136.5485, -184.2038, 127.4668, -180.8478, 143.8663, -184.2038, 127.4668, -180.8478, 143.8663, -187.0763, 129.0471, -196.8876, 133.65, -256.5742, 134.2519, -256.1105, 126.161, -241.9207, 137.403, -250.2637, 118.7864, -196.8876, 133.65, -180.8478, 143.8663, -204.2527, 137.3708, -222.6129, 146.0049, -204.2527, 137.3708, -222.6129, 146.0049, -208.8181, 135.9561, -226.7245, 129.4286, -222.6129, 146.0049, -224.6711, 143.9959, -226.7245, 129.4286, -241.9207, 137.403, -226.7245, 129.4286, -241.9207, 137.403, -249.4797, 119.1621, -250.2637, 118.7864, -249.4797, 119.1621, -250.2637, 118.7864, -255.432, 100.7224, -287.8442, 81.7311, -255.432, 100.7224, -287.8442, 81.7311, -269.9648, 86.052, -287.6564, 79.4506, -287.8442, 81.7311, -295.0338, 68.5226, -287.6564, 79.4506, -287.4416, 77.2305)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38), PackedInt32Array(40, 41, 43, 42), PackedInt32Array(44, 45, 47, 46), PackedInt32Array(48, 49, 51, 50), PackedInt32Array(52, 53, 55, 54), PackedInt32Array(56, 57, 59, 58), PackedInt32Array(60, 61, 63, 62), PackedInt32Array(64, 65, 67, 66), PackedInt32Array(68, 69, 71, 70), PackedInt32Array(72, 73, 75, 74), PackedInt32Array(76, 77, 79, 78), PackedInt32Array(80, 81, 83, 82), PackedInt32Array(84, 85, 87, 86), PackedInt32Array(88, 89, 91, 90), PackedInt32Array(92, 93, 95, 94), PackedInt32Array(96, 97, 99, 98), PackedInt32Array(100, 101, 103, 102), PackedInt32Array(104, 105, 107, 106), PackedInt32Array(108, 109, 111, 110), PackedInt32Array(112, 113, 115, 114), PackedInt32Array(116, 117, 119, 118), PackedInt32Array(120, 121, 123, 122), PackedInt32Array(124, 125, 127, 126), PackedInt32Array(128, 129, 131, 130), PackedInt32Array(132, 133, 135, 134), PackedInt32Array(136, 137, 139, 138), PackedInt32Array(140, 141, 143, 142), PackedInt32Array(144, 145, 147, 146), PackedInt32Array(148, 149, 151, 150), PackedInt32Array(152, 153, 155, 154), PackedInt32Array(156, 157, 159, 158), PackedInt32Array(160, 161, 163, 162), PackedInt32Array(164, 165, 167, 166), PackedInt32Array(168, 169, 171, 170), PackedInt32Array(172, 173, 175, 174), PackedInt32Array(176, 177, 179, 178), PackedInt32Array(180, 181, 183, 182), PackedInt32Array(184, 185, 187, 186), PackedInt32Array(188, 189, 191, 190), PackedInt32Array(192, 193, 195, 194), PackedInt32Array(196, 197, 199, 198), PackedInt32Array(200, 201, 203, 202), PackedInt32Array(204, 205, 207, 206), PackedInt32Array(208, 209, 211, 210), PackedInt32Array(212, 213, 215, 214), PackedInt32Array(216, 217, 219, 218), PackedInt32Array(220, 221, 223, 222), PackedInt32Array(224, 225, 227, 226), PackedInt32Array(228, 229, 231, 230), PackedInt32Array(232, 233, 235, 234), PackedInt32Array(236, 237, 239, 238), PackedInt32Array(240, 241, 243, 242), PackedInt32Array(244, 245, 247, 246), PackedInt32Array(248, 249, 251, 250), PackedInt32Array(252, 253, 255, 254), PackedInt32Array(256, 257, 259, 258), PackedInt32Array(260, 261, 263, 262), PackedInt32Array(264, 265, 267, 266), PackedInt32Array(268, 269, 271, 270), PackedInt32Array(272, 273, 275, 274), PackedInt32Array(276, 277, 279, 278), PackedInt32Array(280, 281, 283, 282), PackedInt32Array(284, 285, 287, 286), PackedInt32Array(288, 289, 291, 290), PackedInt32Array(292, 293, 295, 294), PackedInt32Array(296, 297, 299, 298), PackedInt32Array(300, 301, 303, 302), PackedInt32Array(304, 305, 307, 306), PackedInt32Array(308, 309, 311, 310), PackedInt32Array(312, 313, 315, 314), PackedInt32Array(316, 317, 319, 318), PackedInt32Array(320, 321, 323, 322), PackedInt32Array(324, 325, 327, 326), PackedInt32Array(328, 329, 331, 330), PackedInt32Array(332, 333, 335, 334), PackedInt32Array(336, 337, 339, 338), PackedInt32Array(340, 341, 343, 342), PackedInt32Array(344, 345, 347, 346), PackedInt32Array(348, 349, 351, 350), PackedInt32Array(352, 353, 355, 354), PackedInt32Array(356, 357, 359, 358), PackedInt32Array(360, 361, 363, 362), PackedInt32Array(364, 365, 367, 366), PackedInt32Array(368, 369, 371, 370), PackedInt32Array(372, 373, 375, 374), PackedInt32Array(376, 377, 379, 378), PackedInt32Array(380, 381, 383, 382), PackedInt32Array(384, 385, 387, 386), PackedInt32Array(388, 389, 391, 390), PackedInt32Array(392, 393, 395, 394), PackedInt32Array(396, 397, 399, 398), PackedInt32Array(400, 401, 403, 402), PackedInt32Array(404, 405, 407, 406), PackedInt32Array(408, 409, 411, 410), PackedInt32Array(412, 413, 415, 414), PackedInt32Array(416, 417, 419, 418), PackedInt32Array(420, 421, 423, 422), PackedInt32Array(424, 425, 427, 426), PackedInt32Array(428, 429, 431, 430), PackedInt32Array(432, 433, 435, 434), PackedInt32Array(436, 437, 439, 438), PackedInt32Array(440, 441, 443, 442), PackedInt32Array(444, 445, 447, 446), PackedInt32Array(448, 449, 451, 450), PackedInt32Array(452, 453, 455, 454), PackedInt32Array(456, 457, 459, 458), PackedInt32Array(460, 461, 463, 462), PackedInt32Array(464, 465, 467, 466), PackedInt32Array(468, 469, 471, 470), PackedInt32Array(472, 473, 475, 474), PackedInt32Array(476, 477, 479, 478), PackedInt32Array(480, 481, 483, 482), PackedInt32Array(484, 485, 487, 486), PackedInt32Array(488, 489, 491, 490), PackedInt32Array(492, 493, 495, 494), PackedInt32Array(496, 497, 499, 498), PackedInt32Array(500, 501, 503, 502), PackedInt32Array(504, 505, 507, 506), PackedInt32Array(508, 509, 511, 510), PackedInt32Array(512, 513, 515, 514), PackedInt32Array(516, 517, 519, 518), PackedInt32Array(520, 521, 523, 522), PackedInt32Array(524, 525, 527, 526), PackedInt32Array(528, 529, 531, 530), PackedInt32Array(532, 533, 535, 534), PackedInt32Array(536, 537, 539, 538), PackedInt32Array(540, 541, 543, 542), PackedInt32Array(544, 545, 547, 546), PackedInt32Array(548, 549, 551, 550), PackedInt32Array(552, 553, 555, 554), PackedInt32Array(556, 557, 559, 558), PackedInt32Array(560, 561, 563, 562), PackedInt32Array(564, 565, 567, 566), PackedInt32Array(568, 569, 571, 570), PackedInt32Array(572, 573, 575, 574), PackedInt32Array(576, 577, 579, 578), PackedInt32Array(580, 581, 583, 582), PackedInt32Array(584, 585, 587, 586), PackedInt32Array(588, 589, 591, 590), PackedInt32Array(592, 593, 595, 594), PackedInt32Array(596, 597, 599, 598), PackedInt32Array(600, 601, 603, 602), PackedInt32Array(604, 605, 607, 606), PackedInt32Array(608, 609, 611, 610), PackedInt32Array(612, 613, 615, 614), PackedInt32Array(616, 617, 619, 618), PackedInt32Array(620, 621, 623, 622)]
+
+[node name="AllDetail10" type="Polygon2D" parent="."]
+position = Vector2(301.5286, 212.0413)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(12.4431, 14.5752, 2.8735, 4.9391, -4.424, -8.1618, -12.4431, -14.5752, -4.424, -8.1618, -12.4431, -14.5752, -13.1447, -20.3722, -24.5224, -30.5665, -13.1447, -20.3722, -24.5224, -30.5665, -25.9275, -42.3601, -31.5827, -40.4985, -29.6545, -63.0413, -28.1369, -50.0911, -38.4427, -63.0413, -31.5827, -40.4985, -25.9275, -42.3601, -28.1369, -50.0911, -31.5827, -40.4985, -31.5827, -40.4985, 243.5238, 114.5249, 231.8045, 101.0033, 184.4294, 43.5479, 188.3806, 49.3523, 188.3806, 49.3523, 231.8045, 101.0033, 194.1546, 56.872, 202.7857, 67.4199, 231.8045, 101.0033, 202.7857, 67.4199, 217.9835, 85.3691, 217.9835, 85.3691, 30.3477, 32.2994, 62.0941, 55.8807, 41.9242, 43.6477, 82.3178, 74.8574, 73.7032, 64.6, 62.0941, 55.8807, 82.3178, 74.8574, 82.3178, 74.8574, 182.8345, -22.8174, 323.9959, 64.9864, 313.3412, 54.2613, 313.3412, 54.2613, 119.1971, 93.7988, 136.0515, 102.3839, 124.0588, 99.0101, 158.3946, 115.8655, 136.0515, 102.3839, 148.3661, 108.3361, 158.3946, 115.8655, 171.6315, 117.067, 171.6315, 117.067, 158.3946, 115.8655, 168.6838, 120.3234, 168.6838, 120.3234, 136.4527, -45.8768, 171.9051, -63.0413, 44.8782, -63.0413, 44.8782, -63.0413, 83.6563, 69.9786, 73.7032, 64.6, 82.3178, 74.8574, 82.3178, 74.8574, 346.1496, 75.6362, 305.5183, 69.6852, 312.0388, 76.8535, 312.0388, 76.8535, 227.7927, 1.3119, 248.47, 14.3922, 250.7469, -21.9397, 276.0327, -12.6187, 326.398, 95.243, 346.1496, 75.6362, 312.0388, 76.8535, 312.0388, 76.8535, 330.945, 120.4075, 328.8824, 114.1413, 316.6142, 129.8792, 316.6142, 129.8792, 389.0276, 117.339, 392.5658, 126.2823, 405.4328, 110.5445, 405.4328, 110.5445, 195.9785, -11.5429, 228.9778, 34.1584, 229.7057, 32.7807, 229.7057, 32.7807, 168.6838, 120.3234, 171.6315, 117.067, 175.5591, 122.7402, 177.271, 117.9168, 279.5201, 92.5209, 306.5222, 119.7207, 309.528, 112.5836, 309.528, 112.5836, 405.4328, 110.5445, 389.0276, 117.339, 382.5794, 87.5345, 384.278, 112.5563, 373.0001, 101.7929, 384.278, 112.5563, 382.5794, 87.5345, 382.5794, 87.5345, 351.547, -78.0849, 354.9413, -78.0849, 364.0431, -47.1062, 367.5265, -48.5153, 165.242, 86.941, 179.1129, 85.5698, 175.3351, 77.8016, 175.3351, 77.8016, 280.8058, -14.9846, 276.0327, -12.6187, 246.3252, -47.9203, 250.7469, -21.9397, 245.0414, -27.5723, 250.7469, -21.9397, 246.3252, -47.9203, 246.3252, -47.9203, 289.4046, -6.3173, 309.5888, 14.0077, 286.1071, -0.0707, 305.7081, 16.0742, 353.7299, 58.4766, 340.4441, 45.0901, 336.8492, 51.6322, 336.8492, 51.6322, 242.3056, 55.0372, 254.8917, 67.7164, 256.6197, 64.687, 256.6197, 64.687, 214.9315, -55.2698, 227.9897, -63.0413, 171.9051, -63.0413, 171.9051, -63.0413, 175.5591, 122.7402, 177.271, 117.9168, 198.3395, 125.1052, 200.9091, 118.7206, 198.3395, 125.1052, 200.9091, 118.7206, 211.0921, 125.7158, 214.2301, 118.2147, 214.2301, 118.2147, 211.0921, 125.7158, 223.962, 125.615, 223.962, 125.615, 195.9785, -11.5429, 228.9778, 34.1584, 194.4922, -9.9069, 192.3522, -6.3383, 228.9778, 34.1584, 192.3522, -6.3383, 191.2338, -2.8555, 191.2338, -2.8555, 316.6142, 129.8792, 330.945, 120.4075, 339.4598, 152.8988, 336.581, 126.6718, 348.4461, 138.0358, 336.581, 126.6718, 339.4598, 152.8988, 339.4598, 152.8988, 305.7081, 16.0742, 287.7314, 31.6281, 286.1071, -0.0707, 264.4838, 21.996, 195.9785, -11.5429, 229.7057, 32.7807, 240.2782, 22.4196, 240.2782, 22.4196, 326.398, 95.243, 312.0388, 76.8535, 305.3481, 83.4993, 305.3481, 83.4993, 169.491, -42.7476, 177.5968, -50.7951, 187.9872, -28.0073, 214.9315, -55.2698, 217.9835, 85.3691, 231.8045, 101.0033, 199.6732, 103.5503, 214.8269, 118.1697, 199.6732, 103.5503, 214.8269, 118.1697, 214.2301, 118.2147, 223.962, 125.615, 214.8269, 118.1697, 222.2595, 117.4878, 223.962, 125.615, 229.6622, 116.6159, 223.962, 125.615, 229.6622, 116.6159, 236.0164, 124.8063, 235.6397, 115.7891, 236.0164, 124.8063, 235.6397, 115.7891, 248.6823, 123.4927, 243.5238, 114.5249, 295.9399, 78.0021, 279.3322, 61.2526, 275.4397, 65.4894, 275.4397, 65.4894, 214.1469, 52.9727, 247.0835, 85.5541, 208.05, 59.6097, 238.4954, 94.2381, 83.6563, 69.9786, 92.0874, 72.5687, 82.3178, 74.8574, 88.0424, 78.2204, 88.0424, 78.2204, 92.0874, 72.5687, 93.9911, 80.6954, 101.1119, 74.3735, 93.9911, 80.6954, 101.1119, 74.3735, 104.4407, 83.2977, 111.4139, 75.5897, 104.4407, 83.2977, 111.4139, 75.5897, 124.1067, 86.4088, 121.2798, 75.9963, 121.2798, 75.9963, 142.5677, 74.6778, 124.1067, 86.4088, 149.122, 87.556, 142.5677, 74.6778, 158.2414, 72.6362, 149.122, 87.556, 165.242, 86.941, 158.2414, 72.6362, 165.242, 86.941, 175.3351, 77.8016, 175.3351, 77.8016, 367.5265, -48.5153, 369.9062, -42.1252, 364.0431, -47.1062, 365.8297, -38.0342, 369.9062, -42.1252, 372.6709, -24.4897, 365.8297, -38.0342, 366.2936, -27.1027, 366.2936, -27.1027, 372.6709, -24.4897, 365.6283, 1.0897, 374.4933, -3.4528, 374.4933, -3.4528, 374.3979, 14.6167, 365.6283, 1.0897, 361.8083, 32.2876, 374.3979, 14.6167, 372.1997, 36.6565, 361.8083, 32.2876, 358.319, 45.6037, 372.1997, 36.6565, 366.9315, 71.5051, 358.319, 45.6037, 353.7299, 58.4766, 279.3322, 61.2526, 288.2901, 52.7261, 295.9399, 78.0021, 304.3264, 69.6773, 313.3412, 54.2613, 321.2013, 56.8592, 325.8169, 41.9433, 325.8169, 41.9433, 233.7938, 137.9242, 248.6823, 123.4927, 245.9582, 150.1748, 269.2754, 127.0318, 102.6398, 5.8158, 134.1185, -24.8702, 117.4756, 20.7592, 138.2492, 0.1319, 62.5813, -34.5317, 83.056, -13.9103, 87.3129, -18.2142, 87.3129, -18.2142, 136.1704, 39.5891, 142.4493, 33.362, 151.8475, 55.3807, 146.0701, 37.0088, 270.5846, 174.9851, 256.9348, 161.2336, 296.2951, 149.4605, 281.1483, 137.2021, 296.2951, 149.4605, 281.1483, 137.2021, 297.5045, 144.1064, 296.9214, 139.938, 296.9214, 139.938, 281.1483, 137.2021, 295.7472, 136.3607, 292.7823, 131.5837, 281.1483, 137.2021, 281.1521, 134.8186, 292.7823, 131.5837, 285.3655, 124.1121, 281.1521, 134.8186, 272.8508, 126.4428, 285.3655, 124.1121, 274.6825, 114.5425, 146.3431, -7.9054, 150.352, -11.8859, 143.7316, -18.5527, 143.7316, -18.5527, 34.0232, -63.0413, 44.8782, -63.0413, 51.6018, -45.594, 60.7951, -49.2805, 44.8782, -63.0413, 136.4527, -45.8768, 60.7951, -49.2805, 62.4004, -44.277, 329.757, -63.0413, 337.9273, -63.0413, 329.0135, -41.8034, 338.3693, -43.2124, 338.3693, -43.2124, 337.4863, -25.4025, 329.0135, -41.8034, 327.7161, -30.8689, 327.7161, -30.8689, 337.4863, -25.4025, 325.4959, -17.0766, 335.9574, -9.9157, 325.4959, -17.0766, 335.9574, -9.9157, 322.6666, -2.3931, 333.3932, 8.1778, 322.6666, -2.3931, 333.3932, 8.1778, 319.669, 11.1524, 330.0052, 25.4769, 319.669, 11.1524, 330.0052, 25.4769, 315.3896, 26.0772, 325.8169, 41.9433, 315.3896, 26.0772, 325.8169, 41.9433, 310.6573, 39.3953, 313.3412, 54.2613, 194.863, 32.955, 190.7739, 37.1066, 181.2122, 19.2073, 180.2602, 20.131, 181.0249, 71.6127, 175.3351, 77.8016, 168.859, 59.3563, 158.2414, 72.6362, 151.8475, 55.3807, 158.2414, 72.6362, 168.859, 59.3563, 168.859, 59.3563, 241.4387, -27.5512, 245.0414, -27.5723, 246.3252, -47.9203, 246.3252, -47.9203, 65.0799, -39.0166, 62.5813, -34.5317, 87.3129, -18.2142, 87.3129, -18.2142, 177.5968, -50.7951, 214.9315, -55.2698, 171.9051, -63.0413, 171.9051, -63.0413, 279.5201, 92.5209, 309.528, 112.5836, 317.3285, 104.5034, 317.3285, 104.5034, 173.8355, -54.5827, 177.5968, -50.7951, 171.9051, -63.0413, 171.9051, -63.0413, 274.6825, 114.5425, 272.8508, 126.4428, 270.8116, 113.0396, 269.2754, 127.0318, 269.2754, 127.0318, 248.6823, 123.4927, 270.8116, 113.0396, 266.0464, 112.4212, 266.0464, 112.4212, 248.6823, 123.4927, 262.473, 112.4134, 259.1971, 113.2999, 259.1971, 113.2999, 248.6823, 123.4927, 257.474, 114.9702, 243.5238, 114.5249, 257.474, 114.9702, 243.5238, 114.5249, 238.4954, 94.2381, 184.4294, 43.5479, 238.4954, 94.2381, 184.4294, 43.5479, 208.05, 59.6097, 201.9874, 52.365, 201.9874, 52.365, 184.4294, 43.5479, 194.3719, 42.6282, 190.7739, 37.1066, 184.4294, 43.5479, 190.7739, 37.1066, 180.2602, 20.131, 180.2602, 20.131, 339.4598, 152.8988, 348.4461, 138.0358, 345.6888, 159.169, 348.9608, 160.672, 348.9608, 160.672, 348.4461, 138.0358, 351.0489, 160.9772, 352.2367, 160.9831, 352.2367, 160.9831, 348.4461, 138.0358, 355.7436, 160.0144, 361.9981, 156.1866, 361.9981, 156.1866, 348.4461, 138.0358, 372.5422, 146.1631, 352.3365, 134.1826, 372.5422, 146.1631, 352.3365, 134.1826, 384.1508, 132.3186, 385.3681, 127.9428, 385.3681, 127.9428, 352.3365, 134.1826, 385.4267, 125.662, 383.417, 121.6218, 383.417, 121.6218, 352.3365, 134.1826, 379.5108, 116.9565, 368.5226, 106.249, 352.3365, 134.1826, 340.9059, 121.9819, 368.5226, 106.249, 337.6848, 117.0298, 246.3252, -47.9203, 241.4387, -27.5512, 241.0307, -51.4604, 236.8603, -51.4771, 236.8603, -51.4771, 241.4387, -27.5512, 233.2869, -50.3004, 230.5941, -48.819, 230.5941, -48.819, 241.4387, -27.5512, 228.508, -47.3366, 201.5137, -17.634, 218.1283, -5.5409, 241.4387, -27.5512, 201.5137, -17.634, 201.5137, -17.634, 353.7299, 58.4766, 336.8492, 51.6322, 323.9959, 64.9864, 323.9959, 64.9864, 313.3412, 54.2613, 310.6573, 39.3953, 287.7314, 31.6281, 287.7314, 31.6281, 146.0701, 37.0088, 151.8475, 55.3807, 168.859, 59.3563, 168.859, 59.3563, 353.7299, 58.4766, 366.9315, 71.5051, 323.9959, 64.9864, 365.4756, 80.285, 168.859, 59.3563, 184.4294, 43.5479, 180.2602, 20.131, 180.2602, 20.131, 337.6848, 117.0298, 317.3285, 104.5034, 368.5226, 106.249, 373.0001, 101.7929, 317.3285, 104.5034, 373.0001, 101.7929, 382.5794, 87.5345, 382.5794, 87.5345, 304.3264, 69.6773, 288.2901, 52.7261, 305.5183, 69.6852, 346.1496, 75.6362, 288.2901, 52.7261, 382.5794, 87.5345, 346.1496, 75.6362, 339.5968, 88.2938, 339.5968, 88.2938, 382.5794, 87.5345, 333.2875, 98.8868, 317.3285, 104.5034, 333.2875, 98.8868, 317.3285, 104.5034, 326.398, 95.243, 305.3481, 83.4993, 317.3285, 104.5034, 279.5201, 92.5209, 305.3481, 83.4993, 295.9399, 78.0021, 295.9399, 78.0021, 279.5201, 92.5209, 275.4397, 65.4894, 275.6237, 88.6226, 275.6237, 88.6226, 271.2343, 83.009, 275.4397, 65.4894, 270.0445, 77.5952, 270.0445, 77.5952, 270.3537, 73.8201, 275.4397, 65.4894, 256.6197, 64.687, 275.4397, 65.4894, 256.6197, 64.687, 262.4466, 57.187, 242.3056, 55.0372, 242.3056, 55.0372, 262.4466, 57.187, 278.8401, 40.6145, 278.8401, 40.6145, 138.2492, 0.1319, 146.0701, 37.0088, 168.859, 59.3563, 168.859, 59.3563, 173.8355, -54.5827, 167.2968, -53.7286, 171.9051, -63.0413, 158.0981, -53.6719, 171.9051, -63.0413, 158.0981, -53.6719, 136.4527, -45.8768, 167.6255, -43.5704, 87.3129, -18.2142, 65.0799, -39.0166, 92.3609, -16.0821, 97.1139, -14.8892, 97.1139, -14.8892, 65.0799, -39.0166, 103.2597, -14.6207, 110.0415, -15.927, 110.0415, -15.927, 65.0799, -39.0166, 115.568, -18.5879, 120.1845, -22.8052, 120.1845, -22.8052, 65.0799, -39.0166, 123.3728, -27.6448, 126.4164, -34.8038, 126.4164, -34.8038, 65.0799, -39.0166, 127.9222, -42.8083, 62.4004, -44.277, 127.9222, -42.8083, 62.4004, -44.277, 129.6356, -45.2857, 136.4527, -45.8768, 129.6356, -45.2857, 136.4527, -45.8768, 131.8641, -40.5494, 139.1366, -38.3543, 131.8641, -40.5494, 139.1366, -38.3543, 134.1185, -24.8702, 143.7316, -18.5527, 134.1185, -24.8702, 143.7316, -18.5527, 138.2492, 0.1319, 146.3431, -7.9054, 146.3431, -7.9054, 151.9513, 13.5542, 138.2492, 0.1319, 159.9426, 39.8503, 138.2492, 0.1319, 159.9426, 39.8503, 168.859, 59.3563, 174.1921, 26.0205, 168.859, 59.3563, 174.1921, 26.0205, 180.2602, 20.131, 167.5283, 13.72, 180.2602, 20.131, 167.5283, 13.72, 164.0414, -7.8251, 142.5447, -38.3415, 164.0414, -7.8251, 142.5447, -38.3415, 148.4253, -36.156, 143.2296, -44.7574, 142.5447, -38.3415, 136.4527, -45.8768, 143.2296, -44.7574, 167.6255, -43.5704, 143.2296, -44.7574, 167.6255, -43.5704, 164.492, -23.3438, 169.491, -42.7476, 187.9872, -28.0073, 169.491, -42.7476, 164.492, -23.3438, 164.492, -23.3438, 313.3412, 54.2613, 287.7314, 31.6281, 264.4838, 21.996, 264.4838, 21.996, 375.2584, 80.8427, 378.5011, 83.466, 372.188, 79.4562, 370.6987, 79.1529, 370.6987, 79.1529, 378.5011, 83.466, 368.912, 79.1451, 366.8405, 79.6441, 366.8405, 79.6441, 378.5011, 83.466, 365.4756, 80.285, 382.5794, 87.5345, 382.5794, 87.5345, 288.2901, 52.7261, 365.4756, 80.285, 323.9959, 64.9864, 288.2901, 52.7261, 295.5907, 47.6761, 323.9959, 64.9864, 182.8345, -22.8174, 182.8345, -22.8174, 295.5907, 47.6761, 195.9785, -11.5429, 240.2782, 22.4196, 295.5907, 47.6761, 278.8401, 40.6145, 240.2782, 22.4196, 243.011, 24.133, 243.011, 24.133, 278.8401, 40.6145, 255.9064, 30.4598, 242.3056, 55.0372, 255.9064, 30.4598, 242.3056, 55.0372, 243.0736, 42.6576, 241.7448, 43.4873, 242.3056, 55.0372, 224.2751, 42.2681, 241.7448, 43.4873, 228.9778, 34.1584, 224.2751, 42.2681, 211.6336, 30.7495, 228.9778, 34.1584, 191.2338, -2.8555, 211.6336, 30.7495, 198.6482, 17.0512, 191.2338, -2.8555, 191.3077, 8.8604, 191.3077, 8.8604, 180.9109, -3.1177, 191.2338, -2.8555, 178.1511, -17.2694, 180.9109, -3.1177, 164.492, -23.3438, 178.1511, -17.2694, 182.8345, -22.8174, 164.492, -23.3438, 187.9872, -28.0073, 182.8345, -22.8174, 201.5137, -17.634, 201.5137, -17.634, 218.1283, -5.5409, 182.8345, -22.8174, 227.7927, 1.3119, 264.4838, 21.996, 313.3412, 54.2613, 248.47, 14.3922, 182.8345, -22.8174, 227.7927, 1.3119, 182.8345, -22.8174, 248.47, 14.3922, 248.47, 14.3922)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38), PackedInt32Array(40, 41, 43, 42), PackedInt32Array(44, 45, 47, 46), PackedInt32Array(48, 49, 51, 50), PackedInt32Array(52, 53, 55, 54), PackedInt32Array(56, 57, 59, 58), PackedInt32Array(60, 61, 63, 62), PackedInt32Array(64, 65, 67, 66), PackedInt32Array(68, 69, 71, 70), PackedInt32Array(72, 73, 75, 74), PackedInt32Array(76, 77, 79, 78), PackedInt32Array(80, 81, 83, 82), PackedInt32Array(84, 85, 87, 86), PackedInt32Array(88, 89, 91, 90), PackedInt32Array(92, 93, 95, 94), PackedInt32Array(96, 97, 99, 98), PackedInt32Array(100, 101, 103, 102), PackedInt32Array(104, 105, 107, 106), PackedInt32Array(108, 109, 111, 110), PackedInt32Array(112, 113, 115, 114), PackedInt32Array(116, 117, 119, 118), PackedInt32Array(120, 121, 123, 122), PackedInt32Array(124, 125, 127, 126), PackedInt32Array(128, 129, 131, 130), PackedInt32Array(132, 133, 135, 134), PackedInt32Array(136, 137, 139, 138), PackedInt32Array(140, 141, 143, 142), PackedInt32Array(144, 145, 147, 146), PackedInt32Array(148, 149, 151, 150), PackedInt32Array(152, 153, 155, 154), PackedInt32Array(156, 157, 159, 158), PackedInt32Array(160, 161, 163, 162), PackedInt32Array(164, 165, 167, 166), PackedInt32Array(168, 169, 171, 170), PackedInt32Array(172, 173, 175, 174), PackedInt32Array(176, 177, 179, 178), PackedInt32Array(180, 181, 183, 182), PackedInt32Array(184, 185, 187, 186), PackedInt32Array(188, 189, 191, 190), PackedInt32Array(192, 193, 195, 194), PackedInt32Array(196, 197, 199, 198), PackedInt32Array(200, 201, 203, 202), PackedInt32Array(204, 205, 207, 206), PackedInt32Array(208, 209, 211, 210), PackedInt32Array(212, 213, 215, 214), PackedInt32Array(216, 217, 219, 218), PackedInt32Array(220, 221, 223, 222), PackedInt32Array(224, 225, 227, 226), PackedInt32Array(228, 229, 231, 230), PackedInt32Array(232, 233, 235, 234), PackedInt32Array(236, 237, 239, 238), PackedInt32Array(240, 241, 243, 242), PackedInt32Array(244, 245, 247, 246), PackedInt32Array(248, 249, 251, 250), PackedInt32Array(252, 253, 255, 254), PackedInt32Array(256, 257, 259, 258), PackedInt32Array(260, 261, 263, 262), PackedInt32Array(264, 265, 267, 266), PackedInt32Array(268, 269, 271, 270), PackedInt32Array(272, 273, 275, 274), PackedInt32Array(276, 277, 279, 278), PackedInt32Array(280, 281, 283, 282), PackedInt32Array(284, 285, 287, 286), PackedInt32Array(288, 289, 291, 290), PackedInt32Array(292, 293, 295, 294), PackedInt32Array(296, 297, 299, 298), PackedInt32Array(300, 301, 303, 302), PackedInt32Array(304, 305, 307, 306), PackedInt32Array(308, 309, 311, 310), PackedInt32Array(312, 313, 315, 314), PackedInt32Array(316, 317, 319, 318), PackedInt32Array(320, 321, 323, 322), PackedInt32Array(324, 325, 327, 326), PackedInt32Array(328, 329, 331, 330), PackedInt32Array(332, 333, 335, 334), PackedInt32Array(336, 337, 339, 338), PackedInt32Array(340, 341, 343, 342), PackedInt32Array(344, 345, 347, 346), PackedInt32Array(348, 349, 351, 350), PackedInt32Array(352, 353, 355, 354), PackedInt32Array(356, 357, 359, 358), PackedInt32Array(360, 361, 363, 362), PackedInt32Array(364, 365, 367, 366), PackedInt32Array(368, 369, 371, 370), PackedInt32Array(372, 373, 375, 374), PackedInt32Array(376, 377, 379, 378), PackedInt32Array(380, 381, 383, 382), PackedInt32Array(384, 385, 387, 386), PackedInt32Array(388, 389, 391, 390), PackedInt32Array(392, 393, 395, 394), PackedInt32Array(396, 397, 399, 398), PackedInt32Array(400, 401, 403, 402), PackedInt32Array(404, 405, 407, 406), PackedInt32Array(408, 409, 411, 410), PackedInt32Array(412, 413, 415, 414), PackedInt32Array(416, 417, 419, 418), PackedInt32Array(420, 421, 423, 422), PackedInt32Array(424, 425, 427, 426), PackedInt32Array(428, 429, 431, 430), PackedInt32Array(432, 433, 435, 434), PackedInt32Array(436, 437, 439, 438), PackedInt32Array(440, 441, 443, 442), PackedInt32Array(444, 445, 447, 446), PackedInt32Array(448, 449, 451, 450), PackedInt32Array(452, 453, 455, 454), PackedInt32Array(456, 457, 459, 458), PackedInt32Array(460, 461, 463, 462), PackedInt32Array(464, 465, 467, 466), PackedInt32Array(468, 469, 471, 470), PackedInt32Array(472, 473, 475, 474), PackedInt32Array(476, 477, 479, 478), PackedInt32Array(480, 481, 483, 482), PackedInt32Array(484, 485, 487, 486), PackedInt32Array(488, 489, 491, 490), PackedInt32Array(492, 493, 495, 494), PackedInt32Array(496, 497, 499, 498), PackedInt32Array(500, 501, 503, 502), PackedInt32Array(504, 505, 507, 506), PackedInt32Array(508, 509, 511, 510), PackedInt32Array(512, 513, 515, 514), PackedInt32Array(516, 517, 519, 518), PackedInt32Array(520, 521, 523, 522), PackedInt32Array(524, 525, 527, 526), PackedInt32Array(528, 529, 531, 530), PackedInt32Array(532, 533, 535, 534), PackedInt32Array(536, 537, 539, 538), PackedInt32Array(540, 541, 543, 542), PackedInt32Array(544, 545, 547, 546), PackedInt32Array(548, 549, 551, 550), PackedInt32Array(552, 553, 555, 554), PackedInt32Array(556, 557, 559, 558), PackedInt32Array(560, 561, 563, 562), PackedInt32Array(564, 565, 567, 566), PackedInt32Array(568, 569, 571, 570), PackedInt32Array(572, 573, 575, 574), PackedInt32Array(576, 577, 579, 578), PackedInt32Array(580, 581, 583, 582), PackedInt32Array(584, 585, 587, 586), PackedInt32Array(588, 589, 591, 590), PackedInt32Array(592, 593, 595, 594), PackedInt32Array(596, 597, 599, 598), PackedInt32Array(600, 601, 603, 602), PackedInt32Array(604, 605, 607, 606), PackedInt32Array(608, 609, 611, 610), PackedInt32Array(612, 613, 615, 614), PackedInt32Array(616, 617, 619, 618), PackedInt32Array(620, 621, 623, 622), PackedInt32Array(624, 625, 627, 626), PackedInt32Array(628, 629, 631, 630), PackedInt32Array(632, 633, 635, 634), PackedInt32Array(636, 637, 639, 638), PackedInt32Array(640, 641, 643, 642), PackedInt32Array(644, 645, 647, 646), PackedInt32Array(648, 649, 651, 650), PackedInt32Array(652, 653, 655, 654), PackedInt32Array(656, 657, 659, 658), PackedInt32Array(660, 661, 663, 662), PackedInt32Array(664, 665, 667, 666), PackedInt32Array(668, 669, 671, 670), PackedInt32Array(672, 673, 675, 674), PackedInt32Array(676, 677, 679, 678)]
+
+[node name="AllDetail07" type="Polygon2D" parent="."]
+position = Vector2(38.9527, 166.608)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(0.7214, -0.3538, 5.0473, 3.9722, -0.0301, -0.3375, -0.7214, 0.3538, -0.7214, 0.3538, 5.0473, 3.9722, -0.7244, 1.0924, 3.6014, 5.4181, -0.781, 9.8005, 3.6014, 5.4181, -0.7648, 10.5521, -0.0736, 11.2434, -0.0736, 11.2434, 3.6014, 5.4181, 0.6651, 11.2464, 5.0474, 6.8642, 5.0473, 3.9722, 3.6014, 5.4181, 5.0474, 6.8642, 5.0474, 6.8642, 9.373, -0.3535, 10.1246, -0.3373, 5.0473, 3.9722, 10.8159, 0.3539, 10.8159, 0.3539, 10.8189, 1.0926, 5.0473, 3.9722, 6.4934, 5.4182, 5.0473, 3.9722, 6.4934, 5.4182, 5.0474, 6.8642, 10.8755, 9.8004, 5.0474, 6.8642, 10.8755, 9.8004, 9.4294, 11.2461, 10.8593, 10.5519, 10.1681, 11.2432, 10.8593, 10.5519, 9.4294, 11.2461, 9.4294, 11.2461)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38)]
+
+[node name="AllDetail08" type="Polygon2D" parent="."]
+position = Vector2(55.2181, 193.6556)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(1.1122, -0.5454, 7.782, 6.1243, -0.0464, -0.5204, -1.1122, 0.5454, -1.1122, 0.5454, 7.782, 6.1243, -1.1168, 1.6842, 5.5526, 8.3537, -1.2041, 15.1104, 5.5526, 8.3537, -1.1791, 16.2693, -0.1134, 17.335, -0.1134, 17.335, 5.5526, 8.3537, 1.0255, 17.3397, 7.7822, 10.5831, 7.782, 6.1243, 5.5526, 8.3537, 7.7822, 10.5831, 7.7822, 10.5831, 14.4513, -0.545, 15.6102, -0.5201, 7.782, 6.1243, 16.6759, 0.5457, 16.6759, 0.5457, 16.6807, 1.6846, 7.782, 6.1243, 10.0115, 8.3538, 7.782, 6.1243, 10.0115, 8.3538, 7.7822, 10.5831, 16.7678, 15.1102, 7.7822, 10.5831, 16.7678, 15.1102, 14.5383, 17.3393, 16.743, 16.269, 15.6771, 17.3347, 16.743, 16.269, 14.5383, 17.3393, 14.5383, 17.3393)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38)]
+
+[node name="AllDetail11" type="Polygon2D" parent="."]
+position = Vector2(609.3641, 369.6766)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(1.2343, -0.6053, 8.636, 6.7964, -0.0515, -0.5775, -1.2343, 0.6053, -1.2343, 0.6053, 8.636, 6.7964, -1.2394, 1.869, 6.162, 9.2704, 16.0372, -0.6048, 17.3232, -0.5772, 8.636, 6.7964, 18.506, 0.6055, 18.506, 0.6055, 18.5112, 1.8695, 8.636, 6.7964, 11.1102, 9.2706, 11.1102, 9.2706, 8.636, 6.7964, 6.162, 9.2704, 6.162, 9.2704, -1.3362, 16.7686, 6.162, 9.2704, -1.3086, 18.0547, -0.1259, 19.2374, -0.1259, 19.2374, 6.162, 9.2704, 1.1381, 19.2426, 8.6362, 11.7446, 6.162, 9.2704, 11.1102, 9.2706, 8.6362, 11.7446, 18.6079, 16.7684, 8.6362, 11.7446, 18.6079, 16.7684, 16.1337, 19.2421, 18.5803, 18.0543, 17.3975, 19.2371, 18.5803, 18.0543, 16.1337, 19.2421, 16.1337, 19.2421)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38)]
+
+[node name="AllDetail03" type="Polygon2D" parent="."]
+position = Vector2(318.4895, 42.0508)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(0.7876, -0.3862, 5.5106, 4.3367, -0.0329, -0.3685, -0.7876, 0.3862, -0.7876, 0.3862, 5.5106, 4.3367, -0.7909, 1.1926, 3.9319, 5.9154, -0.8527, 10.7, 3.9319, 5.9154, -0.835, 11.5206, -0.0803, 12.2753, -0.0803, 12.2753, 3.9319, 5.9154, 0.7262, 12.2787, 5.5107, 7.4942, 5.5106, 4.3367, 3.9319, 5.9154, 5.5107, 7.4942, 5.5107, 7.4942, 10.2333, -0.386, 11.0539, -0.3683, 5.5106, 4.3367, 11.8086, 0.3864, 11.8086, 0.3864, 11.812, 1.1929, 5.5106, 4.3367, 7.0894, 5.9155, 5.5106, 4.3367, 7.0894, 5.9155, 5.5107, 7.4942, 11.8737, 10.6999, 5.5107, 7.4942, 11.8737, 10.6999, 10.2949, 12.2783, 11.856, 11.5204, 11.1013, 12.2751, 11.856, 11.5204, 10.2949, 12.2783, 10.2949, 12.2783)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38)]
+
+[node name="AllDetail05" type="Polygon2D" parent="."]
+position = Vector2(583.4895, 13.0508)
+color = Color(0.7961, 0.7961, 0.7961, 1)
+polygon = PackedVector2Array(0.7876, -0.3862, 5.5106, 4.3367, -0.0329, -0.3685, -0.7876, 0.3862, -0.7876, 0.3862, 5.5106, 4.3367, -0.7909, 1.1926, 3.932, 5.9154, 10.2333, -0.386, 11.0539, -0.3683, 5.5106, 4.3367, 11.8086, 0.3864, 11.8086, 0.3864, 11.812, 1.1929, 5.5106, 4.3367, 7.0894, 5.9155, 7.0894, 5.9155, 5.5106, 4.3367, 3.932, 5.9154, 3.932, 5.9154, -0.8526, 10.7, 3.932, 5.9154, -0.835, 11.5206, -0.0803, 12.2753, -0.0803, 12.2753, 3.932, 5.9154, 0.7262, 12.2787, 5.5107, 7.4942, 3.932, 5.9154, 7.0894, 5.9155, 5.5107, 7.4942, 10.2949, 12.2783, 7.0894, 5.9155, 11.8737, 10.6999, 10.2949, 12.2783, 11.856, 11.5204, 11.1013, 12.2751, 11.856, 11.5204, 10.2949, 12.2783, 10.2949, 12.2783)
+polygons = [PackedInt32Array(0, 1, 3, 2), PackedInt32Array(4, 5, 7, 6), PackedInt32Array(8, 9, 11, 10), PackedInt32Array(12, 13, 15, 14), PackedInt32Array(16, 17, 19, 18), PackedInt32Array(20, 21, 23, 22), PackedInt32Array(24, 25, 27, 26), PackedInt32Array(28, 29, 31, 30), PackedInt32Array(32, 33, 35, 34), PackedInt32Array(36, 37, 39, 38)]
+
+[node name="AllBack04" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -10
+offset_top = 70
+offset_right = 650
+offset_bottom = 72
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(330, 1)
+
+[node name="AllBack05" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -10
+offset_top = 148
+offset_right = 650
+offset_bottom = 150
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(330, 1)
+
+[node name="AllBox01" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 80
+offset_top = 125
+offset_right = 610
+offset_bottom = 455
+mouse_filter = 2
+color = Color(0.7961, 0.7961, 0.7961, 1)
+pivot_offset = Vector2(265, 165)
+
+[node name="AllBox02" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 85
+offset_top = 130
+offset_right = 605
+offset_bottom = 450
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(260, 160)
+
+[node name="AllBox03" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 87
+offset_top = 132
+offset_right = 603
+offset_bottom = 448
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_gradient_completed"
+Part = Rect2(0.5, 0.01, 0.49, 0.98)
+pivot_offset = Vector2(258, 158)
+
+[node name="AllIcon" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 9.5
+offset_top = 42
+offset_right = 230.5
+offset_bottom = 218
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_smv_logo"
+Part = Rect2(0.0005, 0.0005, 0.9995, 0.9995)
+pivot_offset = Vector2(110.5, 88)
+
+[node name="Header" type="Label" parent="."]
+layout_mode = 0
+offset_left = 68
+offset_top = 99
+offset_right = 468
+offset_bottom = 135
+mouse_filter = 2
+text = "CITY GOALS"
+pivot_offset = Vector2(0, 18)
+theme_type_variation = &"Title"
+vertical_alignment = 1
+
+[node name="List" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Highlight" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="StatusHiliteText01" type="ColorRect" parent="List/Highlight"]
+layout_mode = 0
+offset_left = 60
+offset_top = 160.0001
+offset_right = 630
+offset_bottom = 190.0001
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(285, 15)
+
+[node name="StatusHiliteText" type="ColorRect" parent="List/Highlight"]
+layout_mode = 0
+offset_left = 63
+offset_top = 162.0001
+offset_right = 627
+offset_bottom = 188.0001
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(282, 13)
+
+[node name="Left" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Right" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Row1" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 160
+offset_right = 560
+offset_bottom = 190
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row2" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 190
+offset_right = 560
+offset_bottom = 220
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row3" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 220
+offset_right = 560
+offset_bottom = 250
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row4" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 250
+offset_right = 560
+offset_bottom = 280
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row5" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 280
+offset_right = 560
+offset_bottom = 310
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row6" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 310
+offset_right = 560
+offset_bottom = 340
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row7" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 340
+offset_right = 560
+offset_bottom = 370
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row8" type="Label" parent="List/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 370
+offset_right = 560
+offset_bottom = 400
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row1" type="Label" parent="List/Right"]
+layout_mode = 0
+offset_left = 360
+offset_top = 160
+offset_right = 560
+offset_bottom = 190
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(200, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row2" type="Label" parent="List/Right"]
+layout_mode = 0
+offset_left = 360
+offset_top = 190
+offset_right = 560
+offset_bottom = 220
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(200, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row3" type="Label" parent="List/Right"]
+layout_mode = 0
+offset_left = 360
+offset_top = 220
+offset_right = 560
+offset_bottom = 250
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(200, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row4" type="Label" parent="List/Right"]
+layout_mode = 0
+offset_left = 360
+offset_top = 250
+offset_right = 560
+offset_bottom = 280
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(200, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Explain" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="StatusExplanationBox01" type="ColorRect" parent="List/Explain"]
+layout_mode = 0
+offset_left = 60
+offset_top = 344
+offset_right = 630
+offset_bottom = 406
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(285, 31)
+
+[node name="StatusExplanationBox02" type="ColorRect" parent="List/Explain"]
+layout_mode = 0
+offset_left = 62
+offset_top = 346
+offset_right = 628
+offset_bottom = 404
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(283, 29)
+
+[node name="Text" type="Label" parent="List/Explain"]
+layout_mode = 0
+offset_left = 100
+offset_top = 354
+offset_right = 610
+offset_bottom = 398
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 0)
+theme_override_constants/line_spacing = -4
+autowrap_mode = 2
+
+[node name="Scroll" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="ScrollBar03" type="ColorRect" parent="List/Scroll"]
+layout_mode = 0
+offset_left = 576
+offset_top = 178
+offset_right = 586
+offset_bottom = 382
+mouse_filter = 2
+color = Color(0.0863, 0.0627, 0.0196, 1)
+pivot_offset = Vector2(5, 102)
+
+[node name="ScrollBar04" type="TextureRect" parent="List/Scroll"]
+layout_mode = 0
+offset_left = 578
+offset_top = 180
+offset_right = 584
+offset_bottom = 380
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_spider_icon"
+Part = Rect2(0.384, 0.3335, 0.2433, 0.3069)
+pivot_offset = Vector2(3, 100)
+flip_v = true
+
+[node name="ScrollArrowDown01" type="TextureRect" parent="List/Scroll"]
+layout_mode = 0
+offset_left = 565
+offset_top = 378
+offset_right = 597
+offset_bottom = 410
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_arrow"
+pivot_offset = Vector2(16, 16)
+flip_v = true
+
+[node name="ScrollArrowUp01" type="TextureRect" parent="List/Scroll"]
+layout_mode = 0
+offset_left = 565
+offset_top = 150
+offset_right = 597
+offset_bottom = 182
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_arrow"
+pivot_offset = Vector2(16, 16)
+
+[node name="ScrollSpiderIcon01" type="TextureRect" parent="List/Scroll"]
+layout_mode = 0
+offset_left = 565
+offset_top = 172
+offset_right = 597
+offset_bottom = 204
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "i_pm_spider_icon"
+pivot_offset = Vector2(16, 16)
+
+[node name="Notice" type="Control" parent="List"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Frame" type="ColorRect" parent="List/Notice"]
+layout_mode = 0
+offset_left = 60
+offset_top = 294
+offset_right = 630
+offset_bottom = 336
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Paper" type="ColorRect" parent="List/Notice"]
+layout_mode = 0
+offset_left = 62
+offset_top = 296
+offset_right = 628
+offset_bottom = 334
+mouse_filter = 2
+color = Color(0.2353, 0.2353, 0.2588, 1)
+
+[node name="Text" type="Label" parent="List/Notice"]
+layout_mode = 0
+offset_left = 62
+offset_top = 296
+offset_right = 628
+offset_bottom = 334
+mouse_filter = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Slots" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Highlight" type="Control" parent="Slots"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="SaveHiliteText01" type="ColorRect" parent="Slots/Highlight"]
+layout_mode = 0
+offset_left = 60
+offset_top = 190.0001
+offset_right = 630
+offset_bottom = 220.0001
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(285, 15)
+
+[node name="SaveHiliteText" type="ColorRect" parent="Slots/Highlight"]
+layout_mode = 0
+offset_left = 63
+offset_top = 192.0001
+offset_right = 627
+offset_bottom = 218.0001
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(282, 13)
+
+[node name="Left" type="Control" parent="Slots"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Right" type="Control" parent="Slots"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Row1" type="Label" parent="Slots/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 190
+offset_right = 560
+offset_bottom = 220
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row1" type="Label" parent="Slots/Right"]
+layout_mode = 0
+offset_left = 260
+offset_top = 190
+offset_right = 560
+offset_bottom = 220
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(300, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row2" type="Label" parent="Slots/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 220
+offset_right = 560
+offset_bottom = 250
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row2" type="Label" parent="Slots/Right"]
+layout_mode = 0
+offset_left = 260
+offset_top = 220
+offset_right = 560
+offset_bottom = 250
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(300, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row3" type="Label" parent="Slots/Left"]
+layout_mode = 0
+offset_left = 100
+offset_top = 250
+offset_right = 560
+offset_bottom = 280
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(0, 15)
+vertical_alignment = 1
+
+[node name="Row3" type="Label" parent="Slots/Right"]
+layout_mode = 0
+offset_left = 260
+offset_top = 250
+offset_right = 560
+offset_bottom = 280
+mouse_filter = 2
+text = ""
+pivot_offset = Vector2(300, 15)
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Options" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 95
+offset_top = 158
+offset_right = 595
+offset_bottom = 408
+
+[node name="NavBar01" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 25
+offset_top = 420
+offset_right = 615
+offset_bottom = 440
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(295, 10)
+
+[node name="NavBar02" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 27
+offset_top = 422
+offset_right = 613
+offset_bottom = 438
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(293, 8)
+
+[node name="Resume" type="Label" parent="."]
+layout_mode = 0
+offset_left = 43
+offset_top = 418
+offset_right = 597
+offset_bottom = 442
+mouse_filter = 2
+text = "RESUME"
+pivot_offset = Vector2(277, 12)
+theme_override_constants/line_spacing = 6
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Fold" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Fold_library")
+
+[node name="Band" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Band_library")

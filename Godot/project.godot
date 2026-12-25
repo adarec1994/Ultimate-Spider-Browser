@@ -4,6 +4,7 @@ config_version=5
 
 config/name="Ultimate Spider-Browser"
 config/description="Browse a local Ultimate Spider-Man installation in the FileSystem dock."
+config/project_settings_override="user://renderer.cfg"
 run/main_scene="res://MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
@@ -24,3 +25,14 @@ enabled=PackedStringArray("res://addons/usm_mount/plugin.cfg")
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[shader_globals]
+
+usm_pbr={
+"type": "bool",
+"value": false
+}
+usm_highlight={
+"type": "float",
+"value": 1.0
+}

@@ -3,7 +3,7 @@ extends "res://tests/player.gd"
 const BASE := Vector3(0, 600, 0)
 
 func _probe(hero, model: String, center: Vector3, reach: Vector3) -> void:
-    var hit: Dictionary = hero._ray(center + reach, center - reach)
+    var hit: Dictionary = _ray(hero, center + reach, center - reach)
     var name := ""
     if not hit.is_empty():
         name = hit.collider.get_child(0).shape.resource_name
@@ -22,12 +22,12 @@ func _props(hero) -> void:
     _probe(hero, "CANOPYD", Vector3(35.6, 3.12, -576.08), Vector3.UP * 2)
 
 func _move(hero, start: Vector3, dir: Vector3, ticks: int) -> int:
-    hero._respawn()
+    hero.Respawn()
     await _wait_ticks(2)
     hero.global_position = start + Vector3.UP * 0.03
     hero.velocity = Vector3.ZERO
-    hero.facing = dir
-    hero.yaw = Vector3.FORWARD.signed_angle_to(dir, Vector3.UP)
+    hero.Facing = dir
+    hero.Yaw = Vector3.FORWARD.signed_angle_to(dir, Vector3.UP)
     hero.reset_physics_interpolation()
     await _wait_ticks(6)
     _input_button(KEY_W, true)
@@ -47,13 +47,13 @@ func _cross(hero, start: Vector3, dir: Vector3, ticks: int, rise: float) -> void
 func _steps(hero) -> void:
     var floor_part := _box(BASE + Vector3.DOWN, Vector3(30, 2, 30))
     var curb := _box(BASE + Vector3(0, -0.8, -5), Vector3(30, 2, 10))
-    var speed: float = hero._run_speed
+    var speed: float = hero.RunSpeed
     for angle in [0, 45, 70]:
         var dir := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle))
         for rate in [speed, 2.0]:
-            hero._run_speed = rate
+            hero.RunSpeed = rate
             await _cross(hero, BASE - dir / absf(dir.z), dir, int(120 / rate / absf(dir.z)) + 13, 0.2)
-    hero._run_speed = speed
+    hero.RunSpeed = speed
     var roof: float = hero.get_node("Collider").shape.height + 0.6
     var ceiling := _box(BASE + Vector3(0, roof, -1), Vector3(25, 1, 6))
     await _move(hero, BASE + Vector3.BACK * 1.4, Vector3.FORWARD, 40)

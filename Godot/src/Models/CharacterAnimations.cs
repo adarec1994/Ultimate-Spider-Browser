@@ -10,9 +10,12 @@ namespace SpiderBrowser.Models;
 
 internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 {
+	public const string Home = "home";
 	private sealed record Container(GameEntry Entry, uint[] Rigs);
-	private readonly Dictionary<(string, bool), WeakReference<AnimationLibrary>> _cache = new();
+	private readonly Dictionary<(string, bool, string?), WeakReference<AnimationLibrary>> _cache = new();
 	private Container[]? _containers;
+
+	private static readonly uint[] Heroes = [GameAssets.Hash("ULTIMATE_SPIDERMAN"), GameAssets.Hash("VENOM")];
 
 	private static uint[] References(GameEntry entry)
 	{
@@ -25,10 +28,10 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 			.Distinct().ToArray();
 	}
 
-	public AnimationLibrary? Load(GameEntry model, Skeleton3D rig, int[] logical, Transform3D[] bind, bool shared)
+	public AnimationLibrary? Load(GameEntry model, Skeleton3D rig, int[] logical, Transform3D[] bind, bool shared, string? extra = null)
 	{
 		if (assets.Find(model, 2, model.Hash) is not { } target) return null;
-		if (_cache.TryGetValue((model.Path, shared), out var weak) && weak.TryGetTarget(out var found) &&
+		if (_cache.TryGetValue((model.Path, shared, extra), out var weak) && weak.TryGetTarget(out var found) &&
 			GodotObject.IsInstanceValid(found)) return found;
 
 		_containers ??= mount.Resources.Where(e => e.Type == 1)
@@ -37,14 +40,16 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		bool pedestrian = targetData.Length >= 720 && BitConverter.ToUInt32(targetData, 4) == 0x500;
 		var reader = new Tracks(rig, logical, bind, targetData);
 		var tried = new HashSet<(GameEntry, uint)>();
+		bool alone = false;
 		void Read(Container container, bool exactOnly)
 		{
 			var entry = container.Entry;
-			bool exact = !pedestrian && container.Rigs.Contains(target.Hash);
+			bool exact = !pedestrian && extra == null && container.Rigs.Contains(target.Hash);
 			byte[]? bytes = null;
 			foreach (uint hash in container.Rigs)
 			{
 				if ((exactOnly || exact) && hash != target.Hash) continue;
+				if (extra == "" && !alone && hash != target.Hash && Heroes.Contains(hash)) continue;
 				if (!tried.Add((entry, hash))) continue;
 				var source = hash == target.Hash ? target : assets.Find(entry, 2, hash);
 				if (source == null) continue;
@@ -53,8 +58,19 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 			}
 		}
 		foreach (var c in _containers.Where(c => c.Entry.Source == model.Source)) Read(c, false);
+		alone = reader.Count == 0;
+		foreach (var c in _containers.Where(c => alone && c.Entry.Source == model.Source)) Read(c, false);
 		foreach (var c in _containers.Where(c => c.Entry.Hash == model.Hash && c.Rigs.Contains(target.Hash)))
 			Read(c, true);
+
+		foreach (string wanted in extra?.Split(';') ?? [])
+		{
+			string owner = wanted.Split(':')[0];
+			reader.Only = wanted.Length > owner.Length ? wanted[(owner.Length + 1)..] : null;
+			foreach (var c in _containers.Where(c => Path.GetFileNameWithoutExtension(c.Entry.Source)
+						 .Equals(owner, StringComparison.OrdinalIgnoreCase))) Read(c, false);
+		}
+		reader.Only = null;
 
 		if (shared)
 			foreach (var c in _containers.Where(c => c.Rigs.Contains(target.Hash))
@@ -93,8 +109,47 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 					reader.Decode(data, target.Hash, null, scene.Path, sequence));
 		if (reader.Count == 0) return null;
 		var library = reader.Finish();
-		_cache[(model.Path, shared)] = new(library);
+		_cache[(model.Path, shared, extra)] = new(library);
 		return library;
+	}
+
+	internal (string Name, Animation Clip, byte[] Container)? Borrow(GameEntry model, uint clip)
+	{
+		if (assets.Find(model, 2, model.Hash) is not { } target) return null;
+		_containers ??= mount.Resources.Where(e => e.Type == 1).Select(e => new Container(e, References(e))).ToArray();
+		byte[] mark = BitConverter.GetBytes(clip);
+		foreach (var container in _containers.OrderBy(c => !c.Rigs.Contains(target.Hash)))
+		{
+			if (container.Rigs.Length == 0) continue;
+			byte[] data = container.Entry.ReadBytes(64 << 20);
+			if (data.AsSpan().IndexOf(mark) < 0) continue;
+			var pcm = new PcmReader(model, assets);
+			var rig = CharacterRig.Create(assets, model, pcm.BindPoses, out var logical, out _);
+			try
+			{
+				foreach (uint hash in container.Rigs.OrderBy(r => r != target.Hash))
+				{
+					if ((hash == target.Hash ? target : assets.Find(container.Entry, 2, hash)) is not { } source) continue;
+					var reader = new Tracks(rig, logical, pcm.BindPoses, target.ReadBytes(16 << 20)) { Wanted = clip };
+					reader.Decode(data, hash, source == target ? null : source.ReadBytes(16 << 20), container.Entry.Path);
+					if (reader.Count == 0) continue;
+					var library = reader.Finish();
+					string name = library.GetAnimationList().Select(n => n.ToString()).First(n => n != "RESET");
+					return (name, library.GetAnimation(name), data);
+				}
+			}
+			finally { rig.Free(); }
+		}
+		return null;
+	}
+
+	internal byte[]? Holder(uint clip, uint rig)
+	{
+		_containers ??= mount.Resources.Where(e => e.Type == 1).Select(e => new Container(e, References(e))).ToArray();
+		byte[] mark = BitConverter.GetBytes(clip);
+		foreach (var container in _containers.Where(c => c.Rigs.Contains(rig)))
+			if (container.Entry.ReadBytes(64 << 20) is var data && data.AsSpan().IndexOf(mark) >= 0) return data;
+		return null;
 	}
 
 	internal static void AddSecondaryRig(GameAssets assets, GameEntry container, byte[] data,
@@ -117,6 +172,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 				var original = clips.GetAnimation(name);
 				var result = new Animation { ResourceName = name, Length = original.Length,
 					Step = original.Step, LoopMode = original.LoopMode };
+				RootPath.Copy(original, result);
 				for (int i = 0; i < target.GetBoneCount(); i++)
 				{
 					string bone = target.GetBoneName(i);
@@ -156,10 +212,10 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 
 	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
 	private delegate int ClipSink(IntPtr name, int samples, int loop, float fps, IntPtr keys,
-			int chainMask, IntPtr curves);
+			int chainMask, IntPtr curves, IntPtr root, IntPtr eye);
 
 	[DllImport("SpiderNal", CallingConvention = CallingConvention.Cdecl)]
-	private static extern int usm_decode_clips_v2(byte[] data, int size, byte[] source, int sourceSize,
+	private static extern int usm_decode_clips_v4(byte[] data, int size, byte[] source, int sourceSize,
 		uint hash, byte[] target, int targetSize, int count, int[] logical, int[] parents,
 		float[] bind, ClipSink sink);
 
@@ -172,7 +228,10 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		private readonly byte[] _target;
 		private readonly NodePath[] _paths;
 		private readonly Animation _reset = new() { Length = 0.001f };
+		private string _home = "";
 		public int Count { get; private set; }
+		public string? Only { get; set; }
+		public uint? Wanted { get; init; }
 
 		public Tracks(Skeleton3D rig, int[] logical, Transform3D[] bind, byte[] target)
 		{
@@ -204,19 +263,20 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		public void Decode(byte[] data, uint hash, byte[]? source, string path, string? sequence = null)
 		{
 			source ??= _target;
+			_home = path;
 			Exception? failure = null;
 			int Sink(IntPtr name, int samples, int loop, float fps, IntPtr keys,
-			int chainMask, IntPtr curves)
+			int chainMask, IntPtr curves, IntPtr rootKeys, IntPtr eyeKeys)
 			{
 				try
 				{
 					Add(Marshal.PtrToStringUTF8(name) ?? "", samples, loop != 0, fps, keys, sequence,
-						chainMask, curves);
+						chainMask, curves, rootKeys, eyeKeys);
 					return 1;
 				}
 				catch (Exception e) { failure = e; return 0; }
 			}
-			int status = usm_decode_clips_v2(data, data.Length, source, source.Length, hash, _target,
+			int status = usm_decode_clips_v4(data, data.Length, source, source.Length, hash, _target,
 				_target.Length, _logical.Length, _logical, _parents, _bind, Sink);
 			if (failure != null) throw new InvalidDataException($"Cannot create tracks for {path}", failure);
 			if (status < 0) GD.PushWarning($"Cannot decode {path}");
@@ -230,11 +290,12 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		}
 
 		private void Add(string name, int samples, bool loop, float fps, IntPtr keys, string? sequence,
-			int chainMask, IntPtr curves)
+			int chainMask, IntPtr curves, IntPtr rootKeys, IntPtr eyeKeys)
 		{
 			name = name.Trim().Replace('/', '_').Replace(':', '_').Replace(',', '_')
 				.Replace('[', '_').Replace(']', '_').Replace('\\', '_');
 			if (name.Length == 0 || name == "RESET") name = $"clip_{Count+1}";
+			if (Only != null && !name.Equals(Only, StringComparison.OrdinalIgnoreCase) || Wanted is { } hash && GameAssets.Hash(name) != hash) return;
 			int stride = samples * 7;
 			if (sequence != null) name = $"{sequence} - {name}";
 			bool append = _library.HasAnimation(name);
@@ -281,7 +342,11 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 			}
 			if (chainMask != 0)
 				AddCurves(clip, append, curves, chainMask, stride / 7, samples, fps, first, origin);
-			if (!append && _library.AddAnimation(name, clip) == Error.Ok) ++Count;
+			if (rootKeys != IntPtr.Zero && sequence == null) RootPath.Keep(clip, rootKeys, samples, fps, loop);
+			if (eyeKeys != IntPtr.Zero && sequence == null) EyePath.Keep(clip, eyeKeys, samples, fps);
+			if (append) return;
+			clip.SetMeta(Home, _home);
+			if (_library.AddAnimation(name, clip) == Error.Ok) ++Count;
 		}
 
 		private void AddCurves(Animation clip, bool append, IntPtr curves, int mask, int sourceCount,

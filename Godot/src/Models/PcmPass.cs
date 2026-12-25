@@ -76,8 +76,14 @@ internal sealed partial class PcmReader
                 stencil = Field(104) != 2;
                 fade = true;
                 break;
-            case "us_grunge" or "us_grunge_morphable" or "us_outline":
+            case "us_grunge" or "us_grunge_morphable":
                 fade = true;
+                break;
+            case "us_outline":
+                cullBack = fade = true;
+                break;
+            case "usoutlineinterior":
+                cullBack = true;
                 break;
         }
 

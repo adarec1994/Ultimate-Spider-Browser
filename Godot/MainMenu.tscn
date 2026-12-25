@@ -1,6 +1,22 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://src/Frontend/MainMenu.cs" id="1_menu"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/Backdrop.tscn" id="3_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/Reveal.tscn" id="4_reveal"]
+[ext_resource type="PackedScene" path="res://ui/Title.tscn" id="5_title"]
+[ext_resource type="PackedScene" path="res://ui/Legal.tscn" id="6_legal"]
+[ext_resource type="PackedScene" path="res://ui/Film.tscn" id="7_film"]
+[ext_resource type="PackedScene" path="res://ui/Failure.tscn" id="8_failure"]
+[ext_resource type="PackedScene" path="res://ui/Credits.tscn" id="9_credits"]
+[ext_resource type="PackedScene" path="res://ui/FrontPage.tscn" id="10_frontpage"]
+[ext_resource type="PackedScene" path="res://ui/LoadPage.tscn" id="11_loadpage"]
+[ext_resource type="PackedScene" path="res://ui/Loading.tscn" id="12_loading"]
+[ext_resource type="PackedScene" path="res://ui/Options.tscn" id="13_options"]
+[ext_resource type="PackedScene" path="res://ui/PauseMenu.tscn" id="14_pausemenu"]
+[ext_resource type="PackedScene" path="res://ui/PausePage.tscn" id="15_pausepage"]
+[ext_resource type="PackedScene" path="res://ui/Question.tscn" id="16_question"]
+[ext_resource type="PackedScene" path="res://ui/FpsCounter.tscn" id="17_fps"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -9,4 +25,106 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_menu")
+
+[node name="Frozen" type="TextureRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Stage" type="Control" parent="."]
+clip_contents = true
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+
+[node name="Backdrop" parent="Stage" instance=ExtResource("3_backdrop")]
+layout_mode = 0
+
+[node name="Reveal" parent="Stage" instance=ExtResource("4_reveal")]
+visible = false
+layout_mode = 0
+
+[node name="Title" parent="Stage" instance=ExtResource("5_title")]
+layout_mode = 0
+
+[node name="Legal" parent="Stage" instance=ExtResource("6_legal")]
+visible = false
+layout_mode = 0
+
+[node name="Film" parent="Stage" instance=ExtResource("7_film")]
+visible = false
+layout_mode = 0
+
+[node name="Failure" parent="Stage" instance=ExtResource("8_failure")]
+visible = false
+layout_mode = 0
+
+[node name="Credits" parent="Stage" instance=ExtResource("9_credits")]
+visible = false
+layout_mode = 0
+
+[node name="FrontPage" parent="Stage" instance=ExtResource("10_frontpage")]
+visible = false
+layout_mode = 0
+
+[node name="LoadPage" parent="Stage" instance=ExtResource("11_loadpage")]
+visible = false
+layout_mode = 0
+
+[node name="Loading" parent="Stage" instance=ExtResource("12_loading")]
+visible = false
+layout_mode = 0
+
+[node name="Options" parent="Stage" instance=ExtResource("13_options")]
+visible = false
+layout_mode = 0
+
+[node name="PauseMenu" parent="Stage" instance=ExtResource("14_pausemenu")]
+visible = false
+layout_mode = 0
+
+[node name="PausePage" parent="Stage" instance=ExtResource("15_pausepage")]
+visible = false
+layout_mode = 0
+
+[node name="Question" parent="Stage" instance=ExtResource("16_question")]
+visible = false
+layout_mode = 0
+
+[node name="Overlay" type="Control" parent="Stage"]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+
+[node name="FirstBar" type="ColorRect" parent="."]
+layout_mode = 0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="SecondBar" type="ColorRect" parent="."]
+layout_mode = 0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="FpsCounter" parent="." instance=ExtResource("17_fps")]

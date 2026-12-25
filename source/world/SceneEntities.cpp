@@ -117,6 +117,8 @@ struct EntityMeshRef {
 struct SceneMemberPlacement {
     EntityMeshRef meshRef;
     std::array<float, 16> matrix{};
+    std::array<float, 16> root{};
+    std::array<float, 16> mount{};
 };
 
 static bool IsValidPlacementMatrix(const float* candidate) {

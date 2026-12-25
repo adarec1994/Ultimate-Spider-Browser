@@ -1,0 +1,488 @@
+using Godot;
+using SpiderBrowser.Models;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace SpiderBrowser.Traffic;
+
+public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorld
+{
+    private const int CarPool = 60, WalkerPool = 20, VisibleCars = 30;
+    private const float LaneStep = 20f;
+    private readonly Random _random = new();
+    private readonly TrafficSignals _signals = new();
+    private readonly PointsOfInterest _interests = new();
+    private readonly List<Threat> _threats = [];
+    private readonly List<Ride> _cars = [];
+    private readonly HashSet<Vector3> _taken = [];
+    private readonly List<Walker> _walkers = [];
+    private readonly List<WalkerModel> _bodies = [];
+    private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = 1 };
+    private RoadGraph? _graph;
+    private WalkingMaps? _maps;
+    private CityWorld _city = null!;
+    private GameAssets _assets = null!;
+    private Combat.MindGraphs _machines = null!;
+    private SignalLamps? _lamps;
+    private PcmReader? _tokenModel;
+    private VoiceLines? _voices;
+    private Lane[] _near = [];
+    private Vector3 _scanned = new(float.MaxValue, 0, 0), _eye, _look = new(0, 0, 1);
+    private Vector3? _hero;
+    private float _minimum = 10f;
+    private int _turn;
+
+    [Export(PropertyHint.Range, "1,4,0.25")] public float Reach { get; set; } = 2f;
+    private float Maximum => 90f * Reach;
+
+    Random ITrafficWorld.Random => _random;
+    Random IWalkerWorld.Random => _random;
+    TrafficSignals ITrafficWorld.Signals => _signals;
+    TrafficSignals IWalkerWorld.Signals => _signals;
+    Vector3 ITrafficWorld.Eye => _eye;
+    Vector3? ITrafficWorld.Hero => _hero;
+    int ITrafficWorld.LaneChanges { get; set; }
+    PointsOfInterest IWalkerWorld.Interests => _interests;
+    IReadOnlyList<Threat> IWalkerWorld.Threats => _threats;
+    IReadOnlyList<Walker> IWalkerWorld.Walkers => _walkers;
+
+    public int LaneCount => _graph?.Lanes.Count ?? 0;
+    public int CrossingCount => _graph?.Crossings.Length ?? 0;
+    public string[] SignalColors() => [_signals.For(0).ToString(), _signals.For(1).ToString()];
+    public int SignalPoles => _lamps?.Count ?? 0;
+    public Vector3 SignalPosition(int pole) => _lamps!.Overhead(pole).Position;
+    public string SignalColor(int pole) => _signals.For(_lamps!.Overhead(pole).Axis).ToString();
+    public int ParkedCars => _cars.Count(c => c.Car.Parked);
+    public int ActiveCars => _cars.Count(c => c.Car.Active);
+    public int ActiveWalkers => _walkers.Count(w => w.Active);
+
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Snapshot()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        for (int i = 0; i < _cars.Count; ++i)
+            if (_cars[i].Car is { Active: true } car)
+                result.Add(new()
+                {
+                    ["id"] = i, ["kind"] = "car", ["state"] = car.State.ToString(), ["speed"] = car.Speed, ["turn"] = car.Turn,
+                    ["position"] = GameSpace.ToGodot(car.Position), ["forward"] = GameSpace.ToGodot(car.Forward),
+                    ["driver"] = car.Driver.ToString(), ["health"] = car.Health - car.Hurt, ["model"] = car.Model,
+                    ["damage"] = new Vector2I(car.NoseDamage, car.TailDamage), ["sounds"] = _cars[i].View.Sounds?.Playing ?? "",
+                    ["occupied"] = _cars[i].Occupied, ["burning"] = _cars[i].View.Fire != null, ["lane"] = car.Lane?.Id ?? -1, ["target"] = GameSpace.ToGodot(car.Target),
+                    ["light"] = car.Lane?.End is { } arm ? _signals.For(arm.Slot).ToString() : ""
+                });
+        foreach (var walker in _walkers)
+            if (walker.Active)
+                result.Add(new()
+                {
+                    ["id"] = walker.Index, ["kind"] = "walker", ["state"] = walker.Mood.ToString(), ["speed"] = walker.Speed,
+                    ["position"] = GameSpace.ToGodot(walker.Position), ["forward"] = GameSpace.ToGodot(walker.Forward),
+                    ["lane"] = walker.Lane?.Id ?? -1, ["clip"] = walker.Clip, ["health"] = walker.Health
+                });
+        return result;
+    }
+
+    internal static CityLife? Create(CityWorld city, GameAssets assets, WorldIndex world, byte[][] scenes, SignalLamps lamps, bool cars, bool people)
+    {
+        if (!world.Shared.TryGetValue(CarModel.Modular, out var modular) &&
+            !world.Shared.TryGetValue(CarModel.Taxi, out modular)) return null;
+        var source = assets.Resources.FirstOrDefault(e => e.Type == RoadGraph.ResourceType && e.Source == modular.Entry.Source);
+        if (source == null) return null;
+        var life = new CityLife { Name = "CityLife", _city = city, _assets = assets, _machines = new Combat.MindGraphs(assets), _lamps = lamps, _tokenModel = world.Shared.GetValueOrDefault("TOKENS") };
+        try
+        {
+            life._graph = new RoadGraph(source.ReadBytes(8 << 20));
+            life._maps = new WalkingMaps(assets, city.Look);
+            life._voices = VoiceLines.Load(assets, life._random);
+            life.FindParking(scenes);
+            life._arms = WebPoles.Read(scenes);
+            if (cars) life.BuildCars(assets, world);
+            if (people) life.BuildWalkers(assets, world);
+            return life;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or OverflowException)
+        {
+            GD.PushWarning($"[Traffic] {e.Message}");
+            life.Free();
+            return null;
+        }
+    }
+
+    private void BuildCars(GameAssets assets, WorldIndex world)
+    {
+        int detail = (int)_city.Detail;
+        var models = new[] { CarModel.Taxi, CarModel.Modular }
+            .Select(name => CarModel.Load(assets, world.Shared.GetValueOrDefault(name), detail)).ToArray();
+        if (models.All(m => m == null)) return;
+        _wreckage = CarModel.Wreckage(assets, world.Shared.GetValueOrDefault("CHECKERCAB_PHYS"), detail);
+        var banks = new[] { CarModel.Taxi, CarModel.Modular }.Select(name =>
+        {
+            var bank = new SoundBank(assets, "CITY_ARENA", "STREAMS_SFX");
+            if (world.Shared.GetValueOrDefault(name) is { } pcm) bank.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
+            return bank;
+        }).ToArray();
+        for (int i = 0; i < CarPool; ++i)
+        {
+            int kind = 4f * i / CarPool < 1f ? 0 : 1;
+            var model = models[kind] ?? models[1 - kind]!;
+            var car = new TrafficCar(this, kind)
+            {
+                WheelBase = model.WheelBase, Radius = model.Bounds.Size.Z * 0.5f
+            };
+            var view = new CarView(model) { Name = $"Vehicle{i}" };
+            view.Fit(new CarSounds(banks[kind], _voices, _random));
+            AddChild(view);
+            _cars.Add(new Ride(car, view));
+        }
+    }
+
+    private void BuildWalkers(GameAssets assets, WorldIndex world)
+    {
+        _feeding = new SoundBank(assets, "CITY_ARENA", "STREAMS_SFX");
+        for (int i = 0; i < WalkerPool; ++i)
+        {
+            bool female = _random.Next(2) == 0;
+            if (!world.Shared.TryGetValue(female ? "PED_FEM" : "PED_MALE", out var pcm)) return;
+            if (i == 0) _feeding.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
+            var body = new WalkerModel(assets, pcm.Entry, female);
+            body.Root.Name = $"Ped{i}";
+            body.Root.Visible = false;
+            AddChild(body.Root);
+            var speakers = female ? VoiceLines.Women : VoiceLines.Men;
+            body.Voice.Speaker = speakers[_random.Next(speakers.Length)];
+            _bodies.Add(body);
+            _walkers.Add(new Walker(this, i, female));
+        }
+    }
+
+    List<Lane>? ITrafficWorld.Route(Lane from, Vector3 goal) =>
+        _graph!.OnRoad(goal) is { } road ? _graph.Route(from, road.Lane) : null;
+
+    bool ITrafficWorld.DangerAt(TrafficCar car) =>
+        _interests.DangerAt(car.Position, id => _attached.TryGetValue(id, out var point) && point.Owner is CarPerson { Ride: { } ride } && ride.Car == car);
+
+    float? ITrafficWorld.Ground(Vector3 position) => Ground(position);
+
+    internal float? Footing(Vector3 position) => Ground(position);
+
+    private float? Ground(Vector3 position) => Under(position, 3f);
+
+    private float? Floor(Vector3 position, float reach = 10f) => Under(position, 0.1f, reach) ?? Under(position, 3f, reach);
+
+    private float? Under(Vector3 position, float above, float reach = 10f)
+    {
+        if (!_city.BuildCollision) return null;
+        _ray.From = GameSpace.ToGodot(position) + Vector3.Up * above;
+        _ray.To = _ray.From + Vector3.Down * (reach + above);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        return hit.Count == 0 ? null : hit["position"].AsVector3().Y;
+    }
+
+    bool IWalkerWorld.Obstructed(Vector3 from, Vector3 to) => Obstructed(from, to);
+    (Vector3 Point, Vector3 Normal)? IWalkerWorld.Meets(Vector3 from, Vector3 to) => ((Combat.IBrawlWorld)this).Meets(from, to);
+
+    private bool Obstructed(Vector3 from, Vector3 to)
+    {
+        if (!_city.BuildCollision) return false;
+        _ray.From = GameSpace.ToGodot(from);
+        _ray.To = GameSpace.ToGodot(to);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        return hit.Count != 0;
+    }
+
+    IEnumerable<Lane> IWalkerWorld.LanesNear(Vector3 position, float radius) =>
+        _graph!.Near(position, radius, LaneKind.Pedestrian);
+
+    float IWalkerWorld.ClipLength(Walker walker, string clip) => _bodies[walker.Index].Length(clip);
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_graph == null || !_city.Loaded || GetViewport().GetCamera3D() is not { } camera) return;
+        float dt = Math.Min((float)delta, 0.1f);
+        _eye = GameSpace.ToGodot(camera.GlobalPosition);
+        var look = -camera.GlobalBasis.Z;
+        if (new Vector2(look.X, look.Z).LengthSquared() > 1e-4f)
+            _look = GameSpace.ToGodot(new Vector3(look.X, 0f, look.Z).Normalized());
+        var hero = _city.ActiveHero;
+        _hero = hero == null ? null : GameSpace.ToGodot(hero.GlobalPosition + Vector3.Up);
+
+        _gain = _city.EffectsGain;
+        _signals.Advance(dt);
+        _lamps?.Show(_signals);
+        _voices?.Advance(dt);
+        _interests.Advance(dt);
+        Dread(hero);
+        CalmDown(dt);
+        FollowInterests();
+        if (_eye.DistanceSquaredTo(_scanned) > LaneStep * LaneStep)
+        {
+            _scanned = _eye;
+            _near = [.. _graph.Near(_eye, Maximum, LaneKind.Traffic)];
+        }
+        ((ITrafficWorld)this).LaneChanges = 0;
+        AdvanceCars(dt, _trafficOn && _carless.Count == 0 && SpawnCar());
+        AdvancePeople(dt);
+        AdvanceChase(dt);
+        AdvanceBrawl();
+        AdvanceCombat(dt, hero);
+        AdvanceFlights(dt);
+        AdvanceShots(dt);
+        AdvanceGuns(dt);
+        AdvanceWrecks(dt);
+        AdvanceFires(dt);
+
+        _threats.Clear();
+        if (hero != null) _threats.Add(new(_hero!.Value, GameSpace.ToGodot(hero.Velocity)));
+        foreach (var (car, _) in _cars)
+            if (car.Active && car.Speed > 0.5f) _threats.Add(new(car.Position, car.Forward * car.Speed));
+        if (_peopleOn && _peopleless.Count == 0) SpawnWalkers();
+        AdvanceWalkers(dt);
+        Greet(dt, hero);
+    }
+
+    private static float Flat(Vector3 v) => v.X * v.X + v.Z * v.Z;
+
+    private bool InView(Vector3 point)
+    {
+        var to = new Vector3(point.X - _eye.X, 0f, point.Z - _eye.Z);
+        return to.Dot(_look) >= 0.8660254f * to.Length();
+    }
+
+    private void AdvanceCars(float dt, bool refilled)
+    {
+        int visible = 0;
+        _racers.Clear();
+        foreach (var (car, _) in _cars)
+        {
+            if (car.Active && !car.Parked && (car.Visible = InView(car.Position))) visible++;
+            if (car.Active && car.Driver is Driver.Pursuer or Driver.Getaway) _racers.Add(car);
+        }
+        foreach (var ride in _cars)
+        {
+            var (car, view) = ride;
+            if (!car.Active) continue;
+            float distance = Flat(car.Position - _eye);
+            if (!car.Recyclable) { }
+            else if (car.Parked)
+            {
+                if (distance > ParkRange * ParkRange * 1.1025f) Withdraw(ride);
+            }
+            else if (distance > Maximum * Maximum * 1.21f) Withdraw(ride);
+            else if (refilled && !car.Visible && visible < 16 && car.Chaser == null && distance > _minimum * _minimum && car.State != Drive.Spawned)
+            {
+                Withdraw(ride);
+                refilled = false;
+            }
+            if (car.Active && !car.Parked) car.Advance(dt);
+            view.Show(car, dt, _city.IsNight);
+            if (ride.Loose is { } pose && car.Active) view.GlobalTransform = pose;
+            if (car.Active) view.Sounds?.Advance(car, MathF.Sqrt(distance), _gain, dt);
+        }
+    }
+
+    private bool SpawnCar()
+    {
+        int visible = 0;
+        foreach (var (car, _) in _cars) if (car.Active && !car.Parked && car.Visible) visible++;
+        if (visible >= VisibleCars * TrafficDensity || ActiveCars >= CarPool * TrafficDensity) return false;
+        bool first = true;
+        foreach (var ride in _cars)
+        {
+            var (car, view) = ride;
+            if (car.Active || ride.Claimed || _usage[car.Model] <= 0f) continue;
+            if (car.Model == 1 && Park(ride)) return first;
+            if (_near.Length == 0 || ParkingDensity >= 1f) continue;
+            if (FindSpawn() is { } place)
+            {
+                if (_minimum < 40f * Reach) _minimum += 1f;
+                view.Restyle(_random);
+                car.Spawn(place.Lane, place.Position, place.Segment, place.InFront, _hitPoints);
+                return first;
+            }
+            first = false;
+        }
+        return false;
+    }
+
+    private (Lane Lane, Vector3 Position, int Segment, bool InFront)? FindSpawn()
+    {
+        if (_near.Length == 0) return null;
+        int offset = _random.Next(_near.Length);
+        for (int n = 0, tries = 0; n < _near.Length; ++n)
+        {
+            var lane = _near[(offset + n) % _near.Length];
+            if (lane.Cars.Count > 5 || lane.Blocked(true) || Escaping && Raced(lane)) continue;
+            bool toward = (lane.Last - lane.First).Normalized().Dot((_eye - lane.First).Normalized()) > 0.7071f;
+            int segments = lane.Nodes.Length - 1, first = _random.Next(segments);
+            for (int k = 0; k < segments; ++k)
+            {
+                if (++tries > 12) return null;
+                int i = (first + k) % segments;
+                if (Place(lane, i, !toward) is not { } point) continue;
+                if (_interests.DangerAt(point) || Occupied(point)) continue;
+                return (lane, point, i, !toward && lane.Cars.Count > 0);
+            }
+        }
+        return null;
+    }
+
+    private bool Occupied(Vector3 point)
+    {
+        foreach (var (car, _) in _cars)
+            if (car.Active && Flat(car.Position - point) < 100f) return true;
+        return false;
+    }
+
+    private Vector3? Place(Lane lane, int segment, bool inFront)
+    {
+        Vector3 a = lane.Nodes[segment], b = lane.Nodes[segment + 1], along = b - a;
+        float length = along.Length(), minimum = _minimum * _minimum, maximum = Maximum * Maximum;
+        if (length < 1f) return null;
+        along /= length;
+        if (lane.Cars.Count > 0)
+        {
+            float spacing = _cars.Exists(r => r.Car is { Active: true, Driver: Driver.Getaway }) ? 2f : 1f;
+            var other = (inFront ? lane.Cars[0] : lane.Cars[^1]).Position;
+            float at = (other - a).Dot(along);
+            if (at < 0f || at > length) return null;
+            float gap = (1.5f + 0.5f * _random.NextSingle()) * spacing * 10f;
+            at += inFront ? gap : -gap;
+            if (at < 0f || at > length || (inFront ? length - at : at) < 10f) return null;
+            var spot = a + along * at;
+            float away = Flat(spot - _eye);
+            return away >= minimum && away <= maximum ? spot : null;
+        }
+        bool near = Flat(a - _eye) <= maximum, far = Flat(b - _eye) <= maximum;
+        if (near && far)
+        {
+            var spot = b - along * Math.Min(5f, length * 0.5f);
+            return InView(spot) && Flat(spot - _eye) >= minimum ? spot : null;
+        }
+        var from = new Vector2(a.X - _eye.X, a.Z - _eye.Z);
+        var way = new Vector2(along.X, along.Z);
+        float half = from.Dot(way), root = half * half - from.LengthSquared() + maximum;
+        if (root < 0f) return null;
+        root = MathF.Sqrt(root);
+        foreach (float t in new[] { -half - root, -half + root })
+            if (t > 10f && t < length - 10f) return a + along * t;
+        return null;
+    }
+
+    private void SpawnWalkers()
+    {
+        int limit = 0;
+        foreach (var walker in _walkers) if (!walker.Active) limit++;
+        limit -= WalkerPool - (int)MathF.Round(WalkerPool * PedestrianDensity);
+        if (limit <= 0) return;
+        float near = 25f, far = 50f * Reach, sight = 35f * Reach;
+        int budget = 2;
+        var lanes = _graph!.Near(_eye, far, LaneKind.Pedestrian).ToArray();
+        _random.Shuffle(lanes);
+        foreach (var lane in lanes)
+        {
+            for (int i = 0; i + 1 < lane.Nodes.Length; ++i)
+            {
+                Vector3 a = lane.Nodes[i], b = lane.Nodes[i + 1];
+                var point = a.Lerp(b, _random.NextSingle());
+                var to = point - _eye;
+                float distance = Flat(to), facing = new Vector3(to.X, 0f, to.Z).Normalized().Dot(_look);
+                if (distance < near * near || distance > far * far || facing < 0.5f) continue;
+                if (distance < sight * sight && facing > 0.65f) continue;
+                if (_interests.DangerAt(point) || Crowded(point)) continue;
+                bool pair = limit > 1 && budget > 1 && _random.Next(100) < 10;
+                float side = (0.3f + 0.25f * (2f * _random.NextSingle() - 1f)) * (_random.Next(2) == 0 ? 1f : -1f);
+                bool reverse = _random.Next(2) == 0;
+                for (int n = 0; n < (pair ? 2 : 1); ++n)
+                {
+                    var walker = _walkers.First(w => !w.Active);
+                    float shift = pair ? n - 0.5f : side;
+                    var along = (b - a).Normalized();
+                    var spot = point + new Vector3(along.Z, 0f, -along.X) * shift;
+                    walker.Spawn(lane, spot, i, reverse, shift);
+                    Stand(walker, true);
+                    limit--;
+                    if (--budget == 0 || limit == 0) return;
+                }
+            }
+        }
+    }
+
+    private bool Crowded(Vector3 point)
+    {
+        foreach (var walker in _walkers)
+            if (walker.Active && Flat(walker.Position - point) < 16f) return true;
+        return false;
+    }
+
+    private void Stand(Walker walker, bool snap)
+    {
+        if (Floor(walker.Position) is not { } ground) return;
+        float height = ground + (walker.Female ? 0.95f : 1.08f);
+        var position = walker.Position;
+        if (!snap && height - position.Y > 2f) return;
+        position.Y = snap ? height : Mathf.Lerp(position.Y, height, 0.25f);
+        walker.Position = position;
+    }
+
+    private void AdvanceWalkers(float dt)
+    {
+        _turn = (_turn + 1) % 3;
+        foreach (var walker in _walkers)
+        {
+            if (walker.Active)
+            {
+                var to = walker.Position - _eye;
+                float distance = Flat(to), limit = 55f * Reach;
+                if (walker.Mood == Mood.Fed)
+                {
+                    if (walker.Fly(dt)) HitGround(walker.Position);
+                }
+                else if (distance > limit * limit || (distance > 400f && to.Dot(_look) < 0f)) walker.Remove();
+                else
+                {
+                    walker.Advance(dt);
+                    if (walker.Index % 3 == _turn && walker.Mood != Mood.Fed) Stand(walker, false);
+                }
+            }
+            _bodies[walker.Index].Show(walker);
+            Speak(walker);
+        }
+    }
+
+    internal void Interest(Vector3 position, Interest kind, float radius, float priority, float time) =>
+        _interests.Add(GameSpace.ToGodot(position), kind, radius, priority, time);
+
+    public void ReportDanger(Vector3 position) => Interest(position, Traffic.Interest.Danger, 30f, 1f, 6f);
+    public void ReportSpectacle(Vector3 position) => Interest(position, Traffic.Interest.Spectacle, 25f, 0.5f, 6f);
+
+    internal List<(string Surface, Vector3 At)> Swept { get; } = [];
+
+    internal void Flash(Impacts? impacts, uint when, Vector3 at)
+    {
+        foreach (var flash in impacts?.Effects(_assets, when) ?? [])
+        {
+            AddChild(flash);
+            flash.GlobalPosition = at;
+        }
+    }
+
+    internal bool Strike(Vector3 from, Vector3 to, float radius, float damage)
+    {
+        bool struck = false;
+        Swept.Clear();
+        Vector3 a = GameSpace.ToGodot(from), b = GameSpace.ToGodot(to);
+        foreach (var walker in _walkers)
+        {
+            if (!walker.Active || walker.Mood is Mood.Down or Mood.Fed) continue;
+            var nearest = Geometry3D.GetClosestPointToSegment(walker.Position, a, b);
+            if (nearest.DistanceSquaredTo(walker.Position) >= (radius + Bystander) * (radius + Bystander)) continue;
+            walker.Hit();
+            Swept.Add(("DEFAULT", GameSpace.ToGodot(nearest)));
+            struck = true;
+        }
+        struck |= StrikePeople(a, b, radius, damage);
+        struck |= StrikeCars(a, b, radius, damage);
+        return struck;
+    }
+}

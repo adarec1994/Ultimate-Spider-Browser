@@ -8,11 +8,28 @@
 #include "../../source/world/Lego.cpp"
 
 struct Binding { uint32_t pack, pcm, name, offset; };
-using Placement = int (*)(int, uint32_t, uint32_t, int, const float*, int, int, int);
+struct EntityFile { uint32_t pack, hash, offset, size; };
+using Placement = int (*)(int, uint32_t, uint32_t, int, const float*, const float*, int, int, int, int);
 
-extern "C" __declspec(dllexport) int usm_placements_v2(
-    const Binding* index, int count, const uint8_t* data, int length,
-    Placement place) noexcept try {
+static std::vector<uint8_t> PlacedFile(const std::vector<uint8_t>& block, const SceneEntityMashRecord& rec,
+    uint32_t pack, const EntityFile* files, int count, const uint8_t* data, std::array<float, 16>& pose) {
+    const size_t object = rec.mashStart + (rec.mashStart == rec.sharedMashStart ? 16 : 0);
+    const size_t key = rec.sharedMashStart + ReadU32LE(block, rec.sharedMashStart + 8) + 16;
+    if (GetSceneEntityClassId(block, rec) != 6 || object + 272 > block.size() ||
+        key + 8 > rec.sharedMashStart + rec.sharedMashSize || ReadU32LE(block, key + 4) != 4) return {};
+    memcpy(pose.data(), block.data() + object + 208, 64);
+    if (!IsValidPlacementMatrix(pose.data())) return {};
+    const EntityFile* found = nullptr;
+    for (int i = 0; i < count; ++i) {
+        if (files[i].hash != ReadU32LE(block, key)) continue;
+        if (!found || files[i].pack == pack) found = &files[i];
+    }
+    return found ? std::vector<uint8_t>(data + found->offset, data + found->offset + found->size) : std::vector<uint8_t>{};
+}
+
+extern "C" __declspec(dllexport) int usm_placements_v5(
+    const Binding* index, int count, const EntityFile* files, int fileCount,
+    const uint8_t* data, int length, Placement place) noexcept try {
     std::map<uint32_t, PCMModelRef> models;
     std::map<uint32_t, MeshLocationBinding> global;
     std::map<uint32_t, std::map<uint32_t, MeshLocationBinding>> local;
@@ -40,6 +57,7 @@ extern "C" __declspec(dllexport) int usm_placements_v2(
         for (const auto& rec : FindSceneEntityMashRecords(block)) {
             if (rec.mashStart + 0x44 > block.size()) continue;
             int object = 0, bytes = 0, soundTable = 0;
+            const int record = static_cast<int>(pos - size + rec.mashStart + (rec.mashStart == rec.sharedMashStart ? 16 : 0));
             if (rec.sharedMashSize >= 16 && (ReadU16LE(block, rec.sharedMashStart + 14) & 8)) {
                 size_t end = ReadU32LE(block, rec.sharedMashStart + 8);
                 size_t skip = rec.sharedMashStart == rec.mashStart ? 16 : 0;
@@ -51,11 +69,20 @@ extern "C" __declspec(dllexport) int usm_placements_v2(
                 }
             }
             std::vector<SceneMemberPlacement> members;
+            std::array<float, 16> pose{};
+            if (auto file = PlacedFile(block, rec, pack, files, fileCount, data, pose); file.size() > 16) {
+                BuildConglomerateMemberPlacements(file, {0, file.size(), 0, file.size()}, bindings, models, members);
+                for (const auto& part : members) {
+                    if (!place(pack, part.meshRef.pcmHash, part.meshRef.meshOffsetInPcm,
+                               1, pose.data(), part.mount.data(), 0, 0, 0, record)) return -2;
+                }
+                continue;
+            }
             if (BuildConglomerateMemberPlacements(block, rec, bindings, models, members)
                 && !members.empty()) {
                 for (const auto& part : members) {
                     if (!place(pack, part.meshRef.pcmHash, part.meshRef.meshOffsetInPcm,
-                               1, part.matrix.data(), object, bytes, soundTable)) return -2;
+                               1, part.root.data(), part.mount.data(), object, bytes, soundTable, record)) return -2;
                 }
                 continue;
             }
@@ -63,7 +90,7 @@ extern "C" __declspec(dllexport) int usm_placements_v2(
             float matrix[16];
             if (ref.pcmHash && FindPlacementMatrixInRange(block, rec.mashStart + 0x44,
                 rec.mashStart + rec.mashSize, matrix)) {
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix, object, bytes, soundTable)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix, nullptr, object, bytes, soundTable, record)) return -2;
             }
         }
 
@@ -76,7 +103,7 @@ extern "C" __declspec(dllexport) int usm_placements_v2(
                 float yaw = rec.headingIndex * (3.14159265f / 180.f);
                 float c = std::cos(yaw), s = std::sin(yaw);
                 const float matrix[] = {c,0,s,0, 0,1,0,0, -s,0,c,0, rec.x,rec.y,rec.z,1};
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, 0, 0, 0)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, nullptr, 0, 0, 0, 0)) return -2;
             }
         }
         for (auto& b : local[pack]) bindings[b.first] = global.at(b.first);

@@ -32,7 +32,7 @@ internal sealed partial class PcmReader
         }
     }
 
-    internal void Emit(WorldBatch output, int part, int layer = 0, Vector2 range = default)
+    internal void Emit(WorldBatch output, int part, int layer = 0, Vector2 range = default, Transform3D? mount = null)
     {
         int n = Int(part + 8), table = Table(Int(part + 12), n, 8, 4096);
         string name = Name(Int(part));
@@ -42,16 +42,39 @@ internal sealed partial class PcmReader
             while (suffix > 0 && char.IsDigit(name[suffix-1])) --suffix;
             layer = suffix > 0 && name[suffix-1] == 'c' ? 1 : 0;
         }
-        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), range, _assets.Materials);
+        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), range, _assets.Materials, mount ?? Transform3D.Identity);
         for (int i = 0; i < n; ++i)
             AddSection(null, Table(Int(table + 8*i + 4), 1, 76, 1), output);
     }
+
+    internal Material? WorldMaterial(string name)
+    {
+        foreach (int key in _materials.Keys)
+            if (Name(key).Equals(name, StringComparison.OrdinalIgnoreCase)) return WorldMaterial(key);
+        return null;
+    }
+
+    internal PcmShader Shaders => _assets.Materials;
 }
 
 internal sealed class WorldBatch(int detail)
 {
-    private sealed class Surface
+    internal sealed class Surface
     {
+        public void Into(ArrayMesh mesh, Material? material)
+        {
+            using var a = new Godot.Collections.Array();
+            a.Resize((int)Mesh.ArrayType.Max);
+            a[(int)Mesh.ArrayType.Vertex] = Points.ToArray();
+            a[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
+            a[(int)Mesh.ArrayType.TexUV] = Uv.ToArray();
+            if (Centers.Count != 0) a[(int)Mesh.ArrayType.TexUV2] = Centers.ToArray();
+            a[(int)Mesh.ArrayType.Color] = Colors.ToArray();
+            a[(int)Mesh.ArrayType.Index] = Indices.ToArray();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+            if (material != null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        }
+
         public readonly List<Vector3> Points = [], Normals = [];
         public readonly List<Vector2> Uv = [], Centers = [];
         public readonly List<Color> Colors = [];
@@ -61,23 +84,31 @@ internal sealed class WorldBatch(int detail)
     private int _layer;
     private Vector3 _center;
     private Vector2 _range;
+    private Transform3D _mount = Transform3D.Identity;
 
     private PcmShader _materials = null!;
 
-    internal void Begin(int layer, Vector3 center, Vector2 range, PcmShader materials)
+    internal void Begin(int layer, Vector3 center, Vector2 range, PcmShader materials, Transform3D mount)
     {
         _materials = materials;
         _layer = layer;
         _center = center;
         _range = range;
+        _mount = mount;
     }
 
     internal void Append(Material material, Vector3[] vertices, Vector3[] normals,
-        Vector2[] uv, Color[] colors, List<int> indices)
+        Vector2[] uv, Color[] colors, List<int> indices, Vector2[]? second = null)
     {
         if (material is ShaderMaterial sm && sm.GetShaderParameter("debug_volume").AsBool()) return;
         var key = (material, _layer, _range);
         if (!_surfaces.TryGetValue(key, out var dst)) _surfaces.Add(key, dst = new());
+        if (_mount != Transform3D.Identity)
+            for (int i = 0; i < vertices.Length; ++i)
+            {
+                vertices[i] = _mount * vertices[i];
+                normals[i] = _mount.Basis * normals[i];
+            }
         int start = dst.Points.Count;
         dst.Points.AddRange(vertices);
         dst.Normals.AddRange(normals);
@@ -91,6 +122,7 @@ internal sealed class WorldBatch(int detail)
                 if (_layer == 2) uv[i].X = _center.Y;
             }
         }
+        else if (second != null) dst.Centers.AddRange(second);
         dst.Uv.AddRange(uv);
         foreach (var index in indices) dst.Indices.Add(start + index);
     }
@@ -154,6 +186,18 @@ internal sealed class WorldBatch(int detail)
         return shape;
     }
 
+    internal bool Paves
+    {
+        get
+        {
+            Aabb? all = null;
+            foreach (var ((material, _, _), surface) in _surfaces)
+                if (material.HasMeta("solid"))
+                    foreach (var point in surface.Points) all = all?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+            return all is { } box && box.Size.Y < 0.1f && MathF.Min(box.Size.X, box.Size.Z) > 15f;
+        }
+    }
+
     internal ArrayMesh? Shadows()
     {
         var vertices = new List<Vector3>();
@@ -206,10 +250,67 @@ internal sealed class WorldBatch(int detail)
         return mesh;
     }
 
-    internal IEnumerable<ArrayMesh> Finish(string label, bool? scrolling = null)
+    private static readonly string[] Known = ["shadow", "tree gate", "grass edge"];
+
+    private List<(CityAtlas.Look Look, int Layer, Vector2 Range, Surface Surface, string Name)>? _together;
+    private List<(Material Source, int Layer, Vector2 Range, Surface Surface)>? _apart;
+
+    private void Merge(bool? scrolling)
+    {
+        (_together, _apart) = ([], []);
+        var places = new List<(CityAtlas.Place Place, int Layer, Vector2 Range, Surface Surface, string Name)>();
+        foreach (var ((source, layer, range), s) in _surfaces)
+        {
+            if (scrolling.HasValue && source.HasMeta("scrolling") != scrolling.Value) continue;
+            string name = source.ResourceName.ToLowerInvariant();
+            if (layer is >= 0 and <= 3 && !name.Contains("trffc") && _materials.Placed(source) is { } place)
+                places.Add((place, layer, range, s, Array.Find(Known, name.Contains) ?? "city"));
+            else _apart.Add((source, layer, range, s));
+        }
+        foreach (var (place, layer, range, s, name) in places)
+        {
+            int at = _together.FindIndex(g => g.Layer == layer && g.Range == range && g.Name == name && g.Look == place.Look);
+            if (at < 0)
+            {
+                at = _together.Count;
+                _together.Add((place.Look, layer, range, new Surface(), name));
+            }
+            var all = _together[at].Surface;
+            int offset = all.Points.Count;
+            all.Points.AddRange(s.Points);
+            all.Normals.AddRange(s.Normals);
+            all.Uv.AddRange(s.Uv);
+            all.Colors.AddRange(s.Colors);
+            for (int i = 0; i < s.Points.Count; ++i)
+                all.Centers.Add(new Vector2(place.Row, layer is 1 or 2 ? _materials.Atlas.Center(new(s.Centers[i].X, layer == 2 ? s.Uv[i].X : 0f, s.Centers[i].Y)) : 0));
+            foreach (int index in s.Indices) all.Indices.Add(offset + index);
+        }
+    }
+
+    private IEnumerable<(Material Source, int Layer, Vector2 Range, Surface Surface, string? Name)> Merged(bool? scrolling)
+    {
+        Merge(scrolling);
+        return _together!.Select(t => ((Material)_materials.Atlas.Worn(t.Look, t.Layer, detail, t.Range), t.Layer, t.Range, t.Surface, (string?)t.Name))
+            .Concat(_apart!.Select(a => (a.Source, a.Layer, a.Range, a.Surface, (string?)null)));
+    }
+
+    internal List<(CityAtlas.Look Look, Surface Surface)> Ready(bool blended) => [.. (_together ?? []).Where(t => t.Look.Blended == blended).Select(t => (t.Look, t.Surface))];
+
+    internal ArrayMesh? Veil(string label, Vector2 range) => Build(label, _together!.Where(t => t.Look.Blended)
+        .Select(t => ((Material)_materials.Atlas.Worn(t.Look, t.Layer, detail, range), t.Layer, range, t.Surface, (string?)t.Name)), null).FirstOrDefault();
+
+    internal ArrayMesh? Rest(string label) => Build(label, _apart!.Select(a => (a.Source, a.Layer, a.Range, a.Surface, (string?)null)), null).FirstOrDefault();
+
+    internal IEnumerable<ArrayMesh> Finish(string label, bool? scrolling = null, bool merge = false)
+    {
+        if (merge) return Build(label, Merged(scrolling), scrolling);
+        return Build(label, _surfaces.Select(p => (p.Key.Source, p.Key.Layer, p.Key.Range, p.Value, (string?)null)), scrolling);
+    }
+
+    private IEnumerable<ArrayMesh> Build(string label, IEnumerable<(Material, int, Vector2, Surface, string?)> surfaces, bool? scrolling)
     {
         ArrayMesh? mesh = null;
-        foreach (var ((source, layer, range), s) in _surfaces)
+        foreach (var (source, layer, range, s, name) in surfaces)
         {
             if (scrolling.HasValue && source.HasMeta("scrolling") != scrolling.Value) continue;
             if (mesh == null)
@@ -217,28 +318,17 @@ internal sealed class WorldBatch(int detail)
                 mesh = new ArrayMesh { ResourceName = label };
                 if (scrolling == true) mesh.SetMeta("scrolling", true);
             }
-            using var a = new Godot.Collections.Array();
-            a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = s.Points.ToArray();
-            a[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
-            a[(int)Mesh.ArrayType.TexUV] = s.Uv.ToArray();
-            if (s.Centers.Count != 0) a[(int)Mesh.ArrayType.TexUV2] = s.Centers.ToArray();
-            a[(int)Mesh.ArrayType.Color] = s.Colors.ToArray();
-            a[(int)Mesh.ArrayType.Index] = s.Indices.ToArray();
             int index = mesh.GetSurfaceCount();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+            s.Into(mesh, null);
             Material material = source;
-            if (layer != 0)
+            if (name != null) { }
+            else if (layer != 0)
             {
-                var variant = (ShaderMaterial)source.Duplicate();
-                variant.SetShaderParameter("layer", layer);
-                variant.SetShaderParameter("detail", detail);
-                variant.SetShaderParameter("lod_range", range);
-                material = variant;
+                material = _materials.Variant((ShaderMaterial)source, layer, detail, range);
             }
-            _materials.Track(source, material);
+            else _materials.Track(source, material);
             mesh.SurfaceSetMaterial(index, material);
-            mesh.SurfaceSetName(index, source.ResourceName);
+            mesh.SurfaceSetName(index, name ?? source.ResourceName);
             if (index == 239)
             {
                 yield return mesh;

@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/Page.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+
+[node name="Credits" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+clip_contents = true
+theme = ExtResource("2")
+
+[node name="Lines" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2

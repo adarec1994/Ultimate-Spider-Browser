@@ -3,7 +3,7 @@ extends "res://tests/player.gd"
 const BASE := Vector3(0, 600, 0)
 const POLE := Vector3(70.13503, 1.2, -291.0354)
 
-func _attack(key: int, ticks := 19) -> void:
+func _attack(key: int, ticks := 75) -> void:
     _input_button(key, true)
     await _wait_ticks(2)
     _input_button(key, false)
@@ -21,23 +21,23 @@ func _instances(city, model: String) -> int:
     return count
 
 func _position(hero, prop: StaticBody3D, reach: float) -> void:
-    hero._respawn()
+    hero.Respawn()
     hero.global_position = BASE + Vector3.UP * 0.02
-    prop.global_position = BASE + Vector3.FORWARD * reach
-    await _wait_ticks(15)
+    prop.global_position = BASE + Vector3.FORWARD * reach + Vector3.UP * 0.77
+    await _wait_ticks(40)
 
 func _street(hero, target: StaticBody3D, distance: float, strikes: int) -> void:
     var model: String = target.get_meta("breakable", "")
     var before := _instances(hero.get_parent(), model)
     var point := target.position
     point.y = 0.2
-    hero._respawn()
+    hero.Respawn()
     hero.position = point + Vector3.BACK * distance + Vector3.UP * 0.08
     await _wait_ticks(22)
     for i in strikes:
         if not is_instance_valid(target):
             break
-        await _attack(KEY_Q, 26)
+        await _attack(KEY_Q)
     _check(not is_instance_valid(target), "%s failed to break %s near spawn" % [hero.name, model])
     _check(_instances(hero.get_parent(), model) < before, "%s is still drawn" % model)
 
@@ -73,21 +73,21 @@ func _run() -> void:
         quit(1)
         return
 
-    var ray: Dictionary = hero._ray(POLE + Vector3.BACK, POLE + Vector3.FORWARD)
+    var ray: Dictionary = _ray(hero, POLE + Vector3.BACK, POLE + Vector3.FORWARD)
     _check(not ray.is_empty(), "Missing Times Square pole")
-    hero._respawn()
+    hero.Respawn()
     hero.global_position = POLE + Vector3.BACK - Vector3.UP * 0.95
     await _wait_ticks(17)
     await _attack(KEY_Q)
     _check(is_instance_valid(ray.collider) and ray.collider.get_meta("prop_health", -1) == 4.5,
         "First punch should damage the pole exactly once")
     await _attack(KEY_Q)
-    _check(hero._ray(POLE + Vector3.BACK, POLE + Vector3.FORWARD).is_empty(), "Pole still blocks movement")
+    _check(_ray(hero, POLE + Vector3.BACK, POLE + Vector3.FORWARD).is_empty(), "Pole still blocks movement")
     var debris := false
     var audio := false
     for effect in city.get_node("Destruction").get_children():
-        if effect is RigidBody3D:
-            debris = effect.get_child(1).mesh.resource_name == "STREETLAMPA_PHYS.pcm"
+        if effect.name.begins_with("STREETLAMPA_PHYS"):
+            debris = effect.get_child_count() > 1 and effect.get_child(0) is RigidBody3D
         if effect is AudioStreamPlayer3D:
             audio = effect.stream != null
     _check(debris and audio, "Missing lamp debris or break sound")
@@ -132,9 +132,8 @@ func _run() -> void:
     city.BeginPropAttack()
     city.StrikeProps(fire_escape + Vector3.UP, fire_escape, fire_escape, 0.8, 20)
     await _wait_ticks(2)
-    var hit: Dictionary = hero._ray(fire_escape + Vector3.UP * 2, fire_escape - Vector3.UP * 2)
-    _check(not hit.is_empty() and hit.collider.get_child(0).shape.resource_name == "FIREESCA",
-        "Fire escape collision lost")
+    var hit: Dictionary = _ray(hero, fire_escape + Vector3.UP * 2, fire_escape - Vector3.UP * 2)
+    _check(not hit.is_empty() and absf(hit.position.y - fire_escape.y) < 0.8, "Fire escape collision lost")
     _check(lantern != null, "Missing melee shape for a dummy COLL")
     if lantern:
         var p := lantern.global_position

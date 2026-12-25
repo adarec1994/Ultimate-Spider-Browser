@@ -1,0 +1,201 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/OptionsList.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="PackedScene" path="res://ui/OptionRow.tscn" id="3"]
+
+[node name="OptionsList" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 500.0
+offset_bottom = 275.0
+mouse_filter = 2
+script = ExtResource("1")
+clip_contents = true
+theme = ExtResource("2")
+
+[node name="Pages" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 275
+mouse_filter = 2
+
+[node name="Highlight" type="ColorRect" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 25
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+
+[node name="Top" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 100
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Sound" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Sound"
+Caption = "SOUND"
+
+[node name="Display" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Display"
+Caption = "DISPLAY"
+
+[node name="Graphics" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Graphics"
+Caption = "GRAPHICS"
+
+[node name="Back" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Sound" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 75
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Music" parent="Pages/Sound" instance=ExtResource("3")]
+layout_mode = 2
+Option = "music"
+Caption = "MUSIC"
+
+[node name="Effects" parent="Pages/Sound" instance=ExtResource("3")]
+layout_mode = 2
+Option = "effects"
+Caption = "SOUND EFFECTS"
+
+[node name="Back" parent="Pages/Sound" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Display" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 200
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Mode" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "mode"
+Caption = "DISPLAY MODE"
+
+[node name="Resolution" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "resolution"
+Caption = "RESOLUTION"
+
+[node name="Apply" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "apply"
+Caption = "APPLY DISPLAY"
+
+[node name="Hdr" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "hdr"
+Caption = "HDR OUTPUT"
+
+[node name="VSync" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "vsync"
+Caption = "VSYNC"
+
+[node name="FrameLimit" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "frame_limit"
+Caption = "FRAME LIMIT"
+
+[node name="ShowFps" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "show_fps"
+Caption = "SHOW FPS"
+
+[node name="Back" parent="Pages/Display" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Graphics" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 275
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Renderer" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "renderer"
+Caption = "RENDERER"
+
+[node name="RenderDistance" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "render_distance"
+Caption = "RENDER DISTANCE"
+
+[node name="RenderScale" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "render_scale"
+Caption = "RENDER SCALE"
+
+[node name="AntiAliasing" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "anti_aliasing"
+Caption = "ANTI-ALIASING"
+
+[node name="Msaa" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "msaa"
+Caption = "MSAA"
+
+[node name="AmbientOcclusion" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "ambient_occlusion"
+Caption = "AMBIENT OCCLUSION"
+
+[node name="Pbr" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pbr"
+Caption = "PBR TEXTURES"
+
+[node name="Shadows" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "shadows"
+Caption = "SHADOWS"
+
+[node name="Bloom" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "bloom"
+Caption = "BLOOM"
+
+[node name="TextureFilter" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "texture_filter"
+Caption = "TEXTURE FILTER"
+
+[node name="Back" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"

@@ -15,78 +15,110 @@ internal sealed class WorldIndex
     internal readonly List<(string Zone, PcmReader Pcm)> Regions = [], Interiors = [];
     internal readonly Dictionary<string, PcmReader> Shared = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<uint, (PcmReader Pcm, int Part)> Landmarks = [];
-    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible), List<Transform3D>> Props = [];
-    internal readonly record struct DamageSource(int Id, float Health, float Modifier, uint Debris, uint Sound);
-    internal readonly Dictionary<(string Model, Transform3D Pose), DamageSource> Damage = [];
+    internal sealed record Look(string District, int Variant);
+    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible, Transform3D Mount, Look? Look), List<Transform3D>> Props = [];
+    internal readonly record struct Piece(PcmReader Pcm, int Part, Transform3D Pose, Transform3D Mount, bool Visible, Look? Look);
+    internal readonly Dictionary<uint, List<Piece>> Named = [];
+    internal readonly List<(uint Name, Transform3D Pose, Look? Look)> Marks = [];
+    internal readonly record struct DamageSource(int Id, float Health, float Modifier, uint Debris, uint Sound, uint Flags = 0, uint Script = 0, Debris.Burst Burst = default);
+    internal readonly Dictionary<(string Model, Transform3D Pose, Look? Look), DamageSource> Damage = [];
     internal GameEntry? LowLods;
     internal readonly List<string> Packs = [];
+    private readonly List<Look?> _looks = [];
+    internal Look? LookOf(string pack) => Packs.IndexOf(pack) is var i and >= 0 ? _looks[i] : null;
     private readonly Dictionary<(int, uint), PcmReader> _local = [];
     private readonly Dictionary<uint, PcmReader> _global = [];
     private readonly List<uint> _bindings = [];
-    private readonly List<(int Pack, GameEntry Scene)> _blocks = [];
+    private readonly List<(int Pack, GameEntry Scene)> _blocks = [], _files = [];
+    private readonly HashSet<uint> _scripts = [];
+    internal IEnumerable<GameEntry> Scenes => _blocks.Select(b => b.Scene);
+    internal IEnumerable<string> SceneOwners => _blocks.Select(b => Packs[b.Pack]);
+    internal IEnumerable<bool> FirstLooks => _blocks.Select(b => _looks[b.Pack] is not { Variant: > 0 });
     internal readonly int[] Counts = new int[3];
 
-    internal IEnumerable<float> Scan(GameAssets assets, int version)
+    internal IEnumerable<float> Scan(GameAssets assets, int version, bool everyLook = false)
     {
         var packs = assets.Resources.GroupBy(e => e.Source)
             .ToDictionary(g => Path.GetFileNameWithoutExtension(g.Key).ToUpperInvariant(), g => g);
         var selected = packs.Where(pair => pair.Key == Arena || Regex.IsMatch(pair.Key, @"^[A-Z]{2}(_INT_[A-Z])?$"))
             .OrderBy(pair => pair.Key == Arena ? 0 : 1).ToArray();
-        foreach (var (stem, entries) in selected)
+        int done = 0;
+        foreach (var (stem, _) in selected)
         {
-            string name = stem;
-            if (version > 0 && packs.ContainsKey(stem + "_V" + version)) name += "_V" + version;
-            int pack = Packs.Count;
-            Packs.Add(name);
-            foreach (var entry in name == stem ? entries : packs[name])
+            int[] looks = everyLook ? [.. Enumerable.Range(0, 3).Where(v => v == 0 || packs.ContainsKey($"{stem}_V{v}"))]
+                : [version > 0 && packs.ContainsKey($"{stem}_V{version}") ? version : 0];
+            foreach (int variant in looks)
             {
-                if (entry.Type == 10) _blocks.Add((pack, entry));
-                if (entry.Type == 40 && stem == Arena) LowLods = entry;
-                if (entry.Type != 21) continue;
-                string key = Path.GetFileNameWithoutExtension(entry.Name).ToUpperInvariant();
-                var reader = new PcmReader(entry, assets, true);
-                if (reader.WorldParts.Count == 0) continue;
-                if (stem == Arena)
+                string name = variant == 0 ? stem : $"{stem}_V{variant}";
+                int pack = Packs.Count;
+                Packs.Add(name);
+                _looks.Add(looks.Length > 1 ? new Look(stem, variant) : null);
+                foreach (var entry in packs[name])
                 {
-                    Shared[key] = reader;
-                    if (key.EndsWith("_LOD"))
+                    if (entry.Type == 10) _blocks.Add((pack, entry));
+                    if (entry.Type == 4) _files.Add((pack, entry));
+                    if (entry.Type == 40 && stem == Arena) LowLods = entry;
+                    if (entry.Type == 15 && stem == Arena) _scripts.Add(entry.Hash);
+                    if (entry.Type != 21) continue;
+                    string key = Path.GetFileNameWithoutExtension(entry.Name).ToUpperInvariant();
+                    var reader = new PcmReader(entry, assets, true);
+                    if (reader.WorldParts.Count == 0) continue;
+                    if (stem == Arena)
                     {
-                        foreach (int part in reader.WorldParts)
-                            Landmarks[reader.MeshHash(part)] = (reader, part);
+                        Shared[key] = reader;
+                        if (key.EndsWith("_LOD"))
+                        {
+                            foreach (int part in reader.WorldParts)
+                                Landmarks[reader.MeshHash(part)] = (reader, part);
+                            continue;
+                        }
+                    }
+                    else if (key == name + "C" || key == name + "R")
+                    {
+                        (stem.Contains("_INT_") ? Interiors : Regions).Add((name, reader));
                         continue;
                     }
-                }
-                else if (key == name + "C" || key == name + "R")
-                {
-                    (stem.Contains("_INT_") ? Interiors : Regions).Add((name, reader));
-                    continue;
-                }
-                _global.TryAdd(entry.Hash, reader);
-                _local[(pack, entry.Hash)] = reader;
-                foreach (int part in reader.WorldParts)
-                {
-                    _bindings.Add((uint)pack);
-                    _bindings.Add(entry.Hash);
-                    _bindings.Add(reader.MeshHash(part));
-                    _bindings.Add((uint)part);
+                    _global.TryAdd(entry.Hash, reader);
+                    _local[(pack, entry.Hash)] = reader;
+                    foreach (int part in reader.WorldParts)
+                    {
+                        _bindings.Add((uint)pack);
+                        _bindings.Add(entry.Hash);
+                        _bindings.Add(reader.MeshHash(part));
+                        _bindings.Add((uint)part);
+                    }
                 }
             }
-            yield return (float)Packs.Count / selected.Length;
+            yield return (float)++done / selected.Length;
         }
         if (Regions.Count == 0 || LowLods == null)
             throw new InvalidDataException("Missing CITY_ARENA low LODs or city districts.");
     }
 
+    internal PcmReader? Model(string pack, string name)
+    {
+        uint hash = GameAssets.Hash(name);
+        return _local.GetValueOrDefault((Packs.IndexOf(pack), hash)) ?? _global.GetValueOrDefault(hash);
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Placement(int pack, uint pcm, int offset, int kind, IntPtr transform, int entity, int bytes, int soundTable);
+    private delegate int Placement(int pack, uint pcm, int offset, int kind, IntPtr transform, IntPtr mount, int entity, int bytes, int soundTable, int record);
 
     [DllImport("SpiderWorld", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int usm_placements_v2(uint[] bindings, int count, byte[] data, int length, Placement place);
+    private static extern int usm_placements_v5(uint[] bindings, int count, uint[] files, int fileCount, byte[] data, int length, Placement place);
 
     private static Transform3D ReadPose(ReadOnlySpan<float> m) => GameSpace.ToGodot(new Transform3D(
         new(m[0], m[1], m[2]), new(m[4], m[5], m[6]), new(m[8], m[9], m[10]), new(m[12], m[13], m[14])));
 
-    private static void IndexHiddenColliders(int pack, byte[] data,
+    private readonly Dictionary<uint, uint> _collisionFlags = [];
+
+    internal uint CameraLayer(uint mesh)
+    {
+        uint flags = _collisionFlags.GetValueOrDefault(mesh);
+        return (flags & 0x10) == 0 ? 0 : (flags & 0x100) != 0 ? BoxWorld.SeeThrough : BoxWorld.Camera;
+    }
+
+    private void IndexColliders(int pack, byte[] data,
         HashSet<(int Pack, uint Mesh, Transform3D Pose)> hidden)
     {
         const uint entityTag = 0x7ACE5BAD;
@@ -102,11 +134,24 @@ internal sealed class WorldIndex
             {
                 if (p > data.Length - 364 || Word(p + 356) != 24 || Word(p + 352) != Word(p + 360)) continue;
                 meshes[template] = Word(p + 352);
+                _collisionFlags[Word(p + 352)] = Word(p + 268);
             }
             else if (type != 0x90) continue;
             if ((Word(p + 4) & visible) != 0 || !meshes.TryGetValue(template, out uint mesh)) continue;
             var pose = ReadPose(MemoryMarshal.Cast<byte, float>(data.AsSpan(p + 192, 64)));
             hidden.Add((pack, mesh, pose));
+        }
+    }
+
+    private void IndexMarks(int pack, byte[] data)
+    {
+        const uint entityTag = 0x7ACE5BAD, plain = 0x340;
+        for (int p = 0; p <= data.Length - 176; p += 16)
+        {
+            uint Word(int offset) => BitConverter.ToUInt32(data, p + offset);
+            if (Word(0) != entityTag || (Word(8) & 0xFFFFFFF) != plain || (Word(4) & ~0x80u) != 0x200 || Word(16) == 0 || BitConverter.ToSingle(data, p + 172) != 1f) continue;
+            var pose = ReadPose(MemoryMarshal.Cast<byte, float>(data.AsSpan(p + 112, 64)));
+            if (pose.IsFinite()) Marks.Add((Word(16), pose, _looks[pack]));
         }
     }
 
@@ -118,16 +163,26 @@ internal sealed class WorldIndex
         foreach (var (pack, entry) in _blocks)
         {
             byte[] bytes = entry.ReadBytes(32 * 1024 * 1024);
-            IndexHiddenColliders(pack, bytes, hidden);
+            IndexColliders(pack, bytes, hidden);
+            IndexMarks(pack, bytes);
             writer.Write(pack);
             writer.Write(bytes.Length);
+            writer.Write(bytes);
+        }
+        int blocks = checked((int)stream.Length);
+        var files = new List<uint>();
+        foreach (var (pack, entry) in _files)
+        {
+            byte[] bytes = entry.ReadBytes(1024 * 1024);
+            IndexColliders(pack, bytes, []);
+            files.AddRange([(uint)pack, entry.Hash, (uint)stream.Length, (uint)bytes.Length]);
             writer.Write(bytes);
         }
 
         float[] v = new float[16];
         Exception? error = null;
         var data = stream.GetBuffer();
-        int Record(int pack, uint hash, int part, int kind, IntPtr matrix, int entity, int bytes, int soundTable)
+        int Record(int pack, uint hash, int part, int kind, IntPtr matrix, IntPtr member, int entity, int bytes, int soundTable, int record)
         {
             try
             {
@@ -138,7 +193,15 @@ internal sealed class WorldIndex
                 Marshal.Copy(matrix, v, 0, 16);
                 var pose = ReadPose(v);
                 if (!pose.IsFinite()) return 1;
-                bool visible = kind != 0 || !hidden.Contains((pack, pcm.MeshHash(part), pose));
+                var mount = Transform3D.Identity;
+                if (member != IntPtr.Zero)
+                {
+                    Marshal.Copy(member, v, 0, 16);
+                    mount = ReadPose(v);
+                    if (mount.IsEqualApprox(Transform3D.Identity)) mount = Transform3D.Identity;
+                }
+                bool visible = kind != 0 || !hidden.Contains((pack, pcm.MeshHash(part), pose)) && (record == 0 || (BitConverter.ToUInt32(data, record + 4) & 0x200) != 0);
+                var look = _looks[pack];
                 if (visible && bytes >= 600 && entity > 0 && entity <= stream.Length - bytes)
                 {
                     int damage = entity + bytes - 600;
@@ -159,10 +222,18 @@ internal sealed class WorldIndex
                             else if (BitConverter.ToUInt32(data, soundTable + 108) == 20)
                                 sound = BitConverter.ToUInt32(data, soundTable + 120);
                         }
-                        Damage[(name, pose)] = new(entity, hp, mod, debris, sound);
+                        uint script = 0;
+                        for (int at = entity + bytes; script == 0 && at <= Math.Min(entity + bytes + 160, stream.Length - 4); at += 4)
+                            if (_scripts.Contains(BitConverter.ToUInt32(data, at))) script = BitConverter.ToUInt32(data, at);
+                        Damage[(name, pose, look)] = new(entity, hp, mod, debris, sound, flags, script, Models.Debris.Burst.Read(data, damage));
                     }
                 }
-                var key = (pcm, part, kind, visible);
+                if (record > 0 && BitConverter.ToUInt32(data, record + 16) is var named and not 0)
+                {
+                    if (!Named.TryGetValue(named, out var pieces)) Named[named] = pieces = [];
+                    pieces.Add(new Piece(pcm, part, pose, mount, visible, look));
+                }
+                var key = (pcm, part, kind, visible, mount, look);
                 if (!Props.TryGetValue(key, out var instances)) Props[key] = instances = [];
                 instances.Add(pose);
                 Counts[kind]++;
@@ -171,8 +242,8 @@ internal sealed class WorldIndex
             catch (Exception e) { error = e; return 0; }
         }
 
-        int count = usm_placements_v2(_bindings.ToArray(), _bindings.Count / 4,
-            data, checked((int)stream.Length), Record);
+        int count = usm_placements_v5(_bindings.ToArray(), _bindings.Count / 4,
+            files.ToArray(), files.Count / 4, data, blocks, Record);
         if (error != null) throw error;
         if (count != _blocks.Count) throw new InvalidDataException("Could not read city scene placements.");
     }

@@ -1,0 +1,740 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/SlotPage.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+
+[sub_resource type="Animation" id="pick"]
+resource_name = "pick"
+length = 0.1667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Highlight/OptionsBoxHiliteA:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(165, 259), Vector2(164, 259), Vector2(165, 259)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Highlight/OptionsBoxHiliteA:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.1, 1.1), Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Highlight/OptionsBoxHiliteA:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Highlight/OptionsBoxHiliteB:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(167, 261), Vector2(166, 261), Vector2(167, 261)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Highlight/OptionsBoxHiliteB:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.1, 1.1), Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Highlight/OptionsBoxHiliteB:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Pick_library"]
+_data = {
+&"pick": SubResource("pick")
+}
+
+[sub_resource type="Animation" id="logo"]
+resource_name = "logo"
+length = 0.4667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("LogoMedium:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(44, 20.5)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("LogoMedium:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.1667, 0.2, 0.4667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.25, 0.25), Vector2(1.25, 1.25), Vector2(0.8, 0.8), Vector2(1, 1), Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("LogoMedium:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.2333, 0.2667, 0.3, 0.3333, 0.3667, 0.4, 0.4333, 0.4667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="open"]
+resource_name = "open"
+length = 0.6667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("TextboxGradient:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667, 0.6667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(170, 527), Vector2(170, 421.4), Vector2(170, 227), Vector2(170, 227)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("TextboxGradient:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("TextboxGradient:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("TextboxOutline:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667, 0.6667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(168, 525), Vector2(168, 419.4), Vector2(168, 225), Vector2(168, 225)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("TextboxOutline:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("TextboxOutline:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("TextboxFrame:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667, 0.6667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(163, 520), Vector2(163, 414.4), Vector2(163, 220), Vector2(163, 220)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("TextboxFrame:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("TextboxFrame:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("TextboxSpider:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(233.7283, 295.0363)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("TextboxSpider:scale")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("TextboxSpider:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.3667, 0.4, 0.4333, 0.4667, 0.5, 0.5333, 0.5667, 0.6, 0.6333, 0.6667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Header:position")
+tracks/12/interp = 1
+tracks/12/loop_wrap = false
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(660, 187.0004), Vector2(608, 187.0004), Vector2(484, 187.0004), Vector2(336, 187.0004), Vector2(212, 187.0004), Vector2(160, 187.0004)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Header:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = false
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("Header:modulate")
+tracks/14/interp = 1
+tracks/14/loop_wrap = false
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("Rows/Row1:position")
+tracks/15/interp = 1
+tracks/15/loop_wrap = false
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(798, 246.0004), Vector2(798, 246.0004), Vector2(580.464, 246.0004), Vector2(180, 246.0004)]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("Rows/Row1:scale")
+tracks/16/interp = 1
+tracks/16/loop_wrap = false
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("Rows/Row1:modulate")
+tracks/17/interp = 1
+tracks/17/loop_wrap = false
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("Rows/Row2:position")
+tracks/18/interp = 1
+tracks/18/loop_wrap = false
+tracks/18/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(798, 276.0004), Vector2(798, 276.0004), Vector2(580.464, 276.0004), Vector2(180, 276.0004)]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("Rows/Row2:scale")
+tracks/19/interp = 1
+tracks/19/loop_wrap = false
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Rows/Row2:modulate")
+tracks/20/interp = 1
+tracks/20/loop_wrap = false
+tracks/20/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Rows/Row3:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = false
+tracks/21/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(798, 306.0004), Vector2(798, 306.0004), Vector2(580.464, 306.0004), Vector2(180, 306.0004)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Rows/Row3:scale")
+tracks/22/interp = 1
+tracks/22/loop_wrap = false
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Rows/Row3:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = false
+tracks/23/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("Stamps/Stamp1:position")
+tracks/24/interp = 1
+tracks/24/loop_wrap = false
+tracks/24/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(930, 246.0004), Vector2(930, 246.0004), Vector2(704.72, 246.0004), Vector2(290, 246.0004)]
+}
+tracks/25/type = "value"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("Stamps/Stamp1:scale")
+tracks/25/interp = 1
+tracks/25/loop_wrap = false
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/26/type = "value"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("Stamps/Stamp1:modulate")
+tracks/26/interp = 1
+tracks/26/loop_wrap = false
+tracks/26/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/27/type = "value"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("Stamps/Stamp2:position")
+tracks/27/interp = 1
+tracks/27/loop_wrap = false
+tracks/27/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(930, 276.0004), Vector2(930, 276.0004), Vector2(704.72, 276.0004), Vector2(290, 276.0004)]
+}
+tracks/28/type = "value"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("Stamps/Stamp2:scale")
+tracks/28/interp = 1
+tracks/28/loop_wrap = false
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/29/type = "value"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("Stamps/Stamp2:modulate")
+tracks/29/interp = 1
+tracks/29/loop_wrap = false
+tracks/29/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/30/type = "value"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("Stamps/Stamp3:position")
+tracks/30/interp = 1
+tracks/30/loop_wrap = false
+tracks/30/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(930, 306.0004), Vector2(930, 306.0004), Vector2(704.72, 306.0004), Vector2(290, 306.0004)]
+}
+tracks/31/type = "value"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("Stamps/Stamp3:scale")
+tracks/31/interp = 1
+tracks/31/loop_wrap = false
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/32/type = "value"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("Stamps/Stamp3:modulate")
+tracks/32/interp = 1
+tracks/32/loop_wrap = false
+tracks/32/keys = {
+"times": PackedFloat32Array(0, 0.1333, 0.1667, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Open_library"]
+_data = {
+&"open": SubResource("open")
+}
+
+[sub_resource type="AnimationLibrary" id="Logo_library"]
+_data = {
+&"open": SubResource("logo")
+}
+
+[node name="LoadPage" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="TextboxSpider" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 228.4911
+offset_top = 205.995
+offset_right = 575.0344
+offset_bottom = 259.9224
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "spider_knockout"
+pivot_offset = Vector2(173.2717, 26.9637)
+
+[node name="TextboxFrame" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 153
+offset_top = 210
+offset_right = 607
+offset_bottom = 430
+mouse_filter = 2
+color = Color(0.7961, 0.7961, 0.7961, 1)
+pivot_offset = Vector2(227, 110)
+
+[node name="TextboxOutline" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 158
+offset_top = 215
+offset_right = 602
+offset_bottom = 425
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(222, 105)
+
+[node name="TextboxGradient" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 160
+offset_top = 217
+offset_right = 600
+offset_bottom = 423
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_textbox_gradient"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(220, 103)
+
+[node name="LogoMedium" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 44
+offset_top = 20.5
+offset_right = 335
+offset_bottom = 264.5
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_logo_main"
+Part = Rect2(0.0019, 0.6172, 0.4551, 0.3808)
+pivot_offset = Vector2(145.5, 122)
+
+[node name="Header" type="Label" parent="."]
+layout_mode = 0
+offset_left = 160
+offset_top = 187
+offset_right = 560
+offset_bottom = 223
+mouse_filter = 2
+text = "LOAD GAME"
+pivot_offset = Vector2(0, 18)
+theme_type_variation = &"Title"
+vertical_alignment = 1
+
+[node name="Highlight" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="OptionsBoxHiliteA" type="ColorRect" parent="Highlight"]
+layout_mode = 0
+offset_left = 170
+offset_top = 259
+offset_right = 600
+offset_bottom = 289
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(215, 15)
+
+[node name="OptionsBoxHiliteB" type="ColorRect" parent="Highlight"]
+layout_mode = 0
+offset_left = 172
+offset_top = 261
+offset_right = 598
+offset_bottom = 287
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(213, 13)
+
+[node name="Pick" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Pick_library")
+
+[node name="Rows" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Stamps" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+
+[node name="Row1" type="Label" parent="Rows"]
+layout_mode = 0
+offset_left = 180
+offset_top = 246
+offset_right = 590
+offset_bottom = 282
+mouse_filter = 2
+text = "1. SPIDEY"
+pivot_offset = Vector2(0, 18)
+vertical_alignment = 1
+
+[node name="Stamp1" type="Label" parent="Stamps"]
+layout_mode = 0
+offset_left = 290
+offset_top = 246
+offset_right = 590
+offset_bottom = 282
+mouse_filter = 2
+text = "-- --- ---- - --:--:--"
+pivot_offset = Vector2(300, 18)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row2" type="Label" parent="Rows"]
+layout_mode = 0
+offset_left = 180
+offset_top = 276
+offset_right = 590
+offset_bottom = 312
+mouse_filter = 2
+text = "2. SPIDEY"
+pivot_offset = Vector2(0, 18)
+vertical_alignment = 1
+
+[node name="Stamp2" type="Label" parent="Stamps"]
+layout_mode = 0
+offset_left = 290
+offset_top = 276
+offset_right = 590
+offset_bottom = 312
+mouse_filter = 2
+text = "-- --- ---- - --:--:--"
+pivot_offset = Vector2(300, 18)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Row3" type="Label" parent="Rows"]
+layout_mode = 0
+offset_left = 180
+offset_top = 306
+offset_right = 590
+offset_bottom = 342
+mouse_filter = 2
+text = "3. SPIDEY"
+pivot_offset = Vector2(0, 18)
+vertical_alignment = 1
+
+[node name="Stamp3" type="Label" parent="Stamps"]
+layout_mode = 0
+offset_left = 290
+offset_top = 306
+offset_right = 590
+offset_bottom = 342
+mouse_filter = 2
+text = "-- --- ---- - --:--:--"
+pivot_offset = Vector2(300, 18)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Open" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Open_library")
+
+[node name="Logo" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Logo_library")

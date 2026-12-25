@@ -4,8 +4,10 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="src/Models/CityPatches.bin" LogicalName="CityPatches.bin" />
     <NalSources Include="native/NalBridge.cpp;native/*.h;../source/nal/*.h;../source/core/Helpers.h" />
     <WorldSources Include="native/WorldBridge.cpp;../source/world/*.cpp;../source/core/Helpers.h" />
   </ItemGroup>

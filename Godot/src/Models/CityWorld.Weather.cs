@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 
 namespace SpiderBrowser.Models;
 
@@ -38,8 +39,19 @@ public partial class CityWorld
             _layers.Add(root);
             _rain = new CityRain(root, _cityAssets);
         }
-        _rain.Follow(camera.GlobalPosition, BuildCollision ? GetWorld3D().DirectSpaceState : null);
+        _rain.Follow(Story?.Eye ?? camera.GlobalPosition, BuildCollision ? GetWorld3D().DirectSpaceState : null);
         _rain.Visible = true;
+    }
+
+    internal void RainAt(Vector3 eye)
+    {
+        if (_rain is { Visible: true }) _rain.Follow(eye, BuildCollision ? GetWorld3D().DirectSpaceState : null);
+    }
+
+    internal void LookDown(bool on)
+    {
+        _cityAssets?.Materials.Clear(on);
+        _sea?.SetShaderParameter("clear_air", on ? 1f : 0f);
     }
 
     private void BuildSkies(WorldIndex world, GameAssets assets)
@@ -54,8 +66,10 @@ public partial class CityWorld
             root.AddChild(dome);
             _domes[i] = dome;
             AddGeometry(dome, world.Shared[key], key, 0);
+            foreach (var part in dome.FindChildren("*", nameof(VisualInstance3D), true, false).Cast<VisualInstance3D>()) part.Layers = Scenes.ScenePage.Sky;
         }
         assets.Materials.Sky = selected;
+        if (!Engine.IsEditorHint()) RenderingServer.SetDefaultClearColor(assets.Materials.Void);
     }
 
     private void UpdateWeather(double delta)
@@ -68,6 +82,7 @@ public partial class CityWorld
             materials.ChangeSky(_cityAssets, Sky, _street, _upper);
             for (int i = 0; i < Times.Length; ++i) _domes[i].Visible = Times[i] == Sky;
             if (_sea != null) _ocean?.UpdateOceanSky(_sea);
+            if (!Engine.IsEditorHint()) RenderingServer.SetDefaultClearColor(materials.Void);
             _textureFrame = -1;
         }
         int frame = (int)(_clock * 30);

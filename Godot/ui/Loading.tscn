@@ -1,0 +1,228 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/LoadingPage.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+
+[sub_resource type="Animation" id="slide"]
+resource_name = "slide"
+length = 0.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("LoadingBar02:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.4, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(358, 428), Vector2(358, 428), Vector2(132.72, 428), Vector2(-282, 428)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("LoadingBar02:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("LoadingBar02:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("LoadingBarGauge:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.4, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(358, 428), Vector2(358, 428), Vector2(132.72, 428), Vector2(-282, 428)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("LoadingBarGauge:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("LoadingBarGauge:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("LoadingBar01:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.4, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(356, 426), Vector2(356, 426), Vector2(130.72, 426), Vector2(-284, 426)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("LoadingBar01:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("LoadingBar01:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Text:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.1667, 0.2333, 0.3333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(50, 300.0004), Vector2(50, 280.0004), Vector2(50, 300.0004), Vector2(50, 300.0004), Vector2(-175.28, 300.0004), Vector2(-590, 300.0004)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Text:scale")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Text:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Slide_library"]
+_data = {
+&"slide": SubResource("slide")
+}
+
+[node name="Loading" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="LogoMain" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 143
+offset_top = 53
+offset_right = 501
+offset_bottom = 368
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_logo_main"
+Part = Rect2(0.002, 0.002, 0.6992, 0.6152)
+pivot_offset = Vector2(179, 157.5)
+
+[node name="LoadingBar01" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 356
+offset_top = 426
+offset_right = 560
+offset_bottom = 436
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(102, 5)
+
+[node name="LoadingBar02" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 358
+offset_top = 428
+offset_right = 558
+offset_bottom = 434
+mouse_filter = 2
+color = Color(0.0863, 0.2431, 0.2392, 1)
+pivot_offset = Vector2(100, 3)
+
+[node name="LoadingBarGauge" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 358
+offset_top = 428
+offset_right = 558
+offset_bottom = 434
+mouse_filter = 2
+color = Color(0.549, 0, 0, 1)
+pivot_offset = Vector2(100, 3)
+
+[node name="Text" type="Label" parent="."]
+layout_mode = 0
+offset_left = 50
+offset_top = 300
+offset_right = 559
+offset_bottom = 420
+mouse_filter = 2
+text = "LOADING..."
+pivot_offset = Vector2(509, 120)
+theme_override_constants/line_spacing = -4
+horizontal_alignment = 2
+vertical_alignment = 2
+autowrap_mode = 2
+self_modulate = Color(0.7059, 0.1569, 0.1569, 1)
+
+[node name="Slide" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Slide_library")

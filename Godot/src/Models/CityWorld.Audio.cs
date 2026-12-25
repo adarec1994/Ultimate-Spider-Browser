@@ -23,7 +23,8 @@ public partial class CityWorld
         {
             var clip = MenuAudio.Read(mount, bank, sample, true);
             if (clip == null) return null;
-            var player = new AudioStreamPlayer { Name = name, Stream = clip, VolumeDb = -80f };
+            var player = SpiderBrowser.Story.Mixer.Join(new AudioStreamPlayer { Name = name, Stream = clip, VolumeDb = -80f, Bus = SpiderBrowser.Story.Mixer.For("AMBIENT") });
+            player.SetMeta("level", SpiderBrowser.Story.SoundBanks.Of(mount).About(sample).Volume);
             root.AddChild(player);
             return player;
         }
@@ -35,6 +36,8 @@ public partial class CityWorld
         _cityMusic = Loop("Music", "CIT_01SH01_MUS_Cityloop_1", "STREAMS_MUSIC");
         _raceMusic = Tokens == null ? null : Loop("Race", "MX_RACE_1", "STREAMS_MUSIC");
     }
+
+    internal float MusicGain => _musicGain;
 
     internal void SetCityVolume(float music, float effects)
     {
@@ -56,7 +59,7 @@ public partial class CityWorld
 
     private static void SetGain(AudioStreamPlayer? player, float gain)
     {
-        if (player != null) player.VolumeDb = Mathf.LinearToDb(Mathf.Max(gain, 0.00001f));
+        if (player != null) player.VolumeLinear = Mathf.Max(gain * player.GetMeta("level", 1f).AsSingle(), 0.00001f);
     }
 
     private void StartCityAudio()
@@ -68,6 +71,8 @@ public partial class CityWorld
             bed?.Play();
     }
 
+    internal void HearFrom(double delta) => UpdateCityAudio(delta);
+
     private void UpdateCityAudio(double delta)
     {
         if (!_audioStarted || !Loaded) return;
@@ -76,17 +81,17 @@ public partial class CityWorld
         float sky = Mathf.SmoothStep(60, 140, y);
         _rainGain = Mathf.MoveToward(_rainGain, IsRaining ? 1f : 0f, (float)delta);
         float dry = _effectsGain * (1f - 0.7f * _rainGain);
-        SetGain(_streetBed, dry * (1f - high) * 0.92f);
-        SetGain(_roofBed, dry * (high - sky) * 0.27f);
-        SetGain(_skyBed, dry * sky * 0.32f);
-        SetGain(_rainBed, _effectsGain * _rainGain * 0.7f);
+        SetGain(_streetBed, dry * (1f - high));
+        SetGain(_roofBed, dry * (high - sky));
+        SetGain(_skyBed, dry * sky);
+        SetGain(_rainBed, _effectsGain * _rainGain);
         bool racing = Tokens is { Racing: true, Finished: false } && _raceMusic != null;
         if (_raceMusic != null && racing != _raceMusic.Playing)
         {
             if (racing) _raceMusic.Play();
             else _raceMusic.Stop();
         }
-        SetGain(_raceMusic, _musicGain * 0.4f);
-        SetGain(_cityMusic, racing ? 0 : _musicGain * 0.2f);
+        SetGain(_raceMusic, _musicGain);
+        SetGain(_cityMusic, racing || Story is { Music: not "" } ? 0 : _musicGain);
     }
 }

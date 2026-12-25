@@ -19,10 +19,11 @@ internal sealed class MenuPanel
     internal readonly MenuFont Title, Body;
     internal readonly string Legal;
     internal readonly string[] Credits;
+    internal readonly GameAssets Assets;
 
     internal MenuPanel(GameMount mount)
     {
-        var assets = new GameAssets(mount) { ExpandDxt1 = true };
+        var assets = Assets = new GameAssets(mount) { ExpandDxt1 = true };
         GameEntry Resource(uint type, string name) =>
             assets.Resources.FirstOrDefault(e => e.Type == type && e.Hash == GameAssets.Hash(name))
             ?? throw new InvalidDataException("Missing menu resource " + name);
@@ -58,6 +59,7 @@ internal sealed class MenuPanel
     internal string Local(string key, string fallback) => _pc.GetValueOrDefault(key, fallback);
     internal string Text(int id)
     {
+        if (_pc.TryGetValue($"{id}", out var own)) return own.Replace("~start", "\"ENTER\"");
         int start = BitConverter.ToInt32(_strings, 8) + BitConverter.ToInt32(_strings, 16 + id * 4);
         int end = Array.IndexOf(_strings, (byte)0, start);
         return Encoding.Latin1.GetString(_strings, start, end - start);
@@ -74,6 +76,8 @@ internal sealed class PanelLayout
     }
     private record Track(int Target, bool Sprite, (float Time, Pose Value)[] Keys);
     private record Clip(float Duration, Track[] Tracks);
+    internal readonly record struct Text(Vector2 Rest, Vector2 Offset, float Scale, bool Title, int Side, int Up, float Width, float Step);
+    private readonly List<Text> _labels = [];
     private readonly List<Sprite> _sprites = [];
     private readonly List<Clip> _clips = [];
     private readonly Dictionary<int, Pose> _active = [];
@@ -130,10 +134,11 @@ internal sealed class PanelLayout
         at += 4 * labels;
         for (int i = 0; i < labels; ++i)
         {
-            at += Word(at) switch
-            {
-                0x220 => 104, 0x21f => 160, _ => throw new InvalidDataException("Invalid menu label.")
-            };
+            int kind = Word(at), anchor = bytes[at + 100];
+            if (kind is not (0x220 or 0x21f)) throw new InvalidDataException("Invalid menu label.");
+            _labels.Add(new Text(V(at + 52), V(at + 44), F(at + 60), Word(at + 24) == 4, (anchor & 0x10) != 0 ? -1 : (anchor & 0x20) != 0 ? 1 : 0,
+                (anchor & 0x40) != 0 ? -1 : (anchor & 0x80) != 0 ? 1 : 0, kind == 0x21f ? Word(at + 124) : 0f, kind == 0x21f ? F(at + 112) : 0f));
+            at += kind == 0x220 ? 104 : 160;
             Name();
         }
 
@@ -189,6 +194,18 @@ internal sealed class PanelLayout
         _active[index] = new Pose(_sprites[index].Center + Vector2.Down * offsetY, Vector2.One, 0, 1);
 
     internal void Hide(int index) => _active.Remove(index);
+
+    internal void Keep(ReadOnlySpan<int> wanted)
+    {
+        foreach (int index in _active.Keys.ToArray())
+            if (!wanted.Contains(index)) _active.Remove(index);
+    }
+
+    internal (Text Look, Vector2 At, float Alpha) Place(int id)
+    {
+        var look = _labels[id];
+        return _text.TryGetValue(id, out var pose) ? (look with { Scale = look.Scale * pose.Scale.X }, pose.Center + (look.Offset + new Vector2(0f, 1.328f)) * pose.Scale, pose.Alpha) : (look, look.Rest, 1f);
+    }
 
     internal void Move(int index, float offsetY)
     {
@@ -246,8 +263,30 @@ internal sealed class MenuFont
     }
 
     internal float Width(string text) => text.Sum(c => _glyphs.GetValueOrDefault(c)?.Advance ?? 0);
+
+    internal List<string> Lines(string text, float width)
+    {
+        var lines = new List<string>();
+        foreach (string part in text.Split("\\n"))
+        {
+            string line = "";
+            foreach (string word in part.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string longer = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && width > 0f && Width(longer) > width)
+                {
+                    lines.Add(line);
+                    longer = word;
+                }
+                line = longer;
+            }
+            lines.Add(line);
+        }
+        return lines;
+    }
+
     internal void Write(Control canvas, string text, Vector2 at, float scale, Color color,
-        bool centered = false, float maxWidth = 620)
+        bool centered = false, float maxWidth = 620, Vector2? between = null)
     {
         float width = Width(text);
         if (width <= 0) return;
@@ -256,8 +295,14 @@ internal sealed class MenuFont
         foreach (char c in text)
         {
             if (!_glyphs.TryGetValue(c, out var glyph)) continue;
-            if (c != ' ') canvas.DrawTextureRectRegion(_atlas,
-                new Rect2(at + glyph.Offset * scale, glyph.Source.Size * scale), glyph.Source, color);
+            var (place, part) = (new Rect2(at + glyph.Offset * scale, glyph.Source.Size * scale), glyph.Source);
+            if (between is { } window && part.Size.Y > 0f)
+            {
+                float top = Math.Clamp(window.X - place.Position.Y, 0f, place.Size.Y), bottom = Math.Clamp(place.End.Y - window.Y, 0f, place.Size.Y - top);
+                place = place.GrowIndividual(0f, -top, 0f, -bottom);
+                part = part.GrowIndividual(0f, -top / scale, 0f, -bottom / scale);
+            }
+            if (c != ' ' && part.Size.Y > 0.01f) canvas.DrawTextureRectRegion(_atlas, place, part, color);
             at.X += glyph.Advance * scale;
         }
     }

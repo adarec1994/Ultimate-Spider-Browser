@@ -136,7 +136,7 @@ public sealed class GameMount
 
     private static GameKind KindOf(FileSystemInfo item) =>
         item is DirectoryInfo ? GameKind.Directory :
-        Names.Equals(item.Extension, ".pcpack") ? GameKind.Pack : GameKind.File;
+        Names.Equals(item.Extension, ".pcpack") || Names.Equals(item.Extension, ".pak") ? GameKind.Pack : GameKind.File;
 
     private void ScanFolder(GameEntry folder, CancellationToken token)
     {

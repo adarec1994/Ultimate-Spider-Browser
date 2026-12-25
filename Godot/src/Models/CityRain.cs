@@ -6,29 +6,29 @@ namespace SpiderBrowser.Models;
 
 internal sealed class CityRain
 {
-    private const int Side = 19, Drops = 3;
-    private const float Cell = 2.25f, NoFloor = -10000f;
-    private readonly Node3D _root;
-    private readonly MultiMesh? _drops;
-    private readonly MultiMesh? _splashes;
-    private Vector2I? _center;
+	private const int Side = 19, Drops = 3;
+	private const float Cell = 2.25f, NoFloor = -10000f;
+	private readonly Node3D _root;
+	private readonly MultiMesh? _drops;
+	private readonly MultiMesh? _splashes;
+	private Vector2I? _center;
 
-    public bool Visible
-    {
-        get => _root.Visible;
-        set => _root.Visible = value;
-    }
+	public bool Visible
+	{
+		get => _root.Visible;
+		set => _root.Visible = value;
+	}
 
-    internal CityRain(Node3D root, GameAssets assets)
-    {
-        _root = root;
-        var entries = assets.Resources.Where(e => e.Type is 4 or 6 &&
-            (e.Hash == GameAssets.Hash("fx_rainfall") || e.Hash == GameAssets.Hash("fx_rainsplash"))).ToArray();
-        Texture2D? Texture(string name)
-        {
-            var entry = entries.FirstOrDefault(e => e.Type == 6 && e.Hash == GameAssets.Hash(name));
-            return entry == null ? null : assets.Texture(entry);
-        }
+	internal CityRain(Node3D root, GameAssets assets)
+	{
+		_root = root;
+		var entries = assets.Resources.Where(e => e.Type is 4 or 6 &&
+			(e.Hash == GameAssets.Hash("fx_rainfall") || e.Hash == GameAssets.Hash("fx_rainsplash"))).ToArray();
+		Texture2D? Texture(string name)
+		{
+			var entry = entries.FirstOrDefault(e => e.Type == 6 && e.Hash == GameAssets.Hash(name));
+			return entry == null ? null : assets.Texture(entry);
+		}
 
 		var fx = entries.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash("fx_rainfall"));
 		byte[] data = fx?.ReadPrefix(1840) ?? [];
@@ -75,33 +75,33 @@ internal sealed class CityRain
 	{
 		var center = new Vector2I(Mathf.FloorToInt(eye.X / Cell), Mathf.FloorToInt(eye.Z / Cell));
 		if (_drops == null || _center == center) return;
-        using var query = new PhysicsRayQueryParameters3D { HitBackFaces = true };
-        int radius = Side / 2;
-        for (int z = center.Y - radius; z <= center.Y + radius; ++z)
-        for (int x = center.X - radius; x <= center.X + radius; ++x)
-        {
-            if (_center is { } old && Math.Abs(x - old.X) <= radius && Math.Abs(z - old.Y) <= radius) continue;
-            int slot = Mathf.PosMod(x, Side) + Side * Mathf.PosMod(z, Side);
-            float px = (x + 0.5f) * Cell, pz = (z + 0.5f) * Cell;
-            float floor = NoFloor;
-            bool splash = false;
-            if (space != null)
-            {
-                query.From = new Vector3(px, 900, pz);
-                query.To = new Vector3(px, -100, pz);
-                using var hit = space.IntersectRay(query);
-                if (hit.Count != 0 && hit["collider"].AsGodotObject() is StaticBody3D)
-                {
-                    floor = hit["position"].AsVector3().Y;
-                    splash = hit["normal"].AsVector3().Y > 0.8f;
-                }
-            }
-            var origin = new Vector3(px, floor, pz);
-            for (int i = 0; i < Drops; ++i)
-                _drops.SetInstanceTransform(slot * Drops + i, new Transform3D(Basis.Identity, origin));
-            if (!splash) origin.Y = NoFloor;
-            _splashes?.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
-        }
-        _center = center;
-    }
+		using var query = new PhysicsRayQueryParameters3D { HitBackFaces = true };
+		int radius = Side / 2;
+		for (int z = center.Y - radius; z <= center.Y + radius; ++z)
+		for (int x = center.X - radius; x <= center.X + radius; ++x)
+		{
+			if (_center is { } old && Math.Abs(x - old.X) <= radius && Math.Abs(z - old.Y) <= radius) continue;
+			int slot = Mathf.PosMod(x, Side) + Side * Mathf.PosMod(z, Side);
+			float px = (x + 0.5f) * Cell, pz = (z + 0.5f) * Cell;
+			float floor = NoFloor;
+			bool splash = false;
+			if (space != null)
+			{
+				query.From = new Vector3(px, 900, pz);
+				query.To = new Vector3(px, -100, pz);
+				using var hit = space.IntersectRay(query);
+				if (hit.Count != 0 && hit["collider"].AsGodotObject() is StaticBody3D)
+				{
+					floor = hit["position"].AsVector3().Y;
+					splash = hit["normal"].AsVector3().Y > 0.8f;
+				}
+			}
+			var origin = new Vector3(px, floor, pz);
+			for (int i = 0; i < Drops; ++i)
+				_drops.SetInstanceTransform(slot * Drops + i, new Transform3D(Basis.Identity, origin));
+			if (!splash) origin.Y = NoFloor;
+			_splashes?.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
+		}
+		_center = center;
+	}
 }

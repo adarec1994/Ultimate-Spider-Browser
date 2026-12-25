@@ -1,0 +1,237 @@
+using Godot;
+using SpiderBrowser.Combat;
+using SpiderBrowser.Models;
+using SpiderBrowser.Story;
+using System;
+using System.Collections.Generic;
+
+namespace SpiderBrowser.Traffic;
+
+public partial class CityLife
+{
+    private sealed class Trigger
+    {
+        public required CarPerson By { get; init; }
+        public required Arm Gun { get; init; }
+        public required int Number { get; init; }
+        public required Attack Attack;
+        public float? Wait;
+        public float Rest;
+        public bool Runs;
+        public GameEffect? Flash;
+        public Speaker? Noise;
+    }
+
+    private sealed class Bullet
+    {
+        public required CarPerson By { get; init; }
+        public required Arm Gun { get; init; }
+        public required Attack Attack { get; init; }
+        public required Vector3 Way { get; init; }
+        public BulletLine? Line;
+        public Vector3 Start, Place;
+        public float Left;
+        public int Still = 2;
+    }
+
+    internal Action<CarPerson, Arm, GunMoment, object?, Vector3, Vector3>? Shows { get; set; }
+    private readonly List<Trigger> _triggers = [];
+    private readonly List<Bullet> _bullets = [];
+    private readonly List<(BulletLine Line, float Left)> _beams = [];
+    public int Bullets => _bullets.Count;
+
+    bool IBrawlWorld.Fires(Brawler who, Attack attack)
+    {
+        if (Whose(who) is not { } person) return false;
+        bool landed = false;
+        foreach (int number in attack.Arms)
+        {
+            if (number >= person.Body.Arms.Length) continue;
+            if (person.Body.Arms[number] is { Gun: true } gun) landed |= Pull(person, attack, gun, number);
+            else Launch(person, attack, person.Body.Arms[number], number);
+        }
+        return landed;
+    }
+
+    private bool Pull(CarPerson gunman, Attack attack, Arm gun, int number)
+    {
+        if (_triggers.Find(t => t.By == gunman && t.Number == number) is not { } trigger) _triggers.Add(trigger = new Trigger { By = gunman, Gun = gun, Number = number, Attack = attack });
+        trigger.Attack = attack;
+        if (trigger.Wait != null) return false;
+        if (gun.Delay <= 0f) return Shoot(trigger);
+        trigger.Wait = gun.Delay;
+        return false;
+    }
+
+    private void AdvanceGuns(float dt)
+    {
+        for (int i = _triggers.Count - 1; i >= 0; --i)
+        {
+            var trigger = _triggers[i];
+            var fight = trigger.By.Fight;
+            if (!trigger.By.Active || fight.Stance != Stance.Striking || fight.Blow is not { } attack || Array.IndexOf(attack.Arms, trigger.Number) < 0)
+            {
+                if (trigger.Runs) Ceases(trigger);
+                _triggers.RemoveAt(i);
+                continue;
+            }
+            trigger.Rest -= dt;
+            if (trigger.Wait is { } wait)
+            {
+                trigger.Wait = wait - dt;
+                if (trigger.Wait > 0f) continue;
+                trigger.Wait = null;
+                Shoot(trigger);
+            }
+            else if (trigger.Runs && trigger.Rest <= 0f) Pull(trigger.By, trigger.Attack, trigger.Gun, trigger.Number);
+        }
+        for (int i = _beams.Count - 1; i >= 0; --i)
+        {
+            _beams[i] = _beams[i] with { Left = _beams[i].Left - dt };
+            if (_beams[i].Left > 0f) continue;
+            _beams[i].Line.QueueFree();
+            _beams.RemoveAt(i);
+        }
+        for (int i = _bullets.Count - 1; i >= 0; --i)
+            if (!Travels(_bullets[i], dt))
+            {
+                _bullets[i].Line?.QueueFree();
+                _bullets.RemoveAt(i);
+            }
+    }
+
+    private bool Shoot(Trigger trigger)
+    {
+        var (gunman, gun, attack) = (trigger.By, trigger.Gun, trigger.Attack);
+        var fight = gunman.Fight;
+        var muzzle = GameSpace.ToGodot(gunman.Body.Muzzle(trigger.Number) ?? GameSpace.ToGodot(fight.Position + fight.Forward * 0.75f + Vector3.Up * 0.42f));
+        var barrel = gunman.Body.Barrel(trigger.Number) is { } along ? GameSpace.ToGodot(along) : fight.Forward;
+        var way = barrel;
+        if (((IBrawlWorld)this).FoeOf(fight) is { } foe && (foe.Position - muzzle).Normalized() is var straight &&
+            (!gun.Pointed || gun.Give > 0f && straight.Dot(barrel) > MathF.Cos(gun.Give))) way = straight;
+        if (!trigger.Runs) Begins(trigger, muzzle, barrel);
+        trigger.Runs = gun.Automatic;
+        trigger.Rest = gun.Refire;
+        bool landed = false;
+        for (int i = 0; i < gun.Pellets; ++i)
+        {
+            var stray = way;
+            if (gun.Spread > 0f)
+            {
+                var across = way.Cross(MathF.Abs(way.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
+                stray = way.Rotated(across, (2f * _random.NextSingle() - 1f) * gun.Spread * 0.5f).Rotated(way, _random.NextSingle() * MathF.Tau).Normalized();
+            }
+            var line = gun.Streak is { } streak && Flat(muzzle - _eye) < 40000f ? new BulletLine(streak, streak.Art == "" ? null : _assets.ResolveTexture(gun.Item, streak.Art)) : null;
+            if (line != null) AddChild(line);
+            if (gun.Flying)
+            {
+                var bullet = new Bullet { By = gunman, Gun = gun, Attack = attack, Way = stray, Line = line, Start = muzzle, Place = muzzle, Left = gun.Range };
+                Draw(bullet);
+                _bullets.Add(bullet);
+                continue;
+            }
+            var struck = Meets(gunman, muzzle, stray, gun.Range);
+            line?.Draw(null, GameSpace.ToGodot(muzzle), GameSpace.ToGodot(struck.At));
+            if (line != null) _beams.Add((line, gun.Streak!.Value.Stays));
+            landed |= Lands(gunman, gun, attack, stray, struck);
+        }
+        return landed;
+    }
+
+    private readonly record struct Hit(Vector3 At, Vector3 Normal, bool Hero, CarPerson? Victim, bool Wall);
+
+    private Hit Meets(CarPerson gunman, Vector3 from, Vector3 way, float reach)
+    {
+        var wall = Blocked(from, from + way * reach, gunman.InsideCar ? gunman.Ride?.View : null);
+        if (wall is { } there) reach = (there.Point - from).Dot(way);
+        CarPerson? hit = null;
+        bool hero = false;
+        if (Meant(gunman) == null && Teams.Hostile(gunman.Fight.Team, HeroTeam) && _hero is { } him && _city.ActiveHero is { Down: false } && Grazes(from, way, him, ref reach)) hero = true;
+        foreach (var other in _people)
+        {
+            if (other == gunman || !other.Active || other.State != Step.Fighting || other.Hidden || other.Fight.Asleep || !other.Fight.Standing ||
+                !Teams.Hostile(gunman.Fight.Team, other.Fight.Team) || !Grazes(from, way, other.Position, ref reach)) continue;
+            (hit, hero) = (other, false);
+        }
+        return new Hit(from + way * reach, hero || hit != null || wall == null ? -way : wall.Value.Normal, hero, hit, wall != null && !hero && hit == null);
+    }
+
+    private bool Lands(CarPerson gunman, Arm gun, Attack attack, Vector3 way, Hit struck)
+    {
+        var blow = new Blow(gun.Damage, Harm.Shot, way, attack.Reaction, attack.Dodge, attack.Radius);
+        if (struck.Wall)
+        {
+            _city.Smash(GameSpace.ToGodot(struck.At), GameSpace.ToGodot(struck.At), GameSpace.ToGodot(struck.At), 0.1f, gun.Damage, []);
+            Show(gunman, gun, GunMoment.Glances, null, struck.At, struck.Normal);
+            FightSound(gunman.Body, "RICOCHET", struck.At, gun);
+            return false;
+        }
+        if (struck.Hero ? !_city.ActiveHero!.Suffer(blow with { Way = GameSpace.ToGodot(way) }) : struck.Victim?.Hit(blow, attack.Name) != true) return false;
+        Show(gunman, gun, GunMoment.Strikes, struck.Hero ? CarPerson.Hero : struck.Victim, struck.At, struck.Normal);
+        if (!struck.Hero) return true;
+        LastAttacker = gunman;
+        FightSound(gunman.Body, _city.IsVenom ? "bullet_hit_venom" : "bullet_hit_spidey", _hero!.Value, gun);
+        EmitSignal(SignalName.HeroHit, gun.Damage, GameSpace.ToGodot(gunman.Position));
+        return true;
+    }
+
+    private bool Travels(Bullet bullet, float dt)
+    {
+        if (bullet.Still > 0)
+        {
+            bullet.Still--;
+            return true;
+        }
+        var (gun, streak) = (bullet.Gun, bullet.Gun.Streak ?? new Streak(Colors.White, 0.1f, 0.5f, 50f, 0f, 0f));
+        float step = streak.Speed * dt;
+        bullet.Left -= step;
+        var struck = Meets(bullet.By, bullet.Place, bullet.Way, step + streak.Length);
+        if (struck.Wall || struck.Hero || struck.Victim != null)
+        {
+            Lands(bullet.By, gun, bullet.Attack, bullet.Way, struck);
+            return false;
+        }
+        bullet.Place += bullet.Way * step;
+        Draw(bullet);
+        return bullet.Left > 0f && bullet.Place.DistanceSquaredTo(_eye) < 90000f;
+    }
+
+    private static void Draw(Bullet bullet)
+    {
+        if (bullet.Line == null || bullet.Gun.Streak is not { } streak) return;
+        var from = bullet.Place - bullet.Way * MathF.Min(streak.Trail, bullet.Place.DistanceTo(bullet.Start));
+        bullet.Line.Draw(GameSpace.ToGodot(from), GameSpace.ToGodot(bullet.Place), GameSpace.ToGodot(bullet.Place + bullet.Way * streak.Length));
+    }
+
+    private void Begins(Trigger trigger, Vector3 muzzle, Vector3 barrel)
+    {
+        var (gunman, gun) = (trigger.By, trigger.Gun);
+        trigger.Noise = FightSound(gunman.Body, "FIRE", muzzle, gun);
+        Shows?.Invoke(gunman, gun, GunMoment.Fires, null, muzzle, barrel);
+        if (Burst(gunman.Body, gun.Flash.Name, GameSpace.ToGodot(muzzle), barrel) is not { } flash) return;
+        if (gunman.Body.Holding(gun) is { } model)
+        {
+            RemoveChild(flash);
+            model.AddChild(flash);
+            flash.Transform = new Transform3D(Basis.Identity, GameSpace.ToGodot(gun.FlashPlace));
+        }
+        if (gun.Automatic) (trigger.Flash, flash.Kept) = (flash, true);
+        else flash.Left = gun.Flash.Time;
+    }
+
+    private void Ceases(Trigger trigger)
+    {
+        trigger.Runs = false;
+        if (trigger.Flash is { } flash && IsInstanceValid(flash)) flash.QueueFree();
+        if (trigger.Noise is { } noise && IsInstanceValid(noise)) noise.Stop();
+        (trigger.Flash, trigger.Noise) = (null, null);
+        Shows?.Invoke(trigger.By, trigger.Gun, GunMoment.Stops, null, Vector3.Zero, Vector3.Zero);
+    }
+
+    private void Show(CarPerson gunman, Arm gun, GunMoment moment, object? victim, Vector3 at, Vector3 way)
+    {
+        Shows?.Invoke(gunman, gun, moment, victim, at, way);
+        var (name, time) = moment == GunMoment.Glances ? gun.Glance : gun.Struck;
+        if (Burst(gunman.Body, name, GameSpace.ToGodot(at), way) is { } effect) effect.Left = time;
+    }
+}

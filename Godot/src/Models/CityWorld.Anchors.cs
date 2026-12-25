@@ -8,7 +8,7 @@ public partial class CityWorld
 {
     public Vector3[] WebSurfaces(Vector3 origin, Vector3 target, uint mask)
     {
-        const float radius = 25f;
+        float radius = Math.Min(origin.DistanceTo(target), 25f);
         using var sphere = new SphereShape3D { Radius = radius };
         using var query = new PhysicsShapeQueryParameters3D
         {
@@ -33,12 +33,12 @@ public partial class CityWorld
                 float bound = radius / Math.Max(0.001f, Math.Min(scale.X, Math.Min(scale.Y, scale.Z)));
                 var lo = local - Vector3.One * bound;
                 var hi = local + Vector3.One * bound;
-                var faces = mesh.GetFaces();
-                for (int i = 0; i + 2 < faces.Length; i += 3)
+                var corners = mesh.GetFaces();
+                for (int i = 0; i + 2 < corners.Length; i += 3)
                 {
-                    var a = faces[i];
-                    var b = faces[i + 1];
-                    var c = faces[i + 2];
+                    var a = corners[i];
+                    var b = corners[i + 1];
+                    var c = corners[i + 2];
                     var min = a.Min(b).Min(c);
                     var max = a.Max(b).Max(c);
                     if (min.X > hi.X || min.Y > hi.Y || min.Z > hi.Z ||
@@ -60,6 +60,15 @@ public partial class CityWorld
                         points[cell] = (score, point, normal);
                 }
             }
+        }
+        var faces = new List<(Vector3 Point, Vector3 Normal)>();
+        Boxes?.Faces(target, radius, origin, origin.Y + 5f, faces);
+        foreach (var (point, normal) in faces)
+        {
+            var delta = point - target;
+            float score = delta.LengthSquared() * (2f - direction.Dot(delta.Normalized()));
+            var cell = ((Vector3I)(point * 4f).Round(), (Vector3I)(normal * 4f).Round());
+            if (!points.TryGetValue(cell, out var old) || score < old.Score) points[cell] = (score, point, normal);
         }
         var ranked = new List<(float Score, Vector3 Point, Vector3 Normal)>(points.Values);
         ranked.Sort((a, b) => a.Score.CompareTo(b.Score));

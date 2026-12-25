@@ -1,0 +1,200 @@
+using Godot;
+using SpiderBrowser.Models;
+using SpiderBrowser.Player;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SpiderBrowser.Story;
+
+public partial class Story
+{
+    private ScriptModule? _person;
+    private SpiderMan? _played;
+
+    private bool On(string script) => MissionName.Equals(script, StringComparison.OrdinalIgnoreCase);
+    private bool Lesson => On("S01_FATHERS_PRIDE") || On("S02_WORKOUT");
+    private int Kind => _missions.Active ? (int)Var("g_mission_type") : -1;
+    private bool Pastime => Kind == 1 && !On("LM_STORM_RACES");
+    internal bool Finished => Var("gv_story_finished") != 0f;
+    internal bool GoalsClosed => Kind == 4;
+    internal bool MaySave => _arena != null && !_missions.Loading && Hud?.Asking != true && !(_missions.Active && Lesson);
+    internal bool MayVisit => MaySave;
+    internal bool MustAbort => _missions.Active && !Pastime;
+    internal bool MayAbort => _missions.Active && !Pastime && !Lesson;
+    public bool CanSwitch => _arena != null && !_missions.Loading && Hud?.Asking != true && Finished;
+
+    internal (int Have, int Need, int Left, bool Met)[] Goals()
+    {
+        string[] names = ["TOKENS_COLLECTED", "RACE_POINTS_EARNED", "COMBAT_TOURS_COMPLETED", "CITY_EVENTS_COMPLETED"];
+        bool all = Finished || GoalsClosed;
+        return Array.ConvertAll(names, name =>
+        {
+            int have = (int)Fact(name + "_COUNT"), need = (int)Fact(name + "_MAX"), found = (int)Fact(name + "_TOT_COUNT"), most = (int)Fact(name + "_TOT_MAX");
+            return (all ? found : have, all ? most : need, most - found, !all && have >= need);
+        });
+    }
+
+    internal bool StoryWaits => !Finished && !GoalsClosed && Array.TrueForAll(Goals(), g => g.Met);
+
+    internal bool LeaveForUnlockables() => Tell("clear_missions_for_unlockables()");
+
+    private void Embody()
+    {
+        var hero = _hero.Player;
+        if (hero == _played && _person != null) return;
+        if (hero != _played)
+        {
+            if (IsInstanceValid(_played)) _played!.Hurt -= HeroHurt;
+            if (hero != null) hero.Hurt += HeroHurt;
+        }
+        _played = hero;
+        if (_person != null) _machine.Unload(_person);
+        _person = null;
+        if (hero == null) return;
+        string name = hero is Venom ? "VENOM" : "ULTIMATE_SPIDERMAN";
+        if (Pack(name) is not { } pack || Read(pack, name) is not { } file) return;
+        _person = _machine.Load(file, bare: true);
+        _machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero));
+        hero.Told = signal =>
+        {
+            if (signal.StartsWith("entity::")) _machine.Raise(signal, _hero);
+            else _machine.Raise(signal);
+        };
+        hero.Health.Widen(hero is Venom ? hero.MostHitPoints : Math.Max(1f, Var("gv_current_max_hitpoints")));
+    }
+
+    private void HeroHurt(float damage)
+    {
+        _machine.Raise("entity::DAMAGED", _hero);
+        if (_played!.Health.Gone) _machine.Raise("entity::DESTROYED", _hero);
+    }
+
+    internal void HeroBeaten() => _machine.Raise("entity::SUBDUED", _hero);
+
+    internal void WallJumped() => _machine.Raise("entity::TRICK_WALL_JUMP", _hero);
+
+    private void Revive()
+    {
+        if (_hero.Player is not { } hero) return;
+        bool frozen = hero.Frozen;
+        hero.Tuning.Restore();
+        if (hero.Down) hero.SetHitPoints(hero.MostHitPoints);
+        var place = hero.GlobalPosition;
+        hero.Respawn();
+        hero.GlobalPosition = place;
+        hero.Frozen = frozen;
+        SpiderMan.Deaf = false;
+    }
+
+    public SavedGame Keep()
+    {
+        var game = new SavedGame { Played = Played, When = (long)Time.GetUnixTimeFromSystem(), Chapter = (int)Var("gv_num_current_story"), Finished = Var("gv_story_finished") != 0f };
+        var offsets = _machine.Saved.Offsets.OrderBy(o => o.Value).ToArray();
+        for (int i = 0; i < offsets.Length; ++i)
+        {
+            int start = offsets[i].Value, end = i + 1 < offsets.Length ? offsets[i + 1].Value : _machine.Saved.Cells.Length;
+            game.Cells[offsets[i].Key] = _machine.Saved.Cells[start..end];
+        }
+        foreach (var (name, value) in _facts) game.Facts[name] = value;
+        return game;
+    }
+
+    internal void Begin(SavedGame? saved)
+    {
+        Stop();
+        if (_assets.TryGet("game://packs/pc/GAME.PCPACK", out var game)) First(game);
+        _facts.Clear();
+        Played = 0.0;
+        if (saved != null)
+        {
+            foreach (var (name, cells) in saved.Cells)
+                if (_machine.Saved.Offsets.TryGetValue(name, out int at))
+                    Array.Copy(cells, 0, _machine.Saved.Cells, at, Math.Min(cells.Length, _machine.Saved.Cells.Length - at));
+            foreach (var (name, value) in saved.Facts) _facts[name] = value;
+            Played = saved.Played;
+        }
+        _missions.Clear();
+        _city.SwingLevel = (int)Fact("SWING_SPEED");
+        if (Playing) Wake();
+    }
+
+    public double Played { get; private set; }
+
+    private void Stop()
+    {
+        _missions.Halt();
+        EndScene(false);
+        (_dark, Stopped) = (false, false);
+        foreach (var module in _machine.Modules.ToArray()) Unload(module);
+        foreach (var entity in _entities) entity.Destroy();
+        foreach (var trigger in _triggers) trigger.Gone = true;
+        foreach (var tracker in _trackers) tracker.Gone = true;
+        foreach (var sound in _sounds) Stop(sound);
+        Sweep();
+        foreach (var play in _plays) Leave(play);
+        _plays.Clear();
+        _boards.Clear();
+        _hero.Player?.Shoulder(false);
+        _shortcuts.Clear();
+        (_arena, _person, _played) = (null, null, null);
+        SpiderMan.Deaf = false;
+        if (_hero.Player is { } hero) (hero.Frozen, hero.FixedView, hero.LooksAround) = (false, null, true);
+        Hud?.Clear();
+        _screen?.Clear();
+        _bare = false;
+        (_boxLook, _textLook, _heat) = (0, 0, 0);
+        EndCredits();
+    }
+
+    private void Wake()
+    {
+        if (_arena == null && Pack(Arena) is { } pack) _arena = Load(pack, Arena);
+    }
+}
+
+public sealed class SavedGame
+{
+    public const int Slots = 3;
+    public Dictionary<string, int[]> Cells { get; } = [];
+    public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public long When;
+    public double Played;
+    public int Chapter;
+    public bool Finished;
+
+    private static string PathOf(int slot) => $"user://saves/Save{slot}.cfg";
+    public static bool Exists(int slot) => FileAccess.FileExists(PathOf(slot));
+    public static ulong Changed(int slot) => FileAccess.GetModifiedTime(PathOf(slot));
+
+    public static SavedGame? Load(int slot)
+    {
+        using var file = new ConfigFile();
+        if (!Exists(slot) || file.Load(PathOf(slot)) != Error.Ok || !file.HasSection("variables")) return null;
+        var game = new SavedGame
+        {
+            When = file.GetValue("game", "when", 0).AsInt64(),
+            Played = file.GetValue("game", "played", 0.0).AsDouble(), Chapter = file.GetValue("game", "chapter", 0).AsInt32(), Finished = file.GetValue("game", "finished", false).AsBool()
+        };
+        foreach (string name in file.GetSectionKeys("variables")) game.Cells[name] = file.GetValue("variables", name).AsInt32Array();
+        if (file.HasSection("facts"))
+            foreach (string name in file.GetSectionKeys("facts")) game.Facts[name] = file.GetValue("facts", name).AsSingle();
+        return game;
+    }
+
+    public bool Store(int slot)
+    {
+        using var file = new ConfigFile();
+        file.SetValue("game", "when", When);
+        file.SetValue("game", "played", Played);
+        file.SetValue("game", "chapter", Chapter);
+        file.SetValue("game", "finished", Finished);
+        foreach (var (name, cells) in Cells) file.SetValue("variables", name, cells);
+        foreach (var (name, value) in Facts) file.SetValue("facts", name, value);
+        DirAccess.MakeDirRecursiveAbsolute("user://saves");
+        string path = PathOf(slot);
+        if (file.Save(path + ".new") != Error.Ok) return false;
+        if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(path);
+        return DirAccess.RenameAbsolute(path + ".new", path) == Error.Ok;
+    }
+}

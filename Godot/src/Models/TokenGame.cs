@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Player;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Frontend;
 using System;
@@ -16,10 +17,10 @@ internal sealed record TokenSite(int Id, int Type, int Course, Vector3 Position,
 public partial class TokenGame : Node3D
 {
     internal const string SavePath = "user://nyc_tokens.cfg";
-    private const float Touch = 1.75f;
+    private const float Touch = 1.75f, Turning = CityWorld.TokenRange + 10f;
     private GameAssets _assets = null!;
     private GameEntry _source = null!;
-    private CharacterBody3D _hero = null!;
+    private SpiderMan _hero = null!;
     private TokenSite[] _sites = [];
     private Dictionary<int, Course> _tricks = [], _storm = [];
     private readonly Dictionary<int, float> _best = [];
@@ -36,6 +37,71 @@ public partial class TokenGame : Node3D
     public int Challenges => _storm.Count;
     public int StormWins => _wins;
     public int Medals => _best.Count;
+
+    internal Story.Story? Script { get; set; }
+    private readonly bool[] _enabled = new bool[16];
+    private TokenSite? _inside;
+    private float _look;
+
+    internal void Enable(int type, bool on)
+    {
+        if ((uint)type >= _enabled.Length) return;
+        _enabled[type] = on;
+        _look = 0f;
+    }
+
+    internal int IndexOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Id ?? -1;
+    internal Vector3? PlaceOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Position;
+    internal int TotalOf(int type) => _sites.Count(s => s.Type == type);
+    private bool Has(TokenSite site) => Script != null ? Script.Var("gv_token_collected", site.Id) != 0f : _found.Contains(site.Id);
+
+    private static readonly string[] Metals = ["bronze", "silver", "gold", "ultimate"];
+
+    internal IEnumerable<(int Type, Vector3 Place, int Medal)> Destinations(bool venom)
+    {
+        foreach (var site in _sites)
+        {
+            if (site.Type is not (4 or 5 or 6 or 8) || !(Script != null ? _enabled[site.Type] && !Has(site) : site.Icon.Visible)) continue;
+            int medal = 0;
+            if (site.Type is 4 or 5)
+                medal = Script == null ? _tricks.GetValueOrDefault(site.Course)?.Medal(_best.GetValueOrDefault(site.Course)) ?? 0
+                    : Array.FindLastIndex(Metals, m => Script.Var($"gv_{(venom ? "venom_" : "")}trick_marker_{m}_medal_status", site.Course) == 1f) + 1;
+            yield return (site.Type, site.Icon.Position, medal);
+        }
+    }
+
+    private void Follow(Story.Story script, float dt)
+    {
+        if ((_look -= dt) <= 0f)
+        {
+            _look = 0.25f;
+            foreach (var site in _sites) site.Icon.Visible = _enabled[site.Type] && script.Var("gv_token_collected", site.Id) == 0f;
+        }
+        var here = Center;
+        var last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
+        _previous = here;
+        _angle = (_angle + Mathf.Tau * dt) % Mathf.Tau;
+        TokenSite? inside = null;
+        foreach (var site in _sites)
+        {
+            if (!site.Icon.Visible || site.Position.DistanceSquaredTo(here) > Turning * Turning) continue;
+            site.Icon.Rotation = new Vector3(0f, _angle, 0f);
+            if (!Touches(site.Position, Touch, last, here)) continue;
+            if (!site.Pickup)
+            {
+                inside ??= site;
+                continue;
+            }
+            site.Icon.Visible = false;
+            if (_pickup.Stream != null) _pickup.Play();
+            Burst(site.Position, new Color("ffe580"));
+            script.TokenFound(site.Type, site.Id, TotalOf(site.Type), site.Label);
+        }
+        if (inside == _inside) return;
+        if (_inside != null) script.TokenLeft();
+        _inside = inside;
+        if (inside != null) script.TokenEntered(inside.Type, inside.Course, inside.Label);
+    }
 
     internal void Setup(GameAssets assets, GameEntry source, IEnumerable<TokenSite> sites, bool fresh)
     {
@@ -77,12 +143,14 @@ public partial class TokenGame : Node3D
     {
         player.Name = node;
         player.Stream = MenuAudio.Read(_assets.Mount, bank, sample);
-        AddChild(player);
+        player.Bus = Story.Mixer.For("SFX");
+        AddChild(Story.Mixer.Join(player));
     }
 
     internal void SetVolume(float gain)
     {
-        _pickup.VolumeDb = _checkpoint.VolumeDb = _beep.VolumeDb = Mathf.LinearToDb(Math.Max(gain, 0.00001f));
+        foreach (var (player, sample) in new[] { (_pickup, "Token_SFX"), (_checkpoint, "FX_RaceWaypoint"), (_beep, "FE_TAM_COUNTDOWN") })
+            player.VolumeLinear = Math.Max(0.00001f, gain * Story.SoundBanks.Of(_assets).About(sample).Volume);
     }
 
     private void Save()
@@ -98,17 +166,20 @@ public partial class TokenGame : Node3D
     internal void AddIcons(int type, ArrayMesh mesh)
     {
         foreach (var site in _sites.Where(s => s.Type == type))
-            site.Icon.AddChild(new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = 140,
+            site.Icon.AddChild(new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = CityWorld.TokenRange,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
-    internal void Bind(CharacterBody3D hero)
+    internal void Bind(SpiderMan hero)
     {
         _hero = hero;
         Upgrade();
     }
 
-    private void Upgrade() => _hero.Get("swing").AsGodotObject().Set("speed_level", Math.Min(3, _wins));
+    private void Upgrade()
+    {
+        if (Script == null) _hero.Swing.SpeedLevel = Math.Min(3, _wins);
+    }
 
     internal void SetPlaying(bool enabled)
     {
@@ -127,6 +198,11 @@ public partial class TokenGame : Node3D
 
     private void Refresh()
     {
+        if (Script != null)
+        {
+            (_look, _inside) = (0f, null);
+            return;
+        }
         foreach (var site in _sites)
         {
             if (site.Type == 8 && _wins > 0) site.Icon.Position = site.Position;
@@ -152,6 +228,11 @@ public partial class TokenGame : Node3D
             return;
         }
         float dt = (float)delta;
+        if (Script != null)
+        {
+            Follow(Script, dt);
+            return;
+        }
         Vector3 here = Center;
         Vector3 last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
         _previous = here;
@@ -168,7 +249,7 @@ public partial class TokenGame : Node3D
             if (!site.Icon.Visible) continue;
             Vector3 at = site.Icon.Position;
             float d = at.DistanceSquaredTo(here);
-            if (d > 150 * 150) continue;
+            if (d > Turning * Turning) continue;
             site.Icon.Rotation = new Vector3(0, _angle, 0);
             if (!site.Pickup)
             {
@@ -208,7 +289,7 @@ public partial class TokenGame : Node3D
 
     internal bool Command(string input)
     {
-        if (!_playing) return false;
+        if (!_playing || Script != null) return false;
         if (_race == null)
         {
             if (input != "accept" || _near == null || At(_near) is not { } race) return false;
@@ -240,8 +321,8 @@ public partial class TokenGame : Node3D
         _result = _jumped = _newBest = false;
         _grade = _gate = 0;
         _countdown = 2;
-        _hero.Set("race_locked", true);
-        _hero.Call("race_start", race.Spawn, race.Gates[0].Center);
+        _hero.RaceLocked = true;
+        _hero.RaceStart(race.Spawn, race.Gates[0].Center);
         _previous = Center;
         Refresh();
         ShowGate();
@@ -255,7 +336,7 @@ public partial class TokenGame : Node3D
         ClearMarkers();
         _race = null;
         _result = false;
-        _hero.Set("race_locked", false);
+        _hero.RaceLocked = false;
         _previous = Center;
         Refresh();
     }
@@ -279,7 +360,7 @@ public partial class TokenGame : Node3D
         return g.Kind switch
         {
             GateKind.Land or GateKind.Platform => _hero.IsOnFloor(),
-            GateKind.Grab => !_hero.Get("wall").AsVector3().IsZeroApprox(),
+            GateKind.Grab => !_hero.Wall.IsZeroApprox(),
             _ => true
         };
     }
@@ -292,7 +373,7 @@ public partial class TokenGame : Node3D
             float old = _countdown;
             _countdown = Math.Max(0, _countdown - dt);
             if ((int)Math.Ceiling(old) != (int)Math.Ceiling(_countdown) && _beep.Stream != null) _beep.Play();
-            if (_countdown <= 0) _hero.Set("race_locked", false);
+            if (_countdown <= 0) _hero.RaceLocked = false;
             return;
         }
         _elapsed += dt;
@@ -313,8 +394,8 @@ public partial class TokenGame : Node3D
     private void Finish(bool won)
     {
         _result = true;
-        _hero.Set("race_locked", true);
-        _hero.Call("_clear_input");
+        _hero.RaceLocked = true;
+        _hero.ClearInput();
         ClearMarkers();
         if (!won) return;
         var race = _race!;

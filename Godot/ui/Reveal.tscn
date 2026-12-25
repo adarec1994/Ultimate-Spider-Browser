@@ -1,0 +1,1049 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/Page.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+
+[sub_resource type="Animation" id="open"]
+resource_name = "open"
+length = 2.1333
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BkgGreyA01:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.3667, 0.4, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.4, 1.4667, 1.5333, 1.6, 1.6667, 1.7, 1.7333, 1.7667, 1.8333, 1.9, 1.9667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, 68), Vector2(-129, 68), Vector2(-257, 68), Vector2(-385, 68), Vector2(-513, 68), Vector2(-641, 68), Vector2(-641, 68), Vector2(639, 68), Vector2(639, 68), Vector2(511, 68), Vector2(383, 68), Vector2(255, 68), Vector2(127, 68), Vector2(-1, 68), Vector2(-129, 68), Vector2(-257, 68), Vector2(-385, 68), Vector2(-513, 68), Vector2(-641, 68), Vector2(639, 68), Vector2(639, 59.375), Vector2(639, 50.75), Vector2(639, 33.5), Vector2(639, 16.25), Vector2(639, -1), Vector2(639, -1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BkgGreyA01:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BkgGreyA01:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.3667, 0.4, 0.4333, 1.6667, 1.7, 1.7333, 1.7667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0.5), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("BkgCity:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.5, 1.5667, 1.6333, 1.7, 1.7667, 1.8333, 1.9, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 137), Vector2(639, 137), Vector2(553.6667, 137), Vector2(468.3333, 137), Vector2(383, 137), Vector2(297.6666, 137), Vector2(212.3333, 137), Vector2(127, 137), Vector2(-1, 137), Vector2(-86.3333, 137), Vector2(-171.6667, 137)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BkgCity:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("BkgCity:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("BkgDetail02:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 209), Vector2(0, 209), Vector2(0, 226.25), Vector2(0, 243.5), Vector2(0, 260.75), Vector2(0, 278), Vector2(0, 278)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("BkgDetail02:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("BkgDetail02:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("BkgGreyA02:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.3667, 0.4, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.4, 1.4667, 1.5333, 1.6, 1.6667, 1.7, 1.7333, 1.7667, 1.8333, 1.9, 1.9667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-1, 212), Vector2(127, 212), Vector2(255, 212), Vector2(383, 212), Vector2(511, 212), Vector2(639, 212), Vector2(639, 212), Vector2(-641, 212), Vector2(-641, 212), Vector2(-513, 212), Vector2(-385, 212), Vector2(-257, 212), Vector2(-129, 212), Vector2(-1, 212), Vector2(127, 212), Vector2(255, 212), Vector2(383, 212), Vector2(511, 212), Vector2(639, 212), Vector2(-641, 212), Vector2(-641, 220.625), Vector2(-641, 229.25), Vector2(-641, 246.5), Vector2(-641, 263.75), Vector2(-641, 281), Vector2(-641, 281)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("BkgGreyA02:scale")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("BkgGreyA02:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.3667, 0.4, 0.4333, 1.6667, 1.7, 1.7333, 1.7667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("LogoMain:position")
+tracks/12/interp = 1
+tracks/12/loop_wrap = false
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.7667, 0.8333, 0.9, 1.3667, 1.4, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(581, 172.5), Vector2(581, 172.5), Vector2(261, 172.5), Vector2(-59, 172.5), Vector2(-59, 172.5), Vector2(143, 53), Vector2(143, 53)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("LogoMain:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = false
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 1.4, 1.4333, 1.7, 1.7333, 1.8, 1.8333, 1.8667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(1, 1), Vector2(1, 1), Vector2(0.25, 0.25), Vector2(1.25, 1.25), Vector2(0.8, 0.8), Vector2(1, 1), Vector2(1, 1)]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("LogoMain:modulate")
+tracks/14/interp = 1
+tracks/14/loop_wrap = false
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 0.9333, 0.9667, 1, 1.0333, 1.0667, 1.1, 1.1333, 1.1667, 1.2, 1.2333, 1.2667, 1.3, 1.3333, 1.3667, 1.4, 1.4333, 1.4667, 1.5, 1.5333, 1.5667, 1.6, 1.6333, 1.6667, 1.7, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("PreMainSpiderIcon:position")
+tracks/15/interp = 1
+tracks/15/loop_wrap = false
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(49, 39.5)]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("PreMainSpiderIcon:scale")
+tracks/16/interp = 1
+tracks/16/loop_wrap = false
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("PreMainSpiderIcon:modulate")
+tracks/17/interp = 1
+tracks/17/loop_wrap = false
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 0.0333, 0.0667, 0.1, 0.1333, 0.1667, 0.2, 0.2333, 0.2667, 0.3, 0.3667, 0.4667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.648), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("PreMainBackBlack:position")
+tracks/18/interp = 1
+tracks/18/loop_wrap = false
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-5, -5)]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("PreMainBackBlack:scale")
+tracks/19/interp = 1
+tracks/19/loop_wrap = false
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("PreMainBackBlack:modulate")
+tracks/20/interp = 1
+tracks/20/loop_wrap = false
+tracks/20/keys = {
+"times": PackedFloat32Array(0, 0.4667, 0.5, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("PreMainScreen01:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = false
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("PreMainScreen01:scale")
+tracks/22/interp = 1
+tracks/22/loop_wrap = false
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("PreMainScreen01:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = false
+tracks/23/keys = {
+"times": PackedFloat32Array(0, 0.5333, 0.5667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("PreMainScreen02:position")
+tracks/24/interp = 1
+tracks/24/loop_wrap = false
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/25/type = "value"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("PreMainScreen02:scale")
+tracks/25/interp = 1
+tracks/25/loop_wrap = false
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/26/type = "value"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("PreMainScreen02:modulate")
+tracks/26/interp = 1
+tracks/26/loop_wrap = false
+tracks/26/keys = {
+"times": PackedFloat32Array(0, 0.6, 0.6333, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/27/type = "value"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("PreMainScreen03:position")
+tracks/27/interp = 1
+tracks/27/loop_wrap = false
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("PreMainScreen03:scale")
+tracks/28/interp = 1
+tracks/28/loop_wrap = false
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/29/type = "value"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("PreMainScreen03:modulate")
+tracks/29/interp = 1
+tracks/29/loop_wrap = false
+tracks/29/keys = {
+"times": PackedFloat32Array(0, 0.6667, 0.7, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/30/type = "value"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("PreMainScreen04:position")
+tracks/30/interp = 1
+tracks/30/loop_wrap = false
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/31/type = "value"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("PreMainScreen04:scale")
+tracks/31/interp = 1
+tracks/31/loop_wrap = false
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/32/type = "value"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("PreMainScreen04:modulate")
+tracks/32/interp = 1
+tracks/32/loop_wrap = false
+tracks/32/keys = {
+"times": PackedFloat32Array(0, 0.7333, 0.7667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+}
+tracks/33/type = "value"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("BkgGreyA03:position")
+tracks/33/interp = 1
+tracks/33/loop_wrap = false
+tracks/33/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7, 0.7333, 1.3333, 1.4, 1.4667, 1.5333, 1.6, 1.6667, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0333, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 68), Vector2(511, 68), Vector2(383, 68), Vector2(255, 68), Vector2(127, 68), Vector2(-1, 68), Vector2(-129, 68), Vector2(-257, 68), Vector2(-385, 68), Vector2(-513, 68), Vector2(-641, 68), Vector2(-641, 68), Vector2(639, 68), Vector2(639, 68), Vector2(511, 68), Vector2(383, 68), Vector2(255, 68), Vector2(127, 68), Vector2(-1, 68), Vector2(-65, 68), Vector2(-193, 50.75), Vector2(-321, 33.5), Vector2(-449, 16.25), Vector2(-577, -1), Vector2(-641, -1), Vector2(-641, -1), Vector2(639, -1), Vector2(639, -1)]
+}
+tracks/34/type = "value"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("BkgGreyA03:scale")
+tracks/34/interp = 1
+tracks/34/loop_wrap = false
+tracks/34/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/35/type = "value"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("BkgGreyA03:modulate")
+tracks/35/interp = 1
+tracks/35/loop_wrap = false
+tracks/35/keys = {
+"times": PackedFloat32Array(0, 0.6667, 0.7, 0.7333, 0.7667, 2, 2.0333, 2.0667, 2.1, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/36/type = "value"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("BkgGreyA04:position")
+tracks/36/interp = 1
+tracks/36/loop_wrap = false
+tracks/36/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1333, 0.2, 0.2667, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7, 0.7333, 1.3333, 1.4, 1.4667, 1.5333, 1.6, 1.6667, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0333, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-641, 212), Vector2(-513, 212), Vector2(-385, 212), Vector2(-257, 212), Vector2(-129, 212), Vector2(-1, 212), Vector2(127, 212), Vector2(255, 212), Vector2(383, 212), Vector2(511, 212), Vector2(639, 212), Vector2(639, 212), Vector2(-641, 212), Vector2(-641, 212), Vector2(-513, 212), Vector2(-385, 212), Vector2(-257, 212), Vector2(-129, 212), Vector2(-1, 212), Vector2(63, 212), Vector2(191, 229.25), Vector2(319, 246.5), Vector2(447, 263.75), Vector2(575, 281), Vector2(639, 281), Vector2(639, 281), Vector2(-641, 281), Vector2(-641, 281)]
+}
+tracks/37/type = "value"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("BkgGreyA04:scale")
+tracks/37/interp = 1
+tracks/37/loop_wrap = false
+tracks/37/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/38/type = "value"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("BkgGreyA04:modulate")
+tracks/38/interp = 1
+tracks/38/loop_wrap = false
+tracks/38/keys = {
+"times": PackedFloat32Array(0, 0.6667, 0.7, 0.7333, 0.7667, 2, 2.0333, 2.0667, 2.1, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/39/type = "value"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("BkgCity01:position")
+tracks/39/interp = 1
+tracks/39/loop_wrap = false
+tracks/39/keys = {
+"times": PackedFloat32Array(0, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 137), Vector2(639, 137), Vector2(553.6666, 137), Vector2(468.3333, 137)]
+}
+tracks/40/type = "value"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("BkgCity01:scale")
+tracks/40/interp = 1
+tracks/40/loop_wrap = false
+tracks/40/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/41/type = "value"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("BkgCity01:modulate")
+tracks/41/interp = 1
+tracks/41/loop_wrap = false
+tracks/41/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/42/type = "value"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("BkgGreyA05:position")
+tracks/42/interp = 1
+tracks/42/loop_wrap = false
+tracks/42/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-1, -1)]
+}
+tracks/43/type = "value"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("BkgGreyA05:scale")
+tracks/43/interp = 1
+tracks/43/loop_wrap = false
+tracks/43/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/44/type = "value"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("BkgGreyA05:modulate")
+tracks/44/interp = 1
+tracks/44/loop_wrap = false
+tracks/44/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/45/type = "value"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("BkgGreyA06:position")
+tracks/45/interp = 1
+tracks/45/loop_wrap = false
+tracks/45/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0333, 1.0667, 1.6667, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 68), Vector2(639, 68), Vector2(511, 68), Vector2(383, 68), Vector2(255, 68), Vector2(127, 68), Vector2(-1, 68), Vector2(-129, 68), Vector2(-257, 68), Vector2(-385, 68), Vector2(-513, 68), Vector2(-641, 68), Vector2(-641, 68), Vector2(639, 68), Vector2(639, 68), Vector2(575, 68), Vector2(447, 50.75), Vector2(319, 33.5), Vector2(191, 16.25), Vector2(63, -1), Vector2(-1, -1), Vector2(-129, -1), Vector2(-257, -1)]
+}
+tracks/46/type = "value"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("BkgGreyA06:scale")
+tracks/46/interp = 1
+tracks/46/loop_wrap = false
+tracks/46/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/47/type = "value"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("BkgGreyA06:modulate")
+tracks/47/interp = 1
+tracks/47/loop_wrap = false
+tracks/47/keys = {
+"times": PackedFloat32Array(0, 1, 1.0333, 1.0667, 1.1, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/48/type = "value"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("BkgGreyA07:position")
+tracks/48/interp = 1
+tracks/48/loop_wrap = false
+tracks/48/keys = {
+"times": PackedFloat32Array(0, 0.3333, 0.4, 0.4667, 0.5333, 0.6, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0333, 1.0667, 1.6667, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-641, 212), Vector2(-641, 212), Vector2(-513, 212), Vector2(-385, 212), Vector2(-257, 212), Vector2(-129, 212), Vector2(-1, 212), Vector2(127, 212), Vector2(255, 212), Vector2(383, 212), Vector2(511, 212), Vector2(639, 212), Vector2(639, 212), Vector2(-641, 212), Vector2(-641, 212), Vector2(-577, 212), Vector2(-449, 229.25), Vector2(-321, 246.5), Vector2(-193, 263.75), Vector2(-65, 281), Vector2(-1, 281), Vector2(127, 281), Vector2(255, 281)]
+}
+tracks/49/type = "value"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("BkgGreyA07:scale")
+tracks/49/interp = 1
+tracks/49/loop_wrap = false
+tracks/49/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/50/type = "value"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("BkgGreyA07:modulate")
+tracks/50/interp = 1
+tracks/50/loop_wrap = false
+tracks/50/keys = {
+"times": PackedFloat32Array(0, 1, 1.0333, 1.0667, 1.1, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/51/type = "value"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("BkgGreyA08:position")
+tracks/51/interp = 1
+tracks/51/loop_wrap = false
+tracks/51/keys = {
+"times": PackedFloat32Array(0, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.3667, 1.4, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 68), Vector2(639, 68), Vector2(511, 68), Vector2(383, 68), Vector2(255, 68), Vector2(127, 68), Vector2(-1, 68), Vector2(-129, 68), Vector2(-257, 68), Vector2(-385, 68), Vector2(-513, 68), Vector2(-641, 68), Vector2(-641, 68), Vector2(639, 68), Vector2(639, 68), Vector2(639, 50.75), Vector2(639, 33.5), Vector2(639, 16.25), Vector2(639, -1), Vector2(639, -1), Vector2(511, -1), Vector2(383, -1)]
+}
+tracks/52/type = "value"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("BkgGreyA08:scale")
+tracks/52/interp = 1
+tracks/52/loop_wrap = false
+tracks/52/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/53/type = "value"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("BkgGreyA08:modulate")
+tracks/53/interp = 1
+tracks/53/loop_wrap = false
+tracks/53/keys = {
+"times": PackedFloat32Array(0, 1.3333, 1.3667, 1.4, 1.4333, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/54/type = "value"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("BkgGreyA09:position")
+tracks/54/interp = 1
+tracks/54/loop_wrap = false
+tracks/54/keys = {
+"times": PackedFloat32Array(0, 0.6667, 0.7333, 0.8, 0.8667, 0.9333, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.3667, 1.4, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-641, 212), Vector2(-641, 212), Vector2(-513, 212), Vector2(-385, 212), Vector2(-257, 212), Vector2(-129, 212), Vector2(-1, 212), Vector2(127, 212), Vector2(255, 212), Vector2(383, 212), Vector2(511, 212), Vector2(639, 212), Vector2(639, 212), Vector2(-641, 212), Vector2(-641, 212), Vector2(-641, 229.25), Vector2(-641, 246.5), Vector2(-641, 263.75), Vector2(-641, 281), Vector2(-641, 281), Vector2(-513, 281), Vector2(-385, 281)]
+}
+tracks/55/type = "value"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("BkgGreyA09:scale")
+tracks/55/interp = 1
+tracks/55/loop_wrap = false
+tracks/55/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/56/type = "value"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("BkgGreyA09:modulate")
+tracks/56/interp = 1
+tracks/56/loop_wrap = false
+tracks/56/keys = {
+"times": PackedFloat32Array(0, 1.3333, 1.3667, 1.4, 1.4333, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/57/type = "value"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("BkgCity02:position")
+tracks/57/interp = 1
+tracks/57/loop_wrap = false
+tracks/57/keys = {
+"times": PackedFloat32Array(0, 1, 1.0667, 1.1333, 1.2, 1.2667, 1.3333, 1.4, 1.5, 1.5667, 1.6333, 1.7, 1.7667, 1.8333, 1.9, 2, 2.0333, 2.0667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(639, 137), Vector2(639, 137), Vector2(553.6667, 137), Vector2(468.3333, 137), Vector2(383, 137), Vector2(297.6666, 137), Vector2(212.3333, 137), Vector2(127, 137), Vector2(-1, 137), Vector2(-86.3333, 137), Vector2(-171.6667, 137), Vector2(-257, 137), Vector2(-342.3334, 137), Vector2(-427.6667, 137), Vector2(-513, 137), Vector2(-641, 137), Vector2(-641, 137), Vector2(639, 137), Vector2(639, 137)]
+}
+tracks/58/type = "value"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("BkgCity02:scale")
+tracks/58/interp = 1
+tracks/58/loop_wrap = false
+tracks/58/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/59/type = "value"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("BkgCity02:modulate")
+tracks/59/interp = 1
+tracks/59/loop_wrap = false
+tracks/59/keys = {
+"times": PackedFloat32Array(0, 2, 2.0333, 2.0667, 2.1, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/60/type = "value"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("BkgDetail01:position")
+tracks/60/interp = 1
+tracks/60/loop_wrap = false
+tracks/60/keys = {
+"times": PackedFloat32Array(0, 1.7, 1.7667, 1.8333, 1.9, 1.9667, 2.1333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 206), Vector2(0, 206), Vector2(0, 188.75), Vector2(0, 171.5), Vector2(0, 154.25), Vector2(0, 137), Vector2(0, 137)]
+}
+tracks/61/type = "value"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("BkgDetail01:scale")
+tracks/61/interp = 1
+tracks/61/loop_wrap = false
+tracks/61/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/62/type = "value"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("BkgDetail01:modulate")
+tracks/62/interp = 1
+tracks/62/loop_wrap = false
+tracks/62/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Open_library"]
+_data = {
+&"open": SubResource("open")
+}
+
+[node name="Reveal" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="BkgCity" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = 137
+offset_right = 641
+offset_bottom = 281
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_city"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 72)
+
+[node name="BkgCity01" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -641
+offset_top = 137
+offset_right = 1
+offset_bottom = 281
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_city"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 72)
+flip_h = true
+
+[node name="BkgGreyA05" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = -2
+offset_right = 641
+offset_bottom = 137
+mouse_filter = 2
+color = Color(0.5882, 0.5882, 0.5882, 1)
+pivot_offset = Vector2(321, 69.5)
+
+[node name="BkgCity02" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1921
+offset_top = 137
+offset_right = -1279
+offset_bottom = 281
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_city"
+Part = Rect2(0.01, 0, 0.98, 1)
+pivot_offset = Vector2(321, 72)
+flip_h = true
+
+[node name="BkgGreyA01" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = -2
+offset_right = 641
+offset_bottom = 137
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_01"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 69.5)
+
+[node name="BkgGreyA02" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1
+offset_top = 281
+offset_right = 641
+offset_bottom = 552
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_02"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 135.5)
+
+[node name="BkgGreyA03" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -641
+offset_top = -2
+offset_right = 1
+offset_bottom = 137
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_01"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 69.5)
+flip_h = true
+
+[node name="BkgGreyA04" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -641
+offset_top = 281
+offset_right = 1
+offset_bottom = 552
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_02"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 135.5)
+flip_h = true
+
+[node name="BkgGreyA06" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1281
+offset_top = -2
+offset_right = -639
+offset_bottom = 137
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_01"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 69.5)
+
+[node name="BkgGreyA07" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1281
+offset_top = 281
+offset_right = -639
+offset_bottom = 552
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_02"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 135.5)
+
+[node name="BkgGreyA08" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1921
+offset_top = -2
+offset_right = -1279
+offset_bottom = 137
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_01"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 69.5)
+flip_h = true
+
+[node name="BkgGreyA09" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -1921
+offset_top = 281
+offset_right = -1279
+offset_bottom = 552
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_bkg_grey_a_02"
+Part = Rect2(0.01, 0.01, 0.98, 0.98)
+pivot_offset = Vector2(321, 135.5)
+flip_h = true
+
+[node name="BkgDetail01" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 137
+offset_right = 640
+offset_bottom = 140
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(320, 1.5)
+
+[node name="BkgDetail02" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 278
+offset_right = 640
+offset_bottom = 281
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(320, 1.5)
+
+[node name="LogoMain" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 143
+offset_top = 53
+offset_right = 501
+offset_bottom = 368
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_logo_main"
+Part = Rect2(0.002, 0.002, 0.6992, 0.6152)
+pivot_offset = Vector2(179, 157.5)
+
+[node name="PreMainScreen04" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_pre_main_screen_04"
+Part = Rect2(0.0005, 0.0005, 0.999, 0.999)
+pivot_offset = Vector2(320, 240)
+
+[node name="PreMainScreen03" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_pre_main_screen_03"
+Part = Rect2(0.0005, 0.0005, 0.999, 0.999)
+pivot_offset = Vector2(320, 240)
+
+[node name="PreMainScreen02" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_pre_main_screen_02"
+Part = Rect2(0.0005, 0.0005, 0.999, 0.999)
+pivot_offset = Vector2(320, 240)
+
+[node name="PreMainScreen01" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 640
+offset_bottom = 480
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_pre_main_screen_01"
+Part = Rect2(0.0005, 0.0005, 0.999, 0.999)
+pivot_offset = Vector2(320, 240)
+
+[node name="PreMainBackBlack" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -5
+offset_top = -5
+offset_right = 645
+offset_bottom = 485
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(325, 245)
+
+[node name="PreMainSpiderIcon" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 49
+offset_top = 39.5
+offset_right = 211
+offset_bottom = 124.5
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_logo_main"
+Part = Rect2(0.6816, 0.832, 0.3164, 0.166)
+pivot_offset = Vector2(81, 42.5)
+
+[node name="Open" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Open_library")

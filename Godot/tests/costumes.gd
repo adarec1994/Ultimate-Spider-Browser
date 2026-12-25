@@ -37,7 +37,7 @@ func _open(gamepad := false) -> MeshInstance3D:
     return preview
 
 func _verify_outfits(hero, choices: Array) -> void:
-    var rig: Skeleton3D = hero.rig
+    var rig: Skeleton3D = hero.Rig
     var live := rig.get_node("Geometry") as MeshInstance3D
     var original := live.mesh
     var preview := await _open()
@@ -72,13 +72,13 @@ func _verify_outfits(hero, choices: Array) -> void:
         _tap(KEY_DOWN)
         var pos: Vector3 = hero.position
         var speed: Vector3 = hero.velocity
-        var state: StringName = hero.motion.selected
+        var state: StringName = hero.Motion.Selected
         _tap(KEY_ENTER)
         _check(not paused and _outfit(live) == expected, "Failed to wear " + expected)
-        _check(hero.rig == rig and hero.position == pos and hero.velocity == speed and
-            hero.motion.selected == state, "Changed player during swap " + expected)
+        _check(hero.Rig == rig and hero.position == pos and hero.velocity == speed and
+            hero.Motion.Selected == state, "Changed player during swap " + expected)
         await _wait_ticks(3)
-        _check(hero.camera.current and not current_scene.has_node(PREVIEW), "Preview camera leaked")
+        _check(hero.Camera.current and not current_scene.has_node(PREVIEW), "Preview camera leaked")
     preview = await _open(true)
     if preview:
         _gamepad(JOY_BUTTON_DPAD_DOWN)
@@ -110,7 +110,7 @@ func _run() -> void:
     var venom = city.get_node_or_null("Venom")
     if venom:
         await _verify_outfits(venom, VENOM)
-        _check(venom.rig.has_node("Tongue") and venom.web._chains.size() == 2, "Lost symbiote chains")
+        _check(venom.Rig.has_node("Tongue") and venom.Web.Chains.size() == 2, "Lost symbiote chains")
     else:
         _check(false, "Switch to Venom failed")
     for expected in ["SpiderMan", "Venom"]:
@@ -118,7 +118,7 @@ func _run() -> void:
         await _wait_ticks(4)
         var player = city.get_node_or_null(expected)
         var suit: String = SPIDER[1] if expected == "SpiderMan" else VENOM[1]
-        _check(player != null and _outfit(player.rig.get_node("Geometry")) == suit,
+        _check(player != null and _outfit(player.Rig.get_node("Geometry")) == suit,
             "Forgot " + expected + " costume")
     print("Costume failures = ", failures)
     quit(1 if failures else 0)

@@ -19,6 +19,14 @@ internal sealed partial class PcmShader
         _ => new Vector3(173, 225, 255) / 255f
     };
 
+    internal Color Void => SkyIndex switch
+    {
+        1 => Color.Color8(27, 25, 31),
+        2 => Color.Color8(41, 34, 55),
+        3 => Color.Color8(50, 35, 23),
+        _ => Color.Color8(54, 54, 54)
+    };
+
     private const string Source = """
         shader_type spatial;
         render_mode unshaded, cull_disabled, BLENDING;
@@ -27,6 +35,7 @@ internal sealed partial class PcmShader
         uniform bool has_texture;
         uniform float alpha_reference = 0.0;
         uniform float opacity = 1.0;
+        uniform vec4 render_color = vec4(1.0);
         uniform vec2 uv_speed = vec2(0.0);
         uniform bool person;
         uniform bool procedural_lit;
@@ -39,6 +48,7 @@ internal sealed partial class PcmShader
         uniform bool city;
         uniform bool window_mask;
         uniform vec3 horizon;
+        uniform float clear_air;
         uniform float wave_scale = 1.0;
         uniform float ocean_scale = 1.0;
         uniform bool debug_volume;
@@ -103,10 +113,11 @@ internal sealed partial class PcmShader
                     result = texel * COLOR * vec4(lod_color, 1.0);
                 }
             }
+            result *= render_color;
             result.a *= opacity;
             COVERAGE
             if (city) {
-                float haze = smoothstep(80.0, 2350.0, length(VERTEX));
+                float haze = smoothstep(80.0, 2350.0, length(VERTEX)) * (1.0 - clear_air);
                 if (layer == 4)
                     haze = 1.0 - smoothstep(0.0, 0.13, -normalize(mat3(INV_VIEW_MATRIX) * VIEW).y);
                 result.rgb = mix(result.rgb, horizon, haze);
@@ -140,10 +151,64 @@ internal sealed partial class PcmShader
         }
         shader = new Shader
         {
-            Code = (city ? CitySource.Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled") : Source)
+            Code = (city ? CitySource.Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled").Replace("SURFACE_UNIFORMS", SurfaceMaps.Uniforms)
+                .Replace("SURFACE_FRAGMENT", SurfaceMaps.Fragment).Replace("SURFACE_LIGHT", SurfaceMaps.Light).Replace("SURFACE_SLICE", SurfaceMaps.Single)
+                .Replace(SurfaceMaps.Unlit, SurfaceMaps.TakesOcclusion ? "" : SurfaceMaps.Unlit) : Source)
                 .Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha)
         };
         return _programs[key] = shader;
+    }
+
+    private static Shader? _outline;
+
+    public static ShaderMaterial Outline(Vector3 color, float width)
+    {
+        _outline ??= new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
+                uniform vec3 ink;
+                uniform float width = 1.0;
+                void vertex() {
+                    float far = clamp(distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz), 0.5, 14.0);
+                    float line = far <= 0.5 ? 0.4 : far * (0.9 - 0.8 * far / 14.0);
+                    VERTEX += NORMAL * 0.0025 * line * width;
+                }
+                void fragment() { ALBEDO = ink; }
+                """
+        };
+        var material = new ShaderMaterial { ResourceName = "Outline", Shader = _outline };
+        material.SetShaderParameter("ink", color);
+        material.SetShaderParameter("width", MathF.Max(1f, width));
+        return material;
+    }
+
+    private static Shader? _line;
+
+    internal const string LineWidth = """
+        float line_width(float far, uint layers, mat4 projection) {
+            uint angle = layers >> 24u;
+            float side = angle == 0u ? 1.0 / projection[0][0] : exp2((float(angle) - 128.0) / 32.0);
+            return far > 20.0 ? 0.0 : 0.003 * clamp(far, 1.0, 10.0) * side;
+        }
+        """;
+
+    public static ShaderMaterial InkLine(Vector3 middle)
+    {
+        _line ??= new Shader
+        {
+            Code = "shader_type spatial;\nrender_mode unshaded, cull_front, shadows_disabled, fog_disabled;\nuniform vec3 middle;\n" + LineWidth + """
+                void vertex() {
+                    float width = line_width(-(MODELVIEW_MATRIX * vec4(middle, 1.0)).z, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX);
+                    VERTEX = width > 0.0 ? VERTEX + NORMAL * width : middle;
+                }
+                void fragment() { ALBEDO = vec3(0.0); }
+                """
+        };
+        var material = new ShaderMaterial { ResourceName = "InkLine", Shader = _line };
+        material.SetShaderParameter("middle", middle);
+        return material;
     }
 
     private ShaderMaterial? _procedural;
@@ -155,6 +220,15 @@ internal sealed partial class PcmShader
         _procedural.SetShaderParameter("procedural_lit", true);
         return _procedural;
     }
+
+    private static readonly HashSet<string> Uppermost = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "obj_busstop_lights", "obj_busstop_st", "b0_rh_ofcvertwind", "b0_pi_ofcvertwind", "cos_le_grass", "cos_gh_gutter",
+        "bs0_qh_brkside32", "bs0_rg_brkside32", "qh_brkside32_cos", "str_crosswlk"
+    };
+
+    private static float Nudge(string name, int blend) =>
+        name.StartsWith("lod", StringComparison.OrdinalIgnoreCase) ? -1f : blend >= 2 || Uppermost.Contains(name) ? 1f : 0f;
 
     public ShaderMaterial Create(string model, string name, string shader, Texture2D? diffuse,
         PersonMaterial? person, bool world = false, PcmPass? pass = null)
@@ -188,7 +262,8 @@ internal sealed partial class PcmShader
                 };
                 result.SetMeta("pcm_pass", $"{shader}  ·  {usage}");
             }
-            if (city && state.DepthBias > 0) result.SetShaderParameter("depth_bias", state.DepthBias);
+            float bias = state.DepthBias > 0 ? state.DepthBias : Nudge(name, blend);
+            if (city && bias != 0) result.SetShaderParameter("depth_bias", bias);
             if (blend == 1) result.SetShaderParameter("alpha_reference", state.Reference / 255f);
             if (state.Opacity != 1f) result.SetShaderParameter("opacity", state.Opacity);
             if (state.Scroll != Vector2.Zero)
@@ -197,6 +272,7 @@ internal sealed partial class PcmShader
                 result.SetMeta("scrolling", true);
             }
         }
+        if (blend >= 2) result.SetMeta("blended", true);
         if (city)
         {
             _sources[result] = new CityBinding();

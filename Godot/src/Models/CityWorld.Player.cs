@@ -9,9 +9,9 @@ public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
     [Export] public bool StartAsVenom { get; set; }
-    private CharacterBody3D? _hero;
+    private SpiderMan? _hero;
     internal bool IsVenom => _hero?.Name == "Venom";
-    internal bool CanSwitchHero => _playing && _hero != null && Tokens?.Racing != true;
+    internal bool CanSwitchHero => _playing && _hero != null && Tokens?.Racing != true && (Story == null || Story.CanSwitch);
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true);
 
@@ -20,9 +20,9 @@ public partial class CityWorld
     internal HeroCostume[] Costumes => (IsVenom ? HeroCostume.Venom : HeroCostume.Spider)
         .Where(s => s.Available(_runtime!)).ToArray();
 
-    private static Skeleton3D Rig(CharacterBody3D hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");
+    private static Skeleton3D Rig(SpiderMan hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");
 
-    private void RestoreCostume(CharacterBody3D hero)
+    private void RestoreCostume(SpiderMan hero)
     {
         var costume = hero.Name == "Venom" ? _venomSuit : _spiderSuit;
         if (costume != HeroCostume.Default(hero.Name == "Venom"))
@@ -89,7 +89,7 @@ public partial class CityWorld
 
     internal void ResumePlay()
     {
-        if (_playing) _hero?.Call("capture_mouse");
+        if (_playing) _hero?.CaptureMouse();
     }
 
     private void SetPlayerMode(bool enabled)
@@ -97,12 +97,14 @@ public partial class CityWorld
         if (_hero == null) return;
         _playing = enabled;
         Tokens?.SetPlaying(enabled);
+        Story?.SetPlaying(enabled);
         var fly = GetNode<Camera3D>("FlyCamera");
         if (enabled && GetNodeOrNull<Node>("Walker") != null) fly.Call("_toggle_walk");
         fly.ProcessMode = enabled ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
         _hero.ProcessMode = enabled ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         _hero.Visible = enabled;
-        _hero.Call("set_playing", enabled);
+        _hero.SetPlaying(enabled);
+        FollowHero(enabled);
         if (!enabled)
         {
             var follow = _hero.GetNode<Camera3D>("FollowCamera");
@@ -111,11 +113,13 @@ public partial class CityWorld
         }
     }
 
-    internal bool SwitchHero()
+    internal bool SwitchHero() => CanSwitchHero && (Story != null ? Story.ToggleHero() : SwitchHero(false));
+
+    private bool SwitchHero(bool scripted)
     {
-        if (!CanSwitchHero || _runtime == null || _hero == null) return false;
+        if (_runtime == null || _hero == null) return false;
         var previous = _hero;
-        CharacterBody3D? next = null;
+        SpiderMan? next = null;
         try
         {
             next = HeroData.Create(_runtime, !IsVenom);
@@ -124,11 +128,11 @@ public partial class CityWorld
             next.Visible = false;
             next.Position = GetNode<Marker3D>("HeroSpawn").Position;
             AddChild(next);
-            if (!next.IsNodeReady() || next.Get("rig").AsGodotObject() == null)
+            if (!next.IsNodeReady() || next.Rig == null)
                 throw new InvalidOperationException("The replacement character did not initialize.");
             next.Position = previous.Position;
             next.Velocity = previous.Velocity;
-            foreach (string key in new[] { "facing", "yaw", "pitch", "wall" }) next.Set(key, previous.Get(key));
+            (next.Facing, next.Yaw, next.Pitch, next.Wall) = (previous.Facing, previous.Yaw, previous.Pitch, previous.Wall);
             next.ResetPhysicsInterpolation();
         }
         catch (Exception e)
@@ -141,8 +145,9 @@ public partial class CityWorld
         previous.Visible = false;
         previous.QueueFree();
         _hero = next;
+        next.Frozen = previous.Frozen;
         Tokens?.Bind(next);
-        SetPlayerMode(true);
+        if (_playing || !scripted) SetPlayerMode(true);
         SetCityVolume(_musicGain, _effectsGain);
         return true;
     }
@@ -157,5 +162,6 @@ public partial class CityWorld
             SetPlayerMode(!_playing);
             GetViewport().SetInputAsHandled();
         }
+        else if (StartTrouble(input)) GetViewport().SetInputAsHandled();
     }
 }

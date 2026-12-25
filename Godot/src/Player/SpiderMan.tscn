@@ -1,9 +1,9 @@
 [gd_scene load_steps=6 format=3]
 
-[ext_resource type="Script" path="res://src/Player/SpiderMan.gd" id="1_controller"]
-[ext_resource type="Script" path="res://src/Player/HeroMotion.gd" id="2_motion"]
+[ext_resource type="Script" path="res://src/Player/SpiderMan.cs" id="1_controller"]
+[ext_resource type="Script" path="res://src/Player/HeroMotion.cs" id="2_motion"]
 
-[ext_resource type="Script" path="res://src/Player/WebStrand.gd" id="3_web"]
+[ext_resource type="Script" path="res://src/Player/WebStrand.cs" id="3_web"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.31
@@ -18,7 +18,7 @@ collision_mask = 5
 floor_snap_length = 0.38
 floor_max_angle = 0.91
 script = ExtResource("1_controller")
-camera_shape = SubResource("CameraShape")
+CameraShape = SubResource("CameraShape")
 
 [node name="Collider" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.825, 0)
@@ -37,7 +37,7 @@ script = ExtResource("2_motion")
 [node name="FollowCamera" type="Camera3D" parent="."]
 top_level = true
 fov = 65.0
-near = 0.06
+near = 0.1
 far = 12000.0
 
 [node name="Web" type="MeshInstance3D" parent="."]

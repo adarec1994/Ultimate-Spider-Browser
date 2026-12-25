@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using SpiderBrowser.Traffic;
 
 namespace SpiderBrowser.Models;
 
@@ -27,7 +28,11 @@ public partial class CityWorld : Node3D
             if (_scale != scale) { _scale = scale; Reload(); }
         }
     }
-    private float PropRange => 400f * Mathf.Sqrt(DetailScale);
+    private const float SmallRange = 800f;
+    private float PropRange => SmallRange * Mathf.Sqrt(DetailScale);
+    private float ShadowRange => GetNodeOrNull<DirectionalLight3D>("Sun")?.DirectionalShadowMaxDistance ?? 145f;
+    internal const float TokenRange = 280f;
+    private const float Everywhere = 100000f;
 
     internal static readonly Vector4 CoastMap = new(1600, -1900, -3500, 4400);
     public float WaterLevel { get; private set; } = -3f;
@@ -49,6 +54,9 @@ public partial class CityWorld : Node3D
         return false;
     }
 
+    private readonly List<Aabb> _rooms = [];
+    public bool Encloses(Vector3 position) => _rooms.Exists(r => r.HasPoint(position));
+
     [Export] public bool BuildCollision
     {
         get => _collision;
@@ -66,6 +74,7 @@ public partial class CityWorld : Node3D
     public bool Loaded { get; private set; }
     public float LoadProgress { get; private set; }
     public string LoadError { get; private set; } = "";
+    internal BoxWorld? Boxes { get; private set; }
     private IEnumerator<float>? _steps;
     private readonly List<Node3D> _layers = [];
     private GameAssets? _runtime;
@@ -130,7 +139,12 @@ public partial class CityWorld : Node3D
         _runtime = null;
         _cityAssets = null;
         _damage = null;
+        Life = null;
+        Story = null;
         _ocean = null;
+        ForgetLooks();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 
     internal void NewCity()
@@ -176,8 +190,13 @@ public partial class CityWorld : Node3D
                     layer.Free();
                 }
                 _layers.Clear();
+                _rooms.Clear();
                 Tokens = null;
+                Boxes = null;
                 _damage = null;
+                Life = null;
+                Story = null;
+                ForgetLooks();
                 _coast?.Dispose();
                 _coast = null;
                 _audioStarted = false;
@@ -210,6 +229,7 @@ public partial class CityWorld : Node3D
                     LoadProgress = _steps.Current;
                 } while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < (Engine.IsEditorHint() ? 48 : 25));
             }
+            _cityAssets?.Materials.Atlas.Refresh();
             _clock += delta;
             UpdateWeather(delta);
             if (_sea != null && _waves.Length > 0)
@@ -240,7 +260,7 @@ public partial class CityWorld : Node3D
         _upper.SetShaderParameter("layer", 1);
         Status("Indexing NYC packs…");
         var world = new WorldIndex();
-        foreach (float fraction in world.Scan(assets, DistrictVersion)) yield return 0.15f * fraction;
+        foreach (float fraction in world.Scan(assets, DistrictVersion, TellsStory)) yield return 0.15f * fraction;
         int detail = (int)Detail;
         string sky = "SKY_" + assets.Materials.Sky.ToString().ToUpperInvariant();
         BuildSkies(world, assets);
@@ -268,16 +288,34 @@ public partial class CityWorld : Node3D
         int finished = 0, geometry = world.Regions.Count + world.Interiors.Count;
 
         _physics = BuildCollision ? Layer("Collision") : null;
+        var scenes = world.Scenes.Select(s => s.ReadBytes(32 * 1024 * 1024)).ToArray();
+        if (_physics != null)
+        {
+            Boxes = new BoxWorld { Name = "Boxes" };
+            foreach (var (district, scene) in world.SceneOwners.Zip(scenes)) Boxes.Add(district, scene, world.LookOf(district) != null);
+            _physics.AddChild(Boxes);
+        }
         var city = Layer("Districts");
         var inside = Layer("Interiors");
+        var patches = new CityPatches();
         foreach (var (district, pcm) in world.Regions)
         {
-            AddGeometry(city, pcm, district, -1);
+            var look = world.LookOf(district);
+            string stem = look?.District ?? district;
+            if (Boxes?.Has(district) == true && patches.Floors(stem) is { Length: > 0 } floors)
+            {
+                var ground = new StaticBody3D { Name = district + "_Patches", CollisionLayer = BoxWorld.Solid | BoxWorld.Camera };
+                ground.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = floors, BackfaceCollision = true } });
+                Under(_physics!, look).AddChild(ground);
+            }
+            AddGeometry(city, pcm, district, -1, batch => patches.Append(batch, stem, pcm, world), look);
+            pcm.Forget();
             yield return 0.20f + 0.60f * ++finished / geometry;
         }
         foreach (var (district, pcm) in world.Interiors)
         {
-            AddGeometry(inside, pcm, district, 0);
+            AddGeometry(inside, pcm, district, 0, look: world.LookOf(district));
+            pcm.Forget();
             yield return 0.20f + 0.60f * ++finished / geometry;
         }
 
@@ -288,19 +326,24 @@ public partial class CityWorld : Node3D
             var effects = new Node3D { Name = "Destruction" };
             AddChild(effects);
             _layers.Add(effects);
-            _damage = new PropDamage(effects, assets, world, () => _effectsGain);
+            _damage = new PropDamage(effects, assets, world, () => _effectsGain) { Littered = (pieces, model) => Story?.Litter(pieces, model) };
+            _damage.Adopt(Boxes!, world.LookOf, look => Under(_physics, look));
         }
+        byte[][] first = [.. scenes.Zip(world.FirstLooks).Where(s => s.Second).Select(s => s.First)];
+        var lamps = new SignalLamps(assets, first);
         Node3D[] roots = [Layer("Entities"), Layer("Conglomerates"), Layer("Props")];
         int levels = 0, hidden = 0, authored = 0, generated = 0;
         var collisionShapes = new Dictionary<GameEntry, ConcavePolygonShape3D?>();
         finished = 0;
-        foreach (var ((pcm, part, kind, visible), poses) in world.Props)
+        KeepNames(world, roots);
+        foreach (var ((pcm, part, kind, visible, mount, look), poses) in world.Props)
         {
             ++finished;
             string model = System.IO.Path.GetFileNameWithoutExtension(pcm.Entry.Name);
-            var collision = _physics == null ? null : PropCollision(assets, pcm, part, collisionShapes);
-            if (_physics != null && collision != null)
-                authored += PlaceCollision(_physics, collision, poses, visible ? model : null);
+            var collision = _physics == null ? null : PropCollision(assets, pcm, part, mount, collisionShapes);
+            var solid = _physics == null ? null : Under(_physics, look);
+            if (solid != null && collision != null)
+                authored += PlaceCollision(solid, collision, poses, visible ? model : null, world.CameraLayer(pcm.MeshHash(part)), look, (pcm, part));
             if (!visible)
             {
                 hidden += poses.Count;
@@ -308,51 +351,69 @@ public partial class CityWorld : Node3D
             }
             var lods = pcm.Levels(part).ToArray();
             levels += lods.Length-1;
+            var home = Under(roots[kind], look);
             for (int i=0; i<lods.Length; ++i)
             {
                 float begin = lods[i].Begin * DetailScale;
                 float end = i+1 < lods.Length ? lods[i+1].Begin * DetailScale : PropRange;
                 if (begin >= PropRange) break;
                 var batch = new WorldBatch(detail);
-                pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)));
-                if (_physics != null && collision == null && i == 0)
+                pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)), mount);
+                if (batch.Paves)
+                {
+                    (end, batch) = (Everywhere, new WorldBatch(detail));
+                    pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, end), mount);
+                }
+                if (solid != null && collision == null && i == 0)
                 {
                     collision = batch.PropShape(model);
                     if (collision != null)
-                        generated += PlaceCollision(_physics, collision, poses, model);
+                        generated += PlaceCollision(solid, collision, poses.Where(p => Boxes?.Covers(p.Origin) != true).ToList(), model, 0, look);
                 }
-                foreach (var mesh in batch.Finish(model))
+                foreach (var mesh in batch.Finish(model, merge: true))
                 {
                     Count(mesh);
-                    AddInstances(roots[kind], mesh, model, poses, begin, end);
-                    if (_physics != null && i == 0)
-                        _damage?.AddHitShapes(_physics, model, mesh, poses, collision);
+                    if (SignalLamps.IsBulb(model, mesh))
+                        foreach (var (bulb, places) in lamps.Split(pcm.Entry, mesh, poses))
+                            AddInstances(home, bulb, model, places, begin, end, look);
+                    else AddProps(home, Under(roots[2], look), batch, mesh, model, poses, begin, end, look, (pcm, part));
+                    if (solid != null && i == 0)
+                        _damage?.AddHitShapes(solid, model, mesh, poses, collision, look);
                 }
                 if (Detail == LodMode.FullDetail) break;
             }
             yield return 0.80f + 0.15f * finished / world.Props.Count;
         }
+        BakeProps();
+        foreach (var pcm in world.Props.Keys.Select(k => k.Pcm).Distinct()) pcm.Forget();
         yield return 0.95f;
         int tokens = AddTokens(Layer("Tokens"), assets, world);
-        GD.Print($"[NYC] {tokens} tokens, {authored} COLL and {generated} mesh colliders, {hidden} hidden placements, {_damage?.Count ?? 0} damageable props.");
+        GD.Print($"[NYC] {tokens} tokens, {Boxes?.Count ?? 0} boxes, {authored} COLL and {generated} mesh colliders, {hidden} hidden placements, {_damage?.Count ?? 0} damageable props.");
         yield return 0.97f;
         BuildPlayer();
         BuildCityAudio(assets.Mount);
+        BuildLife(assets, world, first, lamps);
+        BuildStory(assets);
         yield return 0.99f;
         assets.Materials.FinishCity(_street, _upper);
+        GC.Collect();
+        GD.Print($"[NYC] {assets.Materials.Atlas.Pictures} pictures in {assets.Materials.Atlas.Sheets} arrays, {assets.Materials.Atlas.Materials} shared materials.");
+        GD.Print($"[NYC] {_bakedThings} things in {_bakedMeshes} meshes of {_bakedPoints / 1e6:F1} million points, {_single} surfaces of their own.");
         var c = world.Counts;
         GD.Print($"[NYC] Ready in {sw.Elapsed.TotalSeconds:F1}s. {world.Regions.Count} districts, {world.Interiors.Count} interiors, " +
             $"{c[0]} entities, {c[1]} members, {c[2]} props, {levels} prop LODs, {_meshes} batches, {_surfaces} surfaces.");
     }
 
     private void AddInstances(Node3D root, ArrayMesh mesh, string model, List<Transform3D> poses,
-        float begin = 0, float end = 140)
+        float begin = 0, float end = TokenRange, WorldIndex.Look? look = null, (PcmReader Pcm, int Part)? piece = null, float? whole = null)
     {
-        float size = mesh.GetAabb().Size.Length();
-        float range = Mathf.Lerp(400f, PropRange, Mathf.SmoothStep(10f, 42f, size));
+        float size = whole ?? mesh.GetAabb().Size.Length();
+        float range = end >= Everywhere ? end : RangeOf(size);
         if (begin >= range) return;
-        foreach (var group in poses.GroupBy(p => new Vector2I(Mathf.FloorToInt(p.Origin.X/260),
-            Mathf.FloorToInt(p.Origin.Z/260))))
+        bool unshaded = Detail == LodMode.Automatic && begin >= ShadowRange + 2f * size;
+        float cell = end <= Close ? 65f : Mathf.Min(end, range) >= 600f && !Blended(mesh) ? 520f : 260f;
+        foreach (var group in poses.GroupBy(p => new Vector2I(Mathf.FloorToInt(p.Origin.X/cell),
+            Mathf.FloorToInt(p.Origin.Z/cell))))
         {
             var locations = group.ToArray();
             GeometryInstance3D node;
@@ -369,6 +430,7 @@ public partial class CityWorld : Node3D
                 node = new MultiMeshInstance3D { Multimesh = instances };
             }
             node.Name = model;
+            if (unshaded) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             if (Detail != LodMode.FullDetail)
             {
                 float radius = node.GetAabb().Size.Length() * 0.5f;
@@ -376,23 +438,36 @@ public partial class CityWorld : Node3D
                 node.VisibilityRangeEnd = Mathf.Min(end, range) + radius;
             }
             root.AddChild(node);
-            _damage?.Register(model, node, mesh, locations, begin <= 0);
+            _damage?.Register(model, node, mesh, locations, begin <= 0, look);
+            if (piece is { } named) Drawn(named, look, node);
         }
+    }
+
+    private static bool Blended(ArrayMesh mesh)
+    {
+        for (int i=0; i<mesh.GetSurfaceCount(); ++i)
+            if (mesh.SurfaceGetMaterial(i)?.HasMeta("blended") != false) return true;
+        return false;
     }
 
     private void Count(ArrayMesh mesh) { ++_meshes; _surfaces += mesh.GetSurfaceCount(); }
 
-    private void AddGeometry(Node3D root, PcmReader pcm, string name, int layer)
+    private void AddGeometry(Node3D root, PcmReader pcm, string name, int layer, Action<WorldBatch>? more = null, WorldIndex.Look? look = null)
     {
+        bool inside = root.GetParent().Name == "Interiors";
+        root = Under(root, look);
         var batch = new WorldBatch((int)Detail);
         foreach (int part in pcm.WorldParts) pcm.Emit(batch, part, layer);
         if (layer == -1) batch.ResolveGrass();
+        more?.Invoke(batch);
+        bool merge = _physics == null || Boxes?.Has(name) == true;
         var meshes = layer == -1
-            ? batch.Finish(name, false).Concat(batch.Finish(name, true)).ToArray()
-            : batch.Finish(name).ToArray();
+            ? batch.Finish(name, false, merge).Concat(batch.Finish(name, true)).ToArray()
+            : batch.Finish(name, merge: merge).ToArray();
         bool streets = layer == -1 && Detail != LodMode.FullDetail && meshes.Length > 0;
         var bounds = meshes.Length == 0 ? new Aabb() : meshes[0].GetAabb();
         foreach (var mesh in meshes) bounds = bounds.Merge(mesh.GetAabb());
+        if (inside) _rooms.Add(bounds.Grow(1f));
         float distance = Mathf.Max(330f, 147f * DetailScale + 120f) + bounds.Size.Length() * 0.5f;
         if (streets && batch.Distant(_street) is { } far)
         {
@@ -424,21 +499,21 @@ public partial class CityWorld : Node3D
             Count(mesh);
             var node = new MeshInstance3D { Name = name, Mesh = mesh };
             if (layer == -1) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            if (_physics != null && (layer == -1 || root.GetParent().Name == "Interiors"))
+            if (_physics != null && Boxes?.Has(name) != true && (layer == -1 || inside))
             {
-                var body = new StaticBody3D { Name = name };
+                var body = new StaticBody3D { Name = name, CollisionLayer = BoxWorld.Solid | BoxWorld.Camera };
                 var shape = mesh.CreateTrimeshShape();
                 shape.BackfaceCollision = true;
                 body.SetMeta("usm_surface_mesh", mesh);
                 body.AddChild(new CollisionShape3D { Shape = shape });
-                _physics.AddChild(body);
+                Under(_physics, look).AddChild(body);
             }
             if (streets && !mesh.HasMeta("scrolling"))
             {
                 node.CustomAabb = bounds;
                 node.VisibilityRangeEnd = distance;
             }
-            if (root.GetParent().Name == "Interiors" && Detail != LodMode.FullDetail)
+            if (inside && Detail != LodMode.FullDetail)
                 node.VisibilityRangeEnd = 300f * Mathf.Sqrt(DetailScale) + bounds.Size.Length()*0.5f;
             if (name.StartsWith("SKY_") || name == "Ocean")
             {

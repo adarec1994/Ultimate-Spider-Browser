@@ -49,26 +49,33 @@ public partial class CityWorld
         for (int i=0; i<groups.Length; ++i)
         {
             if (groups[i].Count == 0) continue;
-            var batch = new WorldBatch((int)Detail);
-            pcm.Emit(batch, pcm.WorldParts[0], 3, new Vector2(0, 140));
             string name = "token_" + types[i];
-            foreach (var mesh in batch.Finish(name))
+            foreach (var mesh in TokenArt(assets, pcm, name, (int)Detail))
             {
-                var image = assets.ResolveTexture(pcm.Entry, name);
-                for (int j=0; j<mesh.GetSurfaceCount(); ++j)
-                {
-                    if (mesh.SurfaceGetName(j) != "image" || image == null) continue;
-                    var mat = (ShaderMaterial)mesh.SurfaceGetMaterial(j).Duplicate();
-                    mesh.SurfaceSetMaterial(j, mat);
-                    mat.SetShaderParameter("diffuse", image);
-                    mat.SetShaderParameter("has_texture", true);
-                }
                 if (Tokens != null) Tokens.AddIcons(i, mesh);
                 else AddInstances(root, mesh, name, groups[i].Select(site =>
                     new Transform3D(Basis.Identity, site.Position)).ToList());
             }
         }
         return groups.Sum(g => g.Count);
+    }
+
+    internal static List<ArrayMesh> TokenArt(GameAssets assets, PcmReader pcm, string name, int detail)
+    {
+        var batch = new WorldBatch(detail);
+        pcm.Emit(batch, pcm.WorldParts[0], 3, new Vector2(0, CityWorld.TokenRange));
+        var meshes = batch.Finish(name);
+        var image = assets.ResolveTexture(pcm.Entry, name);
+        foreach (var mesh in meshes)
+            for (int j=0; j<mesh.GetSurfaceCount(); ++j)
+            {
+                if (mesh.SurfaceGetName(j) != "image" || image == null) continue;
+                var mat = (ShaderMaterial)mesh.SurfaceGetMaterial(j).Duplicate();
+                mesh.SurfaceSetMaterial(j, mat);
+                mat.SetShaderParameter("diffuse", image);
+                mat.SetShaderParameter("has_texture", true);
+            }
+        return meshes.ToList();
     }
 
     internal static ConcavePolygonShape3D? ReadCollision(byte[] data)
@@ -105,18 +112,24 @@ public partial class CityWorld
     }
 
     private static ConcavePolygonShape3D? PropCollision(GameAssets assets, PcmReader pcm, int part,
-        Dictionary<GameEntry, ConcavePolygonShape3D?> cache)
+        Transform3D mount, Dictionary<GameEntry, ConcavePolygonShape3D?> cache)
     {
         if (assets.Find(pcm.Entry, 24, pcm.MeshHash(part)) is not { } entry) return null;
         if (cache.TryGetValue(entry, out var shape)) return shape;
         shape = ReadCollision(entry.ReadBytes(16 * 1024 * 1024));
         if (shape == null) GD.PushWarning($"[NYC] Invalid COLL data for {entry.Name}.");
-        else shape.ResourceName = entry.Name;
+        else
+        {
+            shape.ResourceName = entry.Name;
+            if (mount != Transform3D.Identity)
+                shape.SetFaces(shape.GetFaces().Select(p => mount * p).ToArray());
+        }
         cache[entry] = shape;
         return shape;
     }
 
-    private int PlaceCollision(Node3D root, ConcavePolygonShape3D shape, List<Transform3D> poses, string? source)
+    private int PlaceCollision(Node3D root, ConcavePolygonShape3D shape, List<Transform3D> poses, string? source, uint more = 0,
+        WorldIndex.Look? look = null, (PcmReader Pcm, int Part)? piece = null)
     {
         string model = shape.ResourceName;
         bool fixture = model.Contains("TRAFFICLIGHT", StringComparison.OrdinalIgnoreCase)
@@ -124,10 +137,11 @@ public partial class CityWorld
             || model is "LAMPA" or "LAMPC" or "LAMPD" or "LAMPE";
         foreach (var pose in poses)
         {
-            var body = new StaticBody3D { Transform = pose, CollisionLayer = fixture ? 4u : 1u };
+            var body = new StaticBody3D { Transform = pose, CollisionLayer = (fixture ? 4u : BoxWorld.Solid) | more };
             body.AddChild(new CollisionShape3D { Shape = shape });
             root.AddChild(body);
-            if (source != null) _damage?.Register(source, pose, body, shape);
+            if (source != null) _damage?.Register(source, pose, body, shape, look);
+            if (piece is { } named) Stands(named, look, pose, body);
         }
         return poses.Count;
     }

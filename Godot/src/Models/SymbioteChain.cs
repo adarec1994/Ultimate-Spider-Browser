@@ -183,9 +183,8 @@ public partial class SymbioteChain : MeshInstance3D
         _surface.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }
 
-    internal static void Attach(Skeleton3D rig, AnimationLibrary library, string model, PcmShader materials)
+    internal static void Attach(Skeleton3D rig, int mask, string model, PcmShader materials)
     {
-        int mask = library.GetMeta(MaskKey, 0).AsInt32();
         bool carnage = model.Contains("carnage", StringComparison.OrdinalIgnoreCase);
         for (int i = 0; i < Names.Length; ++i)
         {

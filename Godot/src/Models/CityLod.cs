@@ -67,7 +67,7 @@ internal static class CityLod
             target.Pcm.Emit(landmarks, target.Part, 2);
             ++resolved;
         }
-        foreach (var mesh in landmarks.Finish("Landmarks"))
+        foreach (var mesh in landmarks.Finish("Landmarks", merge: true))
             root.AddChild(new MeshInstance3D { Name = "Landmarks", Mesh = mesh,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, true);
         if (resolved != names) GD.PushWarning($"[NYC] Resolved {resolved}/{names} landmark LODs.");

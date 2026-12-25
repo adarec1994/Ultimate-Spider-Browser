@@ -39,7 +39,7 @@ func _complete(id: int) -> void:
     hero.position = _site(id).position - Vector3.UP * 0.81
     await _step(2)
     _key(KEY_Q)
-    _check(activity.Racing and hero.race_locked, "Race prompt %d" % id)
+    _check(activity.Racing and hero.RaceLocked, "Race prompt %d" % id)
     if not activity.Racing:
         return
     await _step(124)
@@ -60,7 +60,7 @@ func _complete(id: int) -> void:
         _key(KEY_ESCAPE)
         _key(KEY_R)
         await _step(3)
-        _check(hero.race_locked and activity.RaceTime == 0.0, "Retry countdown")
+        _check(hero.RaceLocked and activity.RaceTime == 0.0, "Retry countdown")
         await _step(124)
     while activity.Racing and not activity.Finished:
         var n: int = activity.GateIndex
@@ -74,14 +74,14 @@ func _complete(id: int) -> void:
                 if kind == 2:
                     hero.get_parent().RaceWallJump(gate.position)
                 else:
-                    hero.wall = Vector3.RIGHT
+                    hero.Wall = Vector3.RIGHT
             6:
                 hero.position += gate.basis.z
                 await _step(2)
                 _check(activity.GateIndex == n, "Hoop credited without crossing")
                 hero.position -= gate.basis.z * 2.0
         await _step(2)
-        hero.wall = Vector3.ZERO
+        hero.Wall = Vector3.ZERO
         if activity.GateIndex == n:
             _check(false, "Blocked at site %d gate %d type %d" % [id, n, kind])
             _key(KEY_BACKSPACE)
@@ -91,7 +91,7 @@ func _complete(id: int) -> void:
     _check(activity.Finished and activity.Grade > 0, "Race result %d" % id)
     _key(KEY_E)
     await _step(2)
-    _check(not activity.Racing and not hero.race_locked, "Race exit %d" % id)
+    _check(not activity.Racing and not hero.RaceLocked, "Race exit %d" % id)
 
 func _run() -> void:
     change_scene_to_file("res://NYC.tscn")
@@ -114,7 +114,7 @@ func _run() -> void:
     await _step(12)
     hero.position = Vector3(-400, city.WaterLevel - 0.4, 100)
     await _step(3)
-    _check(hero.position.distance_to(hero.spawn) < 1.0, "Ocean rescue")
+    _check(hero.position.distance_to(hero.Spawn) < 1.0, "Ocean rescue")
     for id in [187, 244, 245, 207, 189]:
         hero.position = _site(id).position - Vector3.UP * 0.81
         hero.velocity = Vector3.ZERO
@@ -135,7 +135,7 @@ func _run() -> void:
         if not _site(280).visible:
             break
         await _complete(280)
-        _check(activity.StormWins == stage + 1 and hero.swing.speed_level == mini(3, stage + 1), "Storm upgrade")
+        _check(activity.StormWins == stage + 1 and hero.Swing.SpeedLevel == mini(3, stage + 1), "Storm upgrade")
         if stage == 4:
             break
         var tier_count := 0

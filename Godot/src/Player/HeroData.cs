@@ -1,6 +1,8 @@
 using Godot;
 using SpiderBrowser.Archive;
+using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
+using SpiderBrowser.Physics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,7 +13,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroData
 {
-    internal static CharacterBody3D Create(GameAssets assets, bool venom = false)
+    internal static SpiderMan Create(GameAssets assets, bool venom = false)
     {
         string name = venom ? "VENOM" : "ULTIMATE_SPIDERMAN";
         string pack = $"game://packs/pc/{name}.PCPACK";
@@ -21,7 +23,7 @@ internal static class HeroData
             ?? throw new InvalidDataException($"Missing {name} (type {type}).");
 
         var scene = GD.Load<PackedScene>(venom ? "res://src/Player/Venom.tscn" : "res://src/Player/SpiderMan.tscn");
-        var body = scene.Instantiate<CharacterBody3D>();
+        var body = scene.Instantiate<SpiderMan>();
         try
         {
             var model = Resource(21, name);
@@ -37,29 +39,69 @@ internal static class HeroData
             if (venom) CharacterAnimations.AddSecondaryRig(assets, container, motion, (Skeleton3D)rig, library);
             var clips = library.GetAnimationList().Where(n => n != "RESET")
                 .ToDictionary(n => GameAssets.Hash(n.ToString()), n => n.ToString());
-            ReadMotion(motion, library, clips, assets.Mount.HashNames, venom);
+            var hero = visual.GetNode<HeroMotion>("AnimationTree");
+            var signals = ReadMotion(motion, library, clips, assets.Mount.HashNames);
+            if (!venom && assets.TryGet("game://packs/pc/CITY_CAR_COMBAT_PACK.PCPACK", out var cars))
+                foreach (var pages in cars.Children.Where(e => e.Type == 1))
+                {
+                    hero.Homes.Add(pages.Path);
+                    foreach (var (clip, found) in ReadMotion(pages.ReadBytes(1 << 20), library, clips, assets.Mount.HashNames)) signals.TryAdd(clip, found);
+                }
+            hero.ClipSignals = signals;
+            hero.Homes.Add(container.Path);
+            hero.Learn = home => assets.TryGet(home, out var pages) ? ReadMotion(pages.ReadBytes(64 << 20), library, clips, assets.Mount.HashNames) : new Dictionary<string, ClipSignal[]>();
             var tuning = Resource(56, venom ? name : "Spidey").ReadBytes(1 << 20);
-            var attacks = new Map();
-            var states = ReadStates(data, assets.Mount.HashNames, clips, ReadAttacks(tuning), attacks, out var transitions, out var idleWeights);
-            body.Set("transitions", transitions);
-            body.Set("idle_weights", idleWeights);
-            body.Set("states", states);
-            body.Set("attacks", attacks);
-            body.Set("tuning", ReadTuning(tuning, assets.Mount.HashNames));
+            var attacks = new Dictionary<string, Vector2>();
+            var transitions = new Dictionary<string, string[]>();
+            var idleWeights = new Dictionary<string, float>();
+            var flags = new Dictionary<string, uint>();
+            var kinds = new Dictionary<string, uint>();
+            var states = ReadStates(data, assets.Mount.HashNames, clips, ReadAttacks(tuning), attacks, transitions, idleWeights, flags, kinds);
+            if (!venom)
+                foreach (string clip in SpiderMan.CarCombatClips)
+                    if (library.HasAnimation(clip)) states[clip] = clip;
+            body.Transitions = transitions;
+            body.IdleWeights = idleWeights;
+            body.States = states;
+            body.Attacks = attacks;
+            body.Kinds = kinds;
+            body.Limps = Fall.States(data, assets.Mount.HashNames);
+            body.Repertoire = Attack.Read(tuning, assets.Mount.HashNames);
+            body.Unfelt = Attack.Unfelt(tuning, assets.Mount.HashNames);
+            foreach (var move in body.Repertoire) body.Moves.TryAdd(move.Category, move);
+            body.Logic = new(data, assets.Mount.HashNames);
+            (body.Ways, body.Skips) = ReadWays(data, assets.Mount.HashNames);
+            body.Tuning = ReadTuning(tuning, assets.Mount.HashNames);
+            hero.Flags = flags;
+            byte[] entity = Resource(4, name).ReadBytes(16 << 20);
+            if (Health.Find(entity) is { } most) body.Health.Refill(most);
+            body.Impacts = new(Resource(4, name), entity);
+            var sounds = new SoundTable(assets, venom
+                ? ["VENOM", "VENOM_EN", "STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]
+                : ["ULTIMATE_SPIDERMAN", "ULTIMATE_SPIDERMAN_EN", "STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]);
+            sounds.Read(entity);
+            body.AddChild(new HeroSounds { Name = "Foley", Table = sounds });
             if (venom)
             {
-                VenomData.Configure(body, assets, model, Resource(4, name).ReadBytes(16 << 20));
+                VenomData.Configure(body, assets, model, sounds);
+                Preload();
                 GD.Print($"[Player] {model.Name}, {clips.Count} clips, {states.Count} animation states.");
                 return body;
             }
+            if ((body.Senses = SpiderSense.Create(assets, actor)) is { } sense)
+            {
+                rig.AddChild(sense);
+                sense.Begins = () => body.Sounds?.Play("SPI_sense", 1f);
+            }
+            body.Streak = assets.ResolveTexture(model, "fx_m_trail");
             if (!states.ContainsKey("Swing_Cycle_A")) throw new InvalidDataException("Missing swing poses.");
-            body.Set("swing_rules", SwingRules.Read(data, assets.Mount.HashNames, states));
-            var web = body.GetNode("Web");
+            body.SwingRules = SwingRules.Read(data, assets.Mount.HashNames, states);
+            var web = body.GetNode<WebStrand>("Web");
             if (assets.ResolveTexture(model, "SPIDEYWEBSTRING") is { } strand)
-                web.Set("texture", strand);
+                web.Texture = strand;
             else
                 GD.PushWarning("[Player] SPIDEYWEBSTRING is missing.");
-            web.Set("grip", WebGrip((Skeleton3D)rig, Resource(4, "ULTIMATE_SPIDERMAN").ReadBytes(16 << 20)));
+            web.Grip = WebGrip((Skeleton3D)rig, entity);
             foreach (string effect in new[] { "SPDYWEBSPLATTER", "WEBSPLAT_CRNR" })
             {
                 if (assets.Find(model, 21, GameAssets.Hash(effect)) is not { } entry) continue;
@@ -91,10 +133,13 @@ internal static class HeroData
                 }
                 catch (InvalidDataException e) { GD.PushWarning($"[Player] {effect}: {e.Message}"); }
             }
-            LoadWebSounds(web, assets);
-            LoadFoley(body, assets);
+            Preload();
             GD.Print($"[Player] {model.Name}, {clips.Count} clips, {states.Count} animation states.");
             return body;
+
+            void Preload() => sounds.Preload(hero.ClipSignals.Values.SelectMany(c => c)
+                .Where(e => e.Is("SOUND_GROUP") || e.Is("SAY_SOUND_GROUP") || e.Is("ATTACK_WHOOSH_SOUND"))
+                .Select(e => e.Arg(0)).Where(n => n != ""));
         }
         catch
         {
@@ -120,66 +165,14 @@ internal static class HeroData
         return Vector3.Zero;
     }
 
-    private static void Cue(Node parent, GameAssets assets, string name, float variation, float volume, params string[] samples)
-    {
-        var sound = new AudioStreamRandomizer
-        {
-            PlaybackMode = AudioStreamRandomizer.PlaybackModeEnum.Random,
-            RandomPitch = 1f + variation
-        };
-        foreach (var group in samples.GroupBy(s => s))
-        {
-            var clip = Frontend.MenuAudio.Read(assets.Mount, "ULTIMATE_SPIDERMAN", group.Key)
-                ?? Frontend.MenuAudio.Read(assets.Mount, "ULTIMATE_SPIDERMAN_EN", group.Key);
-            if (clip != null) sound.AddStream(-1, clip, group.Count());
-        }
-        if (sound.StreamsCount == 0)
-        {
-            GD.PushWarning($"[Player] No samples for the {name} cue.");
-            return;
-        }
-        var player = new AudioStreamPlayer { Name = name, Stream = sound, VolumeDb = Mathf.LinearToDb(volume), MaxPolyphony = 3 };
-        player.SetMeta("gain", volume);
-        parent.AddChild(player);
-    }
-
-    private static void LoadFoley(Node body, GameAssets assets)
-    {
-        var foley = new Node { Name = "Foley" };
-        body.AddChild(foley);
-        Cue(foley, assets, "StepL", 0.08f, 0.3f, "FS_SM_L_1_Asphalt", "FS_SM_L_2_Asphalt", "FS_SM_L_3_Asphalt");
-        Cue(foley, assets, "StepR", 0.08f, 0.3f, "FS_SM_R_1_Asphalt", "FS_SM_R_2_Asphalt", "FS_SM_R_3_Asphalt");
-        Cue(foley, assets, "Land", 0.06f, 0.35f, "SM_JumpLand");
-        Cue(foley, assets, "WallAttach", 0.06f, 0.3f, "SM_WallAttach");
-        Cue(foley, assets, "Jump", 0f, 0.45f, "SPI_Jump1", "SPI_Jump2", "SPI_Jump3");
-        Cue(foley, assets, "Leap", 0.1f, 0.48f, "SPI_Leap_Short_1", "SPI_Leap_Short_2", "SPI_Leap_Short_3");
-        Cue(foley, assets, "LongLeap", 0.1f, 0.42f, "SPI_Leap_Long_1", "SPI_Leap_Long_2");
-        Cue(foley, assets, "Spin", 0.1f, 0.45f, "SPI_Spin_2", "SPI_Spin_3");
-        Cue(foley, assets, "Whoosh", 0.1f, 0.5f, "misco007", "misco008", "misco009", "misco010");
-        Cue(foley, assets, "Exert", 0f, 0.38f, "SPI_ExertS1", "SPI_ExertS2", "SPI_ExertS3");
-        Cue(foley, assets, "Impact", 0.08f, 0.34f, "IMP_Bodyfall_2", "IMP_Bodyfall_3");
-    }
-
-    private static void LoadWebSounds(Node web, GameAssets assets)
-    {
-        void Cue(string name, float variation, params string[] samples) =>
-            HeroData.Cue(web, assets, name, variation, 0.2f, samples);
-
-        Cue("Shot", 0.15f, "Web1TH", "Web2TH", "Web3TH");
-        Cue("Swing", 0.10f, "Web1Wi", "Web2Wi", "Web2Wi");
-        Cue("Impact", 0.10f, "Web1P", "Web2P", "Web3P");
-        Cue("Zip", 0.15f, "WebZip_1", "WebZip_2", "WebZip_3");
-    }
-
     private static Map ReadStates(byte[] data, IReadOnlyDictionary<uint, string> names, Dictionary<uint, string> clips,
-        Dictionary<uint, Vector2> moves, Map attacks, out Map transitions, out Map idleWeights)
+        Dictionary<uint, Vector2> moves, Dictionary<string, Vector2> attacks, Dictionary<string, string[]> transitions,
+        Dictionary<string, float> idleWeights, Dictionary<string, uint> flags, Dictionary<string, uint> kinds)
     {
         uint Word(int at) => BitConverter.ToUInt32(data, at);
         var result = new Map();
         var blends = new Dictionary<uint, string[]>();
         var records = new List<(int Offset, string State)>();
-        transitions = new Map();
-        idleWeights = new Map();
         for (int at = 0; at <= data.Length - 64; at += 4)
         {
             uint tag = Word(at);
@@ -197,6 +190,8 @@ internal static class HeroData
         {
             if (Word(at) != 0x212 || !names.TryGetValue(Word(at + 4), out var state)) continue;
             records.Add((at, state));
+            flags[state] = Word(at + 12) & 0xffff;
+            kinds[state] = Word(at + 8);
             if (moves.TryGetValue(Word(at + 8), out var attack)) attacks[state] = attack;
             uint key = Word(at + 20);
             if (clips.TryGetValue(key, out var clip)) result[state] = clip;
@@ -227,6 +222,20 @@ internal static class HeroData
         return result;
     }
 
+    private static (Dictionary<string, uint> Ways, Dictionary<string, float> Skips) ReadWays(byte[] data, IReadOnlyDictionary<uint, string> names)
+    {
+        var ways = new Dictionary<string, uint>();
+        var skips = new Dictionary<string, float>();
+        var numbers = new MoveNumbers(data, names);
+        for (int at = 0; at <= data.Length - 88; at += 4)
+        {
+            if (BitConverter.ToUInt32(data, at) != 0x212 || !names.TryGetValue(BitConverter.ToUInt32(data, at + 4), out var state)) continue;
+            ways.TryAdd(state, BitConverter.ToUInt32(data, at + 84));
+            if (numbers.Find(at, "anim_start_frame") is > 0f and var frame) skips.TryAdd(state, frame / 30f);
+        }
+        return (ways, skips);
+    }
+
     private static Dictionary<uint, Vector2> ReadAttacks(byte[] data)
     {
         var moves = new Dictionary<uint, Vector2>();
@@ -242,89 +251,65 @@ internal static class HeroData
         return moves;
     }
 
-    private static void ReadMotion(byte[] data, AnimationLibrary library, Dictionary<uint, string> clips,
-        IReadOnlyDictionary<uint, string> signalNames, bool venom)
+    internal static Dictionary<string, ClipSignal[]> ReadMotion(byte[] data, AnimationLibrary library,
+        Dictionary<uint, string> clips, IReadOnlyDictionary<uint, string> names)
     {
+        var result = new Dictionary<string, ClipSignal[]>();
         int I(int at) => BitConverter.ToInt32(data, at);
-        if (data.Length < 120 || I(0) != 0x10101 || I(12) is < 1 or > 256) return;
+        string Name(int at) => names.GetValueOrDefault(BitConverter.ToUInt32(data, at), "");
+        if (data.Length < 120 || I(0) != 0x10101 || I(12) is < 1 or > 256) return result;
         int table = I(52);
-        if (table < 64 + 32 * I(12) || table > data.Length - 8) return;
-        var events = new Dictionary<uint, string>
-        {
-            [GameAssets.Hash("ANIM_ACTION")] = "action_times",
-            [GameAssets.Hash("ATTACK")] = "attack_times",
-            [GameAssets.Hash("CMBT_CHAIN")] = "chain_times",
-            [GameAssets.Hash("ATTACK_WHOOSH_SOUND")] = "whoosh_times",
-            [GameAssets.Hash("SAY_SOUND_GROUP")] = "voice_times"
-        };
+        if (table < 64 + 32 * I(12) || table > data.Length - 8) return result;
         for (int clip = table + 8; clip <= data.Length - 200;)
         {
             int size = I(clip - 4);
-            if (size != 0 && (size < 216 || size > data.Length - clip + 16)) break;
+            if (size != 0 && (size < 64 || size > data.Length - clip + 16)) break;
             int end = size == 0 ? data.Length : clip + size - 16;
-            if (I(clip + 36) == 0x10003 && I(clip + 56) == 96 &&
-                clips.TryGetValue(BitConverter.ToUInt32(data, clip), out string? name))
+            bool usual = I(clip + 36) == 0x10003 && I(clip + 56) == 96, other = I(clip + 36) == 0x10200 && BitConverter.ToSingle(data, clip + 56) == 30f;
+            if (end - clip >= 200 && (usual || other) && clips.TryGetValue(BitConverter.ToUInt32(data, clip), out string? name))
             {
                 var anim = library.GetAnimation(name);
                 float distance = BitConverter.ToSingle(data, clip + 176);
                 if (distance is > 0 and < 100) anim.SetMeta("forward_distance", distance);
-                int count = I(clip + 184);
-                int pos = clip + 200;
-                var signals = new Dictionary<string, List<float>>();
-                var tags = new List<string>();
-                var contacts = new List<float>();
-                var cues = new List<string>();
-                var timesOfCues = new List<float>();
+                var (count, pos) = usual ? (I(clip + 184), clip + 200) : Marks(clip, end);
+                var signals = new List<ClipSignal>();
                 for (int j = 0; j < count && pos <= end - 12; ++j)
                 {
-                    int next = pos + 12 + data[pos + 3] * 4;
+                    int extra = data[pos + 3], next = pos + 12 + extra * 4;
                     if (next > end) break;
-                    uint id = BitConverter.ToUInt32(data, pos + 4);
-                    if (signalNames.TryGetValue(id, out var type) &&
-                        type is "ATTACK" or "ATTACK_BEGIN" or "ATTACK_END" &&
-                        signalNames.TryGetValue(BitConverter.ToUInt32(data, pos + 8), out var bone))
+                    string type = Name(pos + 4);
+                    if (type != "")
                     {
-                        tags.Add((type == "ATTACK" ? "!" : type == "ATTACK_BEGIN" ? "+" : "-") + bone);
-                        contacts.Add(BitConverter.ToUInt16(data, pos) / 30f);
-                    }
-                    if (venom && type != null)
-                    {
-                        string? cue = VenomData.Signal(type, signalNames, data, pos, next);
-                        if (cue != null)
-                        {
-                            cues.Add(cue);
-                            timesOfCues.Add(BitConverter.ToUInt16(data, pos) / 30f);
-                        }
-                    }
-                    if (events.TryGetValue(id, out var key))
-                    {
-                        if (!signals.TryGetValue(key, out var times))
-                            signals[key] = times = new List<float>();
-                        float time = BitConverter.ToUInt16(data, pos) / 30f;
-                        if (times.Count == 0 || times[^1] != time) times.Add(time);
+                        var args = new string[extra];
+                        for (int k = 0; k < extra; k++) args[k] = Name(pos + 12 + 4 * k);
+                        signals.Add(new ClipSignal(BitConverter.ToUInt16(data, pos) / 30f, type, Name(pos + 8), args));
                     }
                     pos = next;
                 }
-                if (tags.Count != 0)
+                if (signals.Count > 0) result[name] = [.. signals.OrderBy(e => e.Time)];
+                foreach (var (type, key) in new[] { ("ANIM_ACTION", "action_times"), ("ATTACK", "attack_times"), ("CMBT_CHAIN", "chain_times") })
                 {
-                    anim.SetMeta("strike_tags", tags.ToArray());
-                    anim.SetMeta("strike_times", contacts.ToArray());
+                    float[] times = [.. signals.Where(e => e.Is(type)).Select(e => e.Time).Distinct()];
+                    if (times.Length > 0) anim.SetMeta(key, times);
                 }
-                if (cues.Count != 0)
-                {
-                    anim.SetMeta("cue_names", cues.ToArray());
-                    anim.SetMeta("cue_times", timesOfCues.ToArray());
-                }
-                foreach (var (key, times) in signals) anim.SetMeta(key, times.ToArray());
             }
             if (size == 0) break;
             clip += size;
         }
+        return result;
+
+        (int Count, int Place) Marks(int clip, int end)
+        {
+            for (int at = clip + 120; at <= end - 16; at += 4)
+                if (BitConverter.ToUInt16(data, at) == I(clip + 60) && BitConverter.ToUInt16(data, at + 2) is > 0 and <= 64 and var many && Name(at + 8) is { Length: > 0 } type &&
+                    type == type.ToUpperInvariant()) return (many, at + 4);
+            return (0, end);
+        }
     }
 
-    private static Map ReadTuning(byte[] data, IReadOnlyDictionary<uint, string> names)
+    private static Tuning ReadTuning(byte[] data, IReadOnlyDictionary<uint, string> names)
     {
-        var result = new Map();
+        var result = new Tuning();
         if (data.Length < 96) return result;
         int count = BitConverter.ToInt32(data, 76);
         if (count is < 1 or > 1024 || 96 + 16 * count > data.Length) return result;
@@ -334,11 +319,11 @@ internal static class HeroData
             if (!names.TryGetValue(BitConverter.ToUInt32(data, at + 8), out var name)) continue;
             int type = BitConverter.ToInt32(data, at + 4);
             if (type == 1)
-                result[name.ToLowerInvariant()] = BitConverter.ToInt32(data, at) != 0;
+                result[name] = BitConverter.ToInt32(data, at) != 0 ? 1f : 0f;
             else if (type == 0)
             {
                 float value = BitConverter.ToSingle(data, at);
-                if (float.IsFinite(value)) result[name.ToLowerInvariant()] = value;
+                if (float.IsFinite(value)) result[name] = value;
             }
         }
         return result;

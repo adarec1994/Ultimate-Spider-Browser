@@ -1,0 +1,210 @@
+using Godot;
+using SpiderBrowser.Models;
+using System;
+using System.Collections.Generic;
+
+namespace SpiderBrowser.Traffic;
+
+internal sealed partial class CarView : AnimatableBody3D
+{
+    private const uint StreetProps = 4;
+    private readonly CarModel _model;
+    private readonly MeshInstance3D _body = new() { Name = "Body" };
+    private readonly MeshInstance3D _lamps = new() { Name = "Lamps" };
+    private readonly MeshInstance3D[] _doors = [new() { Name = "DriverDoor", Visible = false }, new() { Name = "PassengerDoor", Visible = false }];
+    private readonly (string Clip, float Time)[] _swings = [("", 0f), ("", 0f)];
+    private readonly MeshInstance3D[] _cracks = [new() { Name = "NoseDamage" }, new() { Name = "TailDamage" }, new() { Name = "DriverDoorDamage" }, new() { Name = "PassengerDoorDamage" }];
+    private readonly int[] _shown = [0, 0];
+    private readonly MeshInstance3D[] _wheels = new MeshInstance3D[4];
+    private readonly CollisionShape3D _shape = new();
+    private readonly Node3D _chassis = new() { Name = "Chassis" };
+    private GameEffect? _fire;
+    private readonly List<GameEffect> _beacons = [];
+    private CarStyle _style;
+    private (float Pitch, float Roll, float Spin, float Steer) _posed = (float.NaN, 0f, 0f, 0f);
+    public CarModel Model => _model;
+    public CarStyle Style => _style;
+    public CarSounds? Sounds { get; private set; }
+    public Transform3D Seat(int seat) => GlobalTransform * _chassis.Transform * _model.Seats[seat];
+    public Transform3D Door(int seat) => GlobalTransform * _model.Doors[seat];
+    public Transform3D Perch(bool bonnet) => GlobalTransform * _chassis.Transform * (bonnet ? _model.Bonnet : _model.Roof);
+    public Vector3? Fire => _fire?.GlobalPosition;
+    public Aabb Bounds => _model.Bounds;
+
+    public CarView(CarModel model)
+    {
+        _model = model;
+        SyncToPhysics = false;
+        CollisionLayer = StreetProps;
+        CollisionMask = 0;
+        Visible = false;
+        var bounds = model.Bounds;
+        _shape.Shape = new BoxShape3D { Size = bounds.Size * new Vector3(0.94f, 0.9f, 0.97f) };
+        _shape.Position = bounds.GetCenter();
+        _shape.Disabled = true;
+        AddChild(_shape);
+        AddChild(_chassis);
+        _chassis.AddChild(_body);
+        foreach (var door in _doors) _chassis.AddChild(door);
+        foreach (var layer in _cracks)
+        {
+            layer.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            layer.Visible = false;
+            _chassis.AddChild(layer);
+        }
+        _lamps.Mesh = model.Lamps;
+        _lamps.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _chassis.AddChild(_lamps);
+        for (int i = 0; i < 4; ++i)
+        {
+            _wheels[i] = new MeshInstance3D { Mesh = model.Wheels[i].Mesh, Transform = model.Wheels[i].Pose };
+            AddChild(_wheels[i]);
+        }
+    }
+
+    public void Fit(CarSounds sounds)
+    {
+        Sounds = sounds;
+        AddChild(sounds);
+    }
+
+    public void Restyle(Random random)
+    {
+        Wear(_model.RandomStyle(random));
+        Sounds?.NewDriver();
+    }
+
+    private readonly Dictionary<string, Color> _coats = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Coat(string part, Color colour)
+    {
+        _coats[part] = colour;
+        _body.Mesh = _model.Body(_style, _coats);
+    }
+
+    public void Wear(CarStyle style)
+    {
+        _style = style;
+        ShutDoors();
+        PutOut();
+        _body.Mesh = _model.Body(style, _coats);
+        for (int i = 0; i < 2; ++i)
+        {
+            _cracks[i].Mesh = _model.Cracks(style, i == 1);
+            (_cracks[2 + i].Mesh, _cracks[2 + i].Position) = _model.DoorCracks(style, i);
+        }
+    }
+
+    private static readonly string[] Entering = ["CarA_GetIn_DF", "CarA_GetIn_PF"], Leaving = ["CarA_GetOut_DF", "CarA_GetOut_PF"];
+
+    public void OpenDoor(int seat, bool entering)
+    {
+        if (seat > 1 || _model.Swings == null || _model.Split(_style) is not { Shell: { } shell, Leaves: { Length: 2 } leaves }) return;
+        _body.Mesh = shell;
+        for (int i = 0; i < 2; ++i) (_doors[i].Mesh, _doors[i].Position, _doors[i].Visible) = (leaves[i].Mesh, leaves[i].Hinge, true);
+        _swings[seat] = (entering ? Entering[seat] : Leaving[seat], 0f);
+    }
+
+    private void ShutDoors()
+    {
+        _swings[0] = _swings[1] = ("", 0f);
+        foreach (var door in _doors) door.Visible = false;
+        _cracks[2].Quaternion = _cracks[3].Quaternion = Quaternion.Identity;
+    }
+
+    private void SwingDoors(float dt)
+    {
+        if (!_doors[0].Visible) return;
+        bool moving = false;
+        for (int i = 0; i < 2; ++i)
+        {
+            var (clip, time) = _swings[i];
+            _swings[i].Time = time += dt;
+            bool open = clip != "" && time < _model.Swings!.Length(clip);
+            moving |= open;
+            var swing = open ? _model.Swings!.At(clip, time) : default;
+            _doors[i].Quaternion = _cracks[2 + i].Quaternion = !open ? Quaternion.Identity : i == 0 ? swing.Driver : swing.Passenger;
+        }
+        if (moving) return;
+        ShutDoors();
+        _body.Mesh = _model.Body(_style, _coats);
+    }
+
+    public void Ignite(GameEffect? fire, Random random)
+    {
+        if (fire == null || _fire != null) return;
+        _fire = fire;
+        fire.Position = _model.FirePlace + new Vector3(random.NextSingle() - 0.5f, 0f, random.NextSingle() - 0.5f);
+        AddChild(fire);
+    }
+
+    public void Beacons(IEnumerable<(GameEffect Light, Vector3 At)> lights)
+    {
+        foreach (var light in _beacons) light.QueueFree();
+        _beacons.Clear();
+        foreach (var (light, at) in lights)
+        {
+            light.Position = _model.PoliceGear + at;
+            _chassis.AddChild(light);
+            _beacons.Add(light);
+        }
+    }
+
+    private void PutOut()
+    {
+        _fire?.QueueFree();
+        _fire = null;
+        if (_beacons.Count > 0) Beacons([]);
+    }
+
+    private void ShowDamage(TrafficCar car)
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            int stage = i == 0 ? car.NoseDamage : car.TailDamage;
+            if (_shown[i] == stage) continue;
+            _shown[i] = stage;
+            var material = _model.Stage(stage);
+            foreach (var layer in i == 0 ? new[] { _cracks[0], _cracks[2], _cracks[3] } : [_cracks[1]])
+            {
+                layer.Visible = material != null && layer.Mesh != null;
+                layer.MaterialOverride = material;
+            }
+        }
+    }
+
+    public void Show(TrafficCar car, float dt, bool night)
+    {
+        if (Visible != car.Active)
+        {
+            Visible = car.Active;
+            _shape.Disabled = !car.Active;
+            if (!car.Active)
+            {
+                Sounds?.Silence();
+                ShutDoors();
+                PutOut();
+            }
+        }
+        if (!car.Active) return;
+        var forward = car.Forward;
+        var place = GameSpace.ToGodot(new Transform3D(
+            new Vector3(forward.Z, 0f, -forward.X), Vector3.Up, forward, car.Position));
+        if (Transform != place) Transform = place;
+        _lamps.Visible = night && !car.Parked && !car.Disabled;
+        ShowDamage(car);
+        SwingDoors(dt);
+        float spin = -(car.Travelled / _model.WheelRadius) % Mathf.Tau;
+        var posed = (car.Pitch, car.Roll, spin, car.SteerAngle);
+        if (posed == _posed) return;
+        _posed = posed;
+        _chassis.Basis = Basis.FromEuler(new Vector3(-car.Pitch, 0f, car.Roll));
+        for (int i = 0; i < 4; ++i)
+        {
+            var (_, pose, front) = _model.Wheels[i];
+            var basis = new Basis(Vector3.Right, spin);
+            if (front) basis = new Basis(Vector3.Up, -car.SteerAngle) * basis;
+            _wheels[i].Transform = new Transform3D(basis * pose.Basis, pose.Origin);
+        }
+    }
+}

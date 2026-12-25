@@ -1,0 +1,181 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/Page.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+[ext_resource type="Script" path="res://src/Frontend/Ui/PanelImage.cs" id="3"]
+
+[sub_resource type="Animation" id="open"]
+resource_name = "open"
+length = 0.3667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Prompt:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.3, 0.3333, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 370.2501), Vector2(0, 370.2501), Vector2(0, 379.2504), Vector2(0, 375.2003), Vector2(0, 377.0004)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Prompt:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.3, 0.3333, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.25, 0.25), Vector2(0.25, 0.25), Vector2(1.25, 1.25), Vector2(0.8, 0.8), Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Prompt:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.1667, 0.2, 0.3667),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("MainmenuBoxHiliteB:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(-10, -103), Vector2(-10, 65.96), Vector2(-10, 377)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("MainmenuBoxHiliteB:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("MainmenuBoxHiliteB:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("MainmenuBoxHiliteA:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.0667, 0.1667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(-12, -105), Vector2(-12, 63.96), Vector2(-12, 375)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("MainmenuBoxHiliteA:scale")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("MainmenuBoxHiliteA:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="Open_library"]
+_data = {
+&"open": SubResource("open")
+}
+
+[node name="Title" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="LogoMain" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 143
+offset_top = 53
+offset_right = 501
+offset_bottom = 368
+mouse_filter = 2
+script = ExtResource("3")
+expand_mode = 1
+Art = "mm_logo_main"
+Part = Rect2(0.002, 0.002, 0.6992, 0.6152)
+pivot_offset = Vector2(179, 157.5)
+
+[node name="MainmenuBoxHiliteA" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -12
+offset_top = 375
+offset_right = 652
+offset_bottom = 415.0001
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+pivot_offset = Vector2(332, 20)
+
+[node name="MainmenuBoxHiliteB" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = -10
+offset_top = 377
+offset_right = 650
+offset_bottom = 413
+mouse_filter = 2
+color = Color(0.3882, 0.0824, 0.0824, 1)
+pivot_offset = Vector2(330, 18)
+
+[node name="Prompt" type="Label" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 377
+offset_right = 640
+offset_bottom = 413
+mouse_filter = 2
+text = "PRESS TO START"
+pivot_offset = Vector2(320, 18)
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+self_modulate = Color(1, 0.7843, 0.7843, 1)
+
+[node name="Open" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Open_library")

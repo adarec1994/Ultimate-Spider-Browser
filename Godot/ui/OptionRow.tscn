@@ -1,0 +1,57 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Frontend/Ui/OptionRow.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/MenuTheme.tres" id="2"]
+
+[node name="OptionRow" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 500.0
+offset_bottom = 25.0
+mouse_filter = 2
+script = ExtResource("1")
+theme = ExtResource("2")
+custom_minimum_size = Vector2(500, 25)
+
+[node name="Caption" type="Label" parent="."]
+layout_mode = 0
+offset_left = 10
+offset_top = 0
+offset_right = 270
+offset_bottom = 25
+mouse_filter = 2
+text = "OPTION"
+vertical_alignment = 1
+
+[node name="Less" type="Label" parent="."]
+layout_mode = 0
+offset_left = 262
+offset_top = 0
+offset_right = 280
+offset_bottom = 25
+mouse_filter = 2
+text = "<"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Value" type="Label" parent="."]
+layout_mode = 0
+offset_left = 282
+offset_top = 0
+offset_right = 472
+offset_bottom = 25
+mouse_filter = 2
+text = "VALUE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="More" type="Label" parent="."]
+layout_mode = 0
+offset_left = 474
+offset_top = 0
+offset_right = 492
+offset_bottom = 25
+mouse_filter = 2
+text = ">"
+horizontal_alignment = 1
+vertical_alignment = 1

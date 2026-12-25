@@ -16,6 +16,7 @@ internal sealed class DisplayOptions
     private Vector2I _oldPosition;
     private bool _maximized;
     private Vector2I[] _sizes = [];
+    private bool _showFps;
     private static readonly Vector2I[] Presets =
     [
         new(640, 480), new(800, 600), new(960, 540), new(1024, 768), new(1152, 648),
@@ -30,6 +31,7 @@ internal sealed class DisplayOptions
         _window = window;
         using var config = new ConfigFile();
         var loaded = config.Load(FileName) == Error.Ok;
+        _showFps = config.GetValue("display", "show_fps", false).AsBool();
         if (_embedded)
         {
             var preview = new Vector2I(
@@ -58,6 +60,19 @@ internal sealed class DisplayOptions
         Mode.WindowedFullscreen => "WINDOWED FULLSCREEN",
         _ => "FULLSCREEN"
     };
+    internal bool ShowFps
+    {
+        get => _showFps;
+        set
+        {
+            if (_showFps == value) return;
+            _showFps = value;
+            using var config = new ConfigFile();
+            config.Load(FileName);
+            config.SetValue("display", "show_fps", value);
+            if (config.Save(FileName) != Error.Ok) GD.PushWarning("Could not save display preferences.");
+        }
+    }
     internal string Hint => _embedded ? "UNEMBED THE GAME TO CHANGE WINDOW MODE"
         : Changed ? "SELECT APPLY DISPLAY TO TEST CHANGES" : "LEFT / RIGHT TO ADJUST";
 
