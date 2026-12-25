@@ -161,7 +161,7 @@ public partial class CityLife
                                 wreck.Paint.Add(paint);
                             }
             }
-            wreck.Fire?.QueueFree();
+            if (IsInstanceValid(wreck.Fire)) wreck.Fire.QueueFree();
             wreck.Glow?.QueueFree();
             (wreck.Fire, wreck.Glow) = (null, null);
         }

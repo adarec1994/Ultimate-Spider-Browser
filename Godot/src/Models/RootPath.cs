@@ -31,6 +31,38 @@ internal sealed class RootPath
             if (from.HasMeta(key)) to.SetMeta(key, from.GetMeta(key));
     }
 
+    public static void Copy(Animation from, Animation to, float start, float end)
+    {
+        if (!from.HasMeta(Key)) return;
+        var kept = from.GetMeta(Key).AsFloat32Array();
+        int count = (kept.Length - 1) / Values, first = Math.Clamp((int)MathF.Round(start * kept[0]), 0, count - 1), last = Math.Clamp((int)MathF.Round(end * kept[0]), first, count - 1);
+        to.SetMeta(Key, (float[])[kept[0], .. kept[(1 + first * Values)..(1 + (last + 1) * Values)]]);
+    }
+
+    public static void Level(Animation clip, float? first, float? last)
+    {
+        const int High = 6;
+        if (!clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        int count = (kept.Length - 1) / Values;
+        ref float Of(int frame) => ref kept[1 + frame * Values + High];
+        float from = first - Of(0) ?? 0f, to = last - Of(count - 1) ?? 0f;
+        for (int i = 0; i < count; ++i) Of(i) += Mathf.Lerp(from, to, count > 1 ? (float)i / (count - 1) : 1f);
+        clip.SetMeta(Key, kept);
+    }
+
+    public static void Reach(Animation clip, float share, float since = 0f)
+    {
+        const int Aside = 3, Ahead = 5;
+        if (share == 1f || !clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        int from = 1 + Values * Math.Clamp((int)MathF.Round(since * kept[0]), 0, (kept.Length - 1) / Values - 1);
+        float aside = kept[from + Aside], ahead = kept[from + Ahead];
+        for (int at = from; at < kept.Length; at += Values)
+            (kept[at + Aside], kept[at + Ahead]) = (aside + (kept[at + Aside] - aside) * share, ahead + (kept[at + Ahead] - ahead) * share);
+        clip.SetMeta(Key, kept);
+    }
+
     public static float Once(Animation clip) => (float)(clip.Length - (clip.HasMeta(Cycle) ? clip.Step : 0.0));
 
     public static RootPath? Of(Animation? clip) => clip != null && clip.HasMeta(Key) ? new(clip.GetMeta(Key).AsFloat32Array()) : null;

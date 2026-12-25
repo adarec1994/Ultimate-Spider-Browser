@@ -398,6 +398,12 @@ public partial class CityWorld : Node3D
         yield return 0.97f;
         BuildPlayer();
         BuildCityAudio(assets.Mount);
+        if (!Engine.IsEditorHint())
+        {
+            var shore = Waterfront.Create(this, assets, world);
+            AddChild(shore);
+            _layers.Add(shore);
+        }
         BuildLife(assets, world, first, lamps);
         BuildStory(assets);
         yield return 0.99f;

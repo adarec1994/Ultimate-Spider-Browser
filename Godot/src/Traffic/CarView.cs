@@ -8,6 +8,7 @@ namespace SpiderBrowser.Traffic;
 internal sealed partial class CarView : AnimatableBody3D
 {
     private const uint StreetProps = 4;
+    private const float Nearer = -0.4f;
     private readonly CarModel _model;
     private readonly MeshInstance3D _body = new() { Name = "Body" };
     private readonly MeshInstance3D _lamps = new() { Name = "Lamps" };
@@ -144,7 +145,7 @@ internal sealed partial class CarView : AnimatableBody3D
         _beacons.Clear();
         foreach (var (light, at) in lights)
         {
-            light.Position = _model.PoliceGear + at;
+            (light.Position, light.Away) = (_model.PoliceGear + at, Nearer);
             _chassis.AddChild(light);
             _beacons.Add(light);
         }

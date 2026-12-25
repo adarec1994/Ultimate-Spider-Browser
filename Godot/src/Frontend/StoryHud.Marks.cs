@@ -295,7 +295,8 @@ public partial class StoryHud
                 float grow = ((ring % 4) switch { 0 => 0.5f, 1 => 0.83f, 2 => 1.16f, _ => 1.5f }) * zoom;
                 items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
             }
-            Mark("map_icon_spidey", here, Marks[0], 0);
+            bool sable = _hud._city.Role == Player.HeroRole.Sable;
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : Marks[0], 0);
             var marked = _hud._story.Trackers.Where(t => t is { Gone: false, Mapped: true, Target.Valid: true }).Select(t => (t.Target.Place, t.Icon, t.Ring))
                 .Concat(_hud._story.Alarms.Select(a => (a.Place, StoryTracker.Danger, 0)))
                 .Concat((_hud._city.Life?.Marked ?? []).Select(p => (p, StoryTracker.Enemy, 0)))

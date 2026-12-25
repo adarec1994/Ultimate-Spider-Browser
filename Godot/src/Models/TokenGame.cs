@@ -61,7 +61,7 @@ public partial class TokenGame : Node3D
     {
         foreach (var site in _sites)
         {
-            if (site.Type is not (4 or 5 or 6 or 8) || !(Script != null ? _enabled[site.Type] && !Has(site) : site.Icon.Visible)) continue;
+            if (site.Type is not (4 or 5 or 6 or 8) || Beyond(site) || !(Script != null ? _enabled[site.Type] && !Has(site) : site.Icon.Visible)) continue;
             int medal = 0;
             if (site.Type is 4 or 5)
                 medal = Script == null ? _tricks.GetValueOrDefault(site.Course)?.Medal(_best.GetValueOrDefault(site.Course)) ?? 0
@@ -75,7 +75,7 @@ public partial class TokenGame : Node3D
         if ((_look -= dt) <= 0f)
         {
             _look = 0.25f;
-            foreach (var site in _sites) site.Icon.Visible = _enabled[site.Type] && script.Var("gv_token_collected", site.Id) == 0f;
+            foreach (var site in _sites) site.Icon.Visible = _enabled[site.Type] && !Beyond(site) && script.Var("gv_token_collected", site.Id) == 0f;
         }
         var here = Center;
         var last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
@@ -174,7 +174,11 @@ public partial class TokenGame : Node3D
     {
         _hero = hero;
         Upgrade();
+        if (Script != null) _look = 0f;
+        else Refresh();
     }
+
+    private bool Beyond(TokenSite site) => _hero is Sable && site.Type is 4 or 5 or 8;
 
     private void Upgrade()
     {
@@ -206,7 +210,7 @@ public partial class TokenGame : Node3D
         foreach (var site in _sites)
         {
             if (site.Type == 8 && _wins > 0) site.Icon.Position = site.Position;
-            site.Icon.Visible = !_playing || (_race == null && site.Type switch
+            site.Icon.Visible = !_playing || (_race == null && !Beyond(site) && site.Type switch
             {
                 <= 2 => !_found.Contains(site.Id),
                 4 => At(site) is { } race && race.Tier <= Math.Max(0, _wins-1),

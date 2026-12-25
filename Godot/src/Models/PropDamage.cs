@@ -63,7 +63,6 @@ internal sealed partial class PropDamage
         public readonly uint Debris = source.Debris;
         public readonly uint Sound = source.Sound;
         public readonly WorldIndex.DamageSource Source = source;
-        public bool Ours => Source.Id < 0 && Ward == null && (Source.Flags & Wrecks) == 0;
         public Ward? Ward;
     }
 
@@ -87,7 +86,7 @@ internal sealed partial class PropDamage
             foreach (var body in _prop.Bodies) _owner._bodies.Remove(body.GetInstanceId());
             _prop.Bodies.Clear();
         }
-        public void Suffer(float damage, Vector3 way) => _owner.Wound(_prop, damage, _node.GlobalPosition, way);
+        public void Suffer(float damage) => _owner.Wound(_prop, damage, _node.GlobalPosition);
         public void Renew()
         {
             (Told, Rammed) = (null, null);
@@ -171,27 +170,14 @@ internal sealed partial class PropDamage
             if (shared is "STREETLAMPA" or "TRAFFICLIGHTA" or "HYDRANTA")
                 overlays[(shared, key.Pose.Origin, key.Look)] = prop;
         }
-        int count = actors.Count;
         foreach (var ((pcm, _, _, visible, _, look), poses) in world.Props)
         {
-            if (!visible) continue;
             string model = Path.GetFileNameWithoutExtension(pcm.Entry.Name);
-            if (StreetProfile(model) is not { } profile) continue;
-            _models.Add(model);
-            if (profile.Debris != 0) debrisKeys.Add(profile.Debris);
+            if (!visible || model is not ("STREETLAMPA" or "TRAFFICLIGHTA" or "HYDRANTA")) continue;
             foreach (var pose in poses)
-            {
-                var key = (model, pose, look);
-                if (_placements.ContainsKey(key)) continue;
-                if (!overlays.TryGetValue((model, pose.Origin, look), out var prop))
-                {
-                    prop = new Prop(model, pose, look, profile);
-                    count++;
-                }
-                _placements.Add(key, prop);
-            }
+                if (overlays.TryGetValue((model, pose.Origin, look), out var prop) && _placements.TryAdd((model, pose, look), prop)) _models.Add(model);
         }
-        Count = count;
+        Count = actors.Count;
         foreach (var entry in assets.Resources)
         {
             if (entry.Type != 21) continue;
@@ -202,35 +188,6 @@ internal sealed partial class PropDamage
             if (debrisKeys.Contains(entry.Hash)) _debris.TryAdd(entry.Hash, entry);
             if (name == "FX_HYDRANT_VERTICAL") _water = entry;
         }
-    }
-
-    private static WorldIndex.DamageSource? StreetProfile(string model)
-    {
-        string name = model.Length > 3 && model[2] == '_' ? model[3..] : model;
-        static WorldIndex.DamageSource Profile(float hp, string sound, string? debris = null) =>
-            new(-1, hp, 1, debris == null ? 0 : GameAssets.Hash(debris), GameAssets.Hash(sound), debris == null ? 0 : Wrecks, 0, new Debris.Burst(Vector3.Zero, 4f, 5f));
-
-        const string wood = "BR_WOOD_MED_1", metal = "BR_METALIC_MED_1", heavy = "BR_METALIC_LRG_1";
-        return name switch
-        {
-            "STREETLAMPA" or "STREETLAMPB" => Profile(10, heavy, "STREETLAMPA_PHYS"),
-            "TRAFFICLIGHTA" => Profile(10, heavy, "TRAFFICLIGHTA_PHYS"),
-            "LAMPA" or "LAMPB" or "LAMPC" or "LAMPD" or "LAMPE" or "ROOFLAMPA" => Profile(10, metal),
-            "HYDRANTA" or "HYDRANTB" or "SIGN_NOPARK" or "SIGN_STOP" or "SIGN_SPEEDLIMIT" => Profile(5, metal),
-            "TRASHCANA" or "TRASHCANB" or "TRASHCANC" or "TRASHCAND" or "TRASHBAGA" or "TRASHBAG"
-                or "BARRIERA" or "BARRIERB" or "BARRIERC" or "STANCHIONA" => Profile(5, metal),
-            "MAILBOXA" or "PAYPHONEA" or "NEWSSTANDA" or "NEWSSTANDB" or "NEWSSTANDC"
-                or "RFVENTA" or "RFVENTB" or "RFVENTC" or "RFVENTD" or "RFVENTF"
-                or "RFANTENNAA" or "RFANTENNAB" or "RFANTENNAC" => Profile(10, metal),
-            "DUMPSTERA" or "DUMPSTERB" or "BUSSTOPA" => Profile(15, heavy),
-            "CHAIRA" or "CHAIRB" or "TABLEA" or "TABLEB" or "BOXA" or "BOXB" or "CRATE"
-                or "PALETTE" or "PALETTEB" or "UMBRELLAA" or "NEWSPAPERSA" => Profile(5, wood),
-            "BENCHA" or "BENCHB" or "BENCHC" or "FRUITSTANDA" or "FRUITSTANDB"
-                or "FRUITSTANDC" or "FRUITSTANDD" or "BOOKSTANDA" => Profile(10, wood),
-            "TREEA" or "TREEA_XMAS" or "TREEF" or "TREEG" => Profile(10, wood),
-            "TREEB" or "TREEC" or "TREED" or "TREEE" or "TREEH" => Profile(20, wood),
-            _ => null
-        };
     }
 
     public void AddHitShapes(Node3D root, string name, ArrayMesh mesh, List<Transform3D> poses,
@@ -392,7 +349,7 @@ internal sealed partial class PropDamage
                 && !prop.Bodies.Contains(other)) continue;
             done.Add(prop);
             struck = true;
-            Wound(prop, damage, point, point - origin);
+            Wound(prop, damage, point);
         }
         return struck;
     }
@@ -409,24 +366,21 @@ internal sealed partial class PropDamage
             if (hit["collider"].AsGodotObject() is not StaticBody3D body || !_bodies.TryGetValue(body.GetInstanceId(), out var prop) || !done.Add(prop)) continue;
             var place = prop.Ward is { } ward ? ward.Node.GlobalPosition : prop.Pose.Origin;
             float apart = place.DistanceTo(at);
-            if (apart >= inner && apart <= radius) Wound(prop, damage, place, place - at);
+            if (apart >= inner && apart <= radius) Wound(prop, damage, place);
         }
     }
 
-    private void Wound(Prop prop, float damage, Vector3 point, Vector3 way)
+    private void Wound(Prop prop, float damage, Vector3 point)
     {
         bool whole = prop.Health > 0f;
         prop.Health -= MathF.Max(1, damage * prop.Modifier + 0.5f);
         prop.Ward?.Told?.Invoke("DAMAGED");
         if (prop.Health <= 0f)
         {
-            if (whole) Break(prop, point, way);
+            if (whole) Break(prop, point);
             return;
         }
         foreach (var part in prop.Bodies) part.SetMeta("prop_health", prop.Health);
-        if (!prop.Ours) return;
-        Burst(point, -way, false);
-        Sound(point, "VENOM", "VEN_Wall_Debri_2");
     }
 
     public void Press(Transform3D pose, Vector3 size, object by, Vector3 speed, float damage, HashSet<object> done)
@@ -438,7 +392,7 @@ internal sealed partial class PropDamage
         {
             if (hit["collider"].AsGodotObject() is not StaticBody3D body || !_bodies.TryGetValue(body.GetInstanceId(), out var prop) || !done.Add(prop)) continue;
             var ward = prop.Ward;
-            Wound(prop, damage, pose.Origin, speed);
+            Wound(prop, damage, pose.Origin);
             ward?.Rammed?.Invoke(by, speed);
         }
     }
@@ -468,7 +422,7 @@ internal sealed partial class PropDamage
         return null;
     }
 
-    private void Break(Prop prop, Vector3 point, Vector3 impulse)
+    private void Break(Prop prop, Vector3 point)
     {
         const uint Stays = 0x40;
         if (prop.Ward is { } ward)
@@ -476,7 +430,7 @@ internal sealed partial class PropDamage
             ward.Told?.Invoke("DESTROYED");
             if (GodotObject.IsInstanceValid(ward.Node) && (prop.Source.Flags & Stays) == 0)
             {
-                SpawnRemains(prop, ward.Node.GlobalTransform, impulse.Slide(Vector3.Up).Normalized());
+                SpawnRemains(prop, ward.Node.GlobalTransform);
                 Show(ward.Node, false);
                 _fallen.Add(prop.Pose.Origin);
             }
@@ -495,9 +449,7 @@ internal sealed partial class PropDamage
         prop.Bodies.Clear();
         _fallen.Add(prop.Pose.Origin);
         var pose = _root.GlobalTransform * prop.Pose;
-        var force = impulse.Slide(Vector3.Up).Normalized();
-        SpawnRemains(prop, pose, force);
-        if (prop.Ours) Burst(point, force, true);
+        SpawnRemains(prop, pose);
         if (prop.Name.Contains("HYDRANT", StringComparison.OrdinalIgnoreCase) && prop.Mesh != null)
         {
             var b = pose * prop.Mesh.GetAabb();

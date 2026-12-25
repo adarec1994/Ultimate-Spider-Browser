@@ -147,7 +147,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
     private Attack? _attack;
     public Vector3 AimsAt { get; private set; } = Vector3.Back;
     private Move? _next;
-    private Vector3 _hauled, _blown;
+    private Vector3 _hauled, _blown, _flung;
     private bool _revived;
     private Vector3 _spot;
     private float _strayed, _rush;
@@ -346,7 +346,8 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
 
     private void Give(in Blow blow, string attack, string falls = "")
     {
-        if ((Steady || Aloof) && !Health.Gone || Mind is { Reacts: false } || Stance == Stance.Led) return;
+        if ((Steady || Aloof || Stance == Stance.Led) && !Health.Gone || Mind is { Reacts: false }) return;
+        if (Stance == Stance.Led) LetGo();
         string reaction = falls != "" ? falls : blow.Reaction == "" ? "Wounded_Upper" : blow.Reaction;
         if (!Health.Gone && (moves.Unfelt.Contains(GameAssets.Hash(reaction)) || falls == "" && Mind is { Flinches: false })) return;
         Mind?.Reels();
@@ -362,7 +363,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         if ((into != null ? moves.Limp(into) : moves.Falls.GetValueOrDefault(GameAssets.Hash(reaction))) is { } fall)
         {
             world.Says(this, "THUG_TDMG");
-            GoLimp(fall, blow.Way);
+            GoLimp(fall, blow.Way, blow.Push);
             return;
         }
         var way = Level(blow.Way);
@@ -410,11 +411,11 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         Play(answer, false);
     }
 
-    private void GoLimp(Fall fall, Vector3 way)
+    private void GoLimp(Fall fall, Vector3 way, Vector3 flung = default)
     {
         Mind?.Interrupt();
         (Stance, Falling, Doll, Airborne) = (Stance.Thrown, fall, null, false);
-        _blown = fall.Push(way);
+        (_blown, _flung) = (fall.Push(way), flung);
         _limped = 0f;
         _attack = null;
         _next = null;
@@ -430,6 +431,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         if (Falling is not { } fall) return;
         Doll = doll;
         if (fall.Keep != 1f) doll.SetSpeed(doll.Speed * fall.Keep);
+        if (_flung != Vector3.Zero) doll.SetSpeed(_flung);
         doll.Kick(_blown);
         (doll.Anchor, doll.Rope) = (Perch, _rope);
     }

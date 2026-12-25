@@ -284,8 +284,12 @@ internal sealed class Missions
         }
     }
 
+    private static readonly string[] Webbing = ["TRICK_RACE", "LM_STORM_RACES", "PN01_", "PN12_"];
+    private bool Beyond(string script) => _story.City.Role == Player.HeroRole.Sable && Array.Exists(Webbing, w => script.StartsWith(w, StringComparison.OrdinalIgnoreCase));
+
     private bool Possible(MissionEntry entry)
     {
+        if (Beyond(entry.Script)) return false;
         uint who = _story.HeroKind switch { 2 => 0x4000u, 3 => 0x10000u, _ => 0x8000u };
         if (!entry.Has(who) || entry.Has(0x800) && !entry.Has(Night ? 0x400u : 0x200u)) return false;
         foreach (var condition in entry.Conditions)

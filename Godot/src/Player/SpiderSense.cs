@@ -8,7 +8,7 @@ namespace SpiderBrowser.Player;
 
 internal sealed partial class SpiderSense : BoneAttachment3D
 {
-    private const float Moment = 0.1f, PerMetre = 0.35f, Smallest = 1f, Biggest = 3f, Along = 0.15f;
+    private const float Moment = 0.1f, PerMetre = 0.35f, Smallest = 1f, Biggest = 3f, Behind = 0.15f;
     private static readonly Vector3 Offset = new(-0.2f, 0f, 0f);
     private Node3D _lines = null!;
     private GameAssets _assets = null!;
@@ -42,9 +42,9 @@ internal sealed partial class SpiderSense : BoneAttachment3D
             Visible = Tingles;
             _sparks?.QueueFree();
             _sparks = null;
-            if (Visible && GameEffect.Create(_assets, _spray, Along, quiet: true) is { } sparks)
+            if (Visible && GameEffect.Create(_assets, _spray, quiet: true) is { } sparks)
             {
-                (_sparks, sparks.Position) = (sparks, Offset);
+                (_sparks, sparks.Position, sparks.Away) = (sparks, Offset, Behind);
                 AddChild(sparks);
             }
         }

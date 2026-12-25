@@ -162,6 +162,6 @@ public partial class Story
     private static void Bruise(StoryEntity thing, float speed)
     {
         const float Soft = 5f, Harder = 2f;
-        if (thing is StoryWard { Valid: true, Heavy: true, Ward: { Points: > 0f } ward } && (int)((speed - Soft) * Harder) is > 0 and var points) ward.Suffer(points, Vector3.Zero);
+        if (thing is StoryWard { Valid: true, Heavy: true, Ward: { Points: > 0f } ward } && (int)((speed - Soft) * Harder) is > 0 and var points) ward.Suffer(points);
     }
 }

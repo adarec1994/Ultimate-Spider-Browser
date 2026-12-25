@@ -56,7 +56,7 @@ public partial class CityWorld
         {
             if (Gone()) return;
             Hud!.Hush();
-            Hud.Ask(Hud.Words(509, "FAILURE!"), hero is Venom ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is { Guest: true } guest ? guest.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
+            Hud.Ask(Hud.Words(509, "FAILURE!"), hero is Venom ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is var role && role != HeroRole.Spider ? role.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
         }));
 
         void HandleRespawn(SpiderMan body)

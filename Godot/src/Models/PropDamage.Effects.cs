@@ -51,44 +51,6 @@ internal sealed partial class PropDamage
         Sound(point, "STREAMS_SFX", "S03_03EF01_SFX_DebriSmall1");
     }
 
-    private readonly Dictionary<ArrayMesh, ArrayMesh> _looseMeshes = [];
-    private ArrayMesh LooseMesh(ArrayMesh source)
-    {
-        if (_looseMeshes.TryGetValue(source, out var cached)) return cached;
-        var loose = new ArrayMesh { ResourceName = source.ResourceName };
-        for (int i = 0; i < source.GetSurfaceCount(); ++i)
-        {
-            var name = source.SurfaceGetName(i).ToLowerInvariant();
-            if (name.Contains("shadow") || name is "tree gate" or "grass edge") continue;
-            using var arrays = source.SurfaceGetArrays(i);
-            loose.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            loose.SurfaceSetMaterial(loose.GetSurfaceCount() - 1, source.SurfaceGetMaterial(i));
-        }
-        return _looseMeshes[source] = loose.GetSurfaceCount() > 0 ? loose : source;
-    }
-
-    private void ToppleTree(ArrayMesh mesh, Transform3D pose, Vector3 force)
-    {
-        var bounds = mesh.GetAabb();
-        float half = bounds.Size.Y * 0.44f;
-        float speed = MathF.Sqrt(8 / half);
-        var center = new Vector3(0, bounds.Position.Y + half, 0);
-        var tree = new RigidBody3D
-        {
-            CollisionLayer = 0, CollisionMask = 1, GravityScale = 2.4f,
-            AngularVelocity = Vector3.Up.Cross(force) * speed,
-            LinearVelocity = force * (speed * half)
-        };
-        tree.AddChild(new CollisionShape3D
-        {
-            Shape = new CapsuleShape3D { Radius = 0.32f, Height = 2 * half }
-        });
-        tree.AddChild(new MeshInstance3D { Mesh = mesh, Position = -center });
-        _root.AddChild(tree);
-        tree.GlobalTransform = pose.TranslatedLocal(center);
-        Expire(tree, 3.5);
-    }
-
     private const uint Wrecks = 0x10000;
     private const int MostHeaps = 10, MostPieces = 32;
     private readonly Random _random = new();
@@ -114,7 +76,7 @@ internal sealed partial class PropDamage
         Littered?.Invoke(heap, model);
     }
 
-    private void SpawnRemains(Prop prop, Transform3D pose, Vector3 force)
+    private void SpawnRemains(Prop prop, Transform3D pose)
     {
         if (prop.Ward?.Wreck is { } wreck || (prop.Source.Flags & Wrecks) != 0 && _debris.TryGetValue(prop.Debris, out wreck))
         {
@@ -126,51 +88,7 @@ internal sealed partial class PropDamage
             var remains = new MeshInstance3D { Mesh = replacement, Name = Path.GetFileNameWithoutExtension(entry.Name) };
             _root.AddChild(remains);
             remains.GlobalTransform = pose;
-            return;
         }
-        if (!prop.Ours || prop.Mesh == null) return;
-        var mesh = LooseMesh(prop.Mesh);
-        if (prop.Name.StartsWith("TREE") && mesh.GetAabb().Size.Y > 4)
-        {
-            ToppleTree(mesh, pose, force.IsZeroApprox() ? Vector3.Forward : force);
-            return;
-        }
-        var bounds = mesh.GetAabb();
-        if (bounds.Size.Length() > 16) return;
-        var body = new RigidBody3D
-        {
-            CollisionLayer = 0, CollisionMask = 1, GravityScale = 2.4f,
-            LinearVelocity = force * 5 + Vector3.Up * 3.5f,
-            AngularVelocity = Vector3.Up.Cross(force) * 5 + Vector3.Up * 1.4f
-        };
-        var size = bounds.Size.Clamp(Vector3.One * 0.08f, Vector3.One * 4);
-        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size * 0.8f } });
-        body.AddChild(new MeshInstance3D { Mesh = mesh, Position = -bounds.GetCenter() });
-        _root.AddChild(body);
-        body.GlobalTransform = pose.TranslatedLocal(bounds.GetCenter());
-        Expire(body, 3.5);
-    }
-
-    private void Burst(Vector3 point, Vector3 direction, bool destroyed)
-    {
-        var bits = new CpuParticles3D
-        {
-            Emitting = false, OneShot = true, Explosiveness = 1,
-            Amount = destroyed ? 32 : 8, Lifetime = destroyed ? 0.65 : 0.28,
-            Mesh = new BoxMesh
-            {
-                Size = new Vector3(0.065f, 0.035f, 0.085f),
-                Material = new StandardMaterial3D { AlbedoColor = new Color("918779") }
-            },
-            Direction = (direction.Normalized() + Vector3.Up * 1.5f).Normalized(),
-            Spread = 70, InitialVelocityMin = 1, InitialVelocityMax = destroyed ? 6 : 3,
-            Gravity = Vector3.Down * 17, ScaleAmountMin = 0.35f, ScaleAmountMax = 1.35f,
-            AngularVelocityMin = -500, AngularVelocityMax = 500
-        };
-        _root.AddChild(bits);
-        bits.GlobalPosition = point;
-        bits.Emitting = true;
-        Expire(bits, bits.Lifetime + 0.1);
     }
 
     private void Hydrant(Vector3 point)

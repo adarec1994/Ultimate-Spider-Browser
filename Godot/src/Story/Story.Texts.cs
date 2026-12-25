@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Frontend;
 using SpiderBrowser.Models;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,7 +20,7 @@ public sealed class StoryShortcut
 
 public partial class Story
 {
-    private const int FirstText = 478;
+    private const int FirstText = 478, UntieThem = 266;
 
     private readonly List<StoryShortcut> _shortcuts = [];
     private StoryHud? _screen;
@@ -111,7 +112,9 @@ public partial class Story
         add("set_mission_text_box_flavor(num)", c => _textLook = c.Whole());
         add("set_mission_text(num,...)", c =>
         {
-            MissionText = Compose(c.Whole(), c, c.Count - 1);
+            int id = c.Whole();
+            if (id == UntieThem && _hero.Player is Sable) return;
+            MissionText = Compose(id, c, c.Count - 1);
             Hud?.Say(MissionText, 1e9f, _textLook);
         });
         add("turn_off_mission_text()", _ =>

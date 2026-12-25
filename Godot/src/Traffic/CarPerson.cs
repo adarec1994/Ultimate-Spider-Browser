@@ -26,6 +26,7 @@ internal sealed class Ride(TrafficCar car, CarView view)
     public bool Rooted;
     public bool Claimed;
     public CarCombat? Combat;
+    public IMark? Target;
     public bool Told;
     public Transform3D? Loose;
     public CityLife.Flight? Flight;

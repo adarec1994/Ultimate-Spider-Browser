@@ -65,6 +65,7 @@ public partial class CityLife
 
     private void AdvanceGuns(float dt)
     {
+        AdvanceHeroShots(dt);
         for (int i = _triggers.Count - 1; i >= 0; --i)
         {
             var trigger = _triggers[i];
@@ -232,6 +233,6 @@ public partial class CityLife
     {
         Shows?.Invoke(gunman, gun, moment, victim, at, way);
         var (name, time) = moment == GunMoment.Glances ? gun.Glance : gun.Struck;
-        if (Burst(gunman.Body, name, GameSpace.ToGodot(at), way) is { } effect) effect.Left = time;
+        if (Burst(gunman.Body, name, GameSpace.ToGodot(at), -way) is { } effect) effect.Left = time;
     }
 }

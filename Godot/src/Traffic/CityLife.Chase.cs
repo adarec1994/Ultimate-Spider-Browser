@@ -89,7 +89,7 @@ public partial class CityLife
         patrol.Car.SetDriver(Driver.Pursuer);
         patrol.Car.Siren = true;
         if (_assets.TryGet("game://packs/pc/PK_PN06_COP_CHASE.PCPACK", out var pack))
-            patrol.View.Beacons(CopLights.Select(l => (Light: GameEffect.Create(_assets, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(l.Name)), -0.4f), At: GameSpace.ToGodot(l.At)))
+            patrol.View.Beacons(CopLights.Select(l => (Light: GameEffect.Create(_assets, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(l.Name))), At: GameSpace.ToGodot(l.At)))
                 .Where(l => l.Light != null).Select(l => (l.Light!, l.At)));
         cop.Body.Mouth.Gain = _gain;
         if (cop.Body.Mouth.Say(_voices, "pn06_copradio", true)) Voices++;

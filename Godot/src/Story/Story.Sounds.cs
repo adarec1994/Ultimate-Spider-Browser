@@ -62,7 +62,7 @@ public partial class Story
 
     private StorySound? Say(StoryEntity? who, string name, float rank)
     {
-        if (who is not { Valid: true }) return null;
+        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return null;
         if (_voices.TryGetValue(who, out var now) && now.Sound.Status is 1 or 2)
         {
             if (rank < now.Rank) return null;
@@ -77,7 +77,7 @@ public partial class Story
 
     private StorySound? SayAny(StoryEntity? who, string cue, float rank)
     {
-        if (who is not { Valid: true }) return null;
+        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return null;
         if (who.Groups(_assets)?.Find(cue)?.Pick((float)_random.NextDouble()) is { } choice)
             return Say(who, _assets.Mount.HashNames.GetValueOrDefault(choice.Sample, ""), rank);
         who.Shout(cue);

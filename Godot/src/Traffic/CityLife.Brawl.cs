@@ -482,8 +482,12 @@ public partial class CityLife
 
     private GameEffect? Burst(PersonModel body, string name, Vector3 at, Vector3? way = null)
     {
-        if (name == "" || !_assets.TryGet($"game://packs/pc/{body.Pack}.PCPACK", out var pack) ||
-            pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(name)) is not { } entry || GameEffect.Create(_assets, entry) is not { } burst) return null;
+        return name != "" && _assets.TryGet($"game://packs/pc/{body.Pack}.PCPACK", out var pack) ? Burst(pack, name, at, way) : null;
+    }
+
+    private GameEffect? Burst(Archive.GameEntry pack, string name, Vector3 at, Vector3? way = null)
+    {
+        if (name == "" || pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(name)) is not { } entry || GameEffect.Create(_assets, entry, quiet: true) is not { } burst) return null;
         AddChild(burst);
         burst.GlobalPosition = at;
         if (way is { } ahead && !ahead.IsZeroApprox())

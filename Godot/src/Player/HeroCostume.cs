@@ -23,6 +23,15 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(363, "VENOM", "U_I_BIG_VENOM"),
         new(0, "VENOM_SPIDER", "FX_TRICKSPIDER")
     ];
+    internal static readonly HeroCostume[] Gwen =
+    [
+        new(0, "SPIDER_GWEN", "") { Figure = "res://characters/spider_gwen/original.res", Title = "SPIDER-GWEN" },
+        new(0, "INTO_THE_SPIDER_GWEN", "") { Figure = "res://characters/spider_gwen/spider_gwen.res", Title = "INTO THE SPIDERVERSE" },
+        new(0, "GWENOM", "") { Figure = "res://characters/spider_gwen/gwenom.res", Title = "GWENOM" }
+    ];
+
+    internal string Figure { get; init; } = "";
+    internal string Title { get; init; } = "";
 
     internal static HeroCostume Default(bool venom) => venom ? Venom[0] : Spider[3];
 
@@ -33,10 +42,15 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         return pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == hash);
     }
 
-    internal bool Available(GameAssets assets) => Model(assets) != null;
+    internal bool Available(GameAssets assets) => Figure.Length > 0 ? ResourceLoader.Exists(Figure) : Model(assets) != null;
 
     internal void Dress(GameAssets assets, Skeleton3D live)
     {
+        if (Figure.Length > 0)
+        {
+            GuestFigure.Dress(assets, live, Figure, Pack);
+            return;
+        }
         var model = Model(assets) ?? throw new InvalidDataException($"Missing {Pack} model.");
         var pcm = new PcmReader(model, assets);
         if (pcm.BindPoses.Length == 0) throw new InvalidDataException("Costume has no skin.");

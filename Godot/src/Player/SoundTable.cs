@@ -109,6 +109,17 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
         }
     }
 
+    internal void Borrow(byte[] data)
+    {
+        var other = new SoundTable(assets, banks);
+        other.Read(data);
+        foreach (var (on, group) in other._foley)
+            if (_foley.TryAdd(on, group) && other._groups.TryGetValue(group, out var sounds)) _groups.TryAdd(group, sounds);
+    }
+
+    internal void Add(string name, params string[] samples) =>
+        _groups[GameAssets.Hash(name)] = new Group(name, 1, Array.ConvertAll(samples, s => new Choice(GameAssets.Hash(s), 1f, 0.05f)));
+
     internal Clip Sample(uint hash)
     {
         if (_clips.TryGetValue(hash, out var clip)) return clip;

@@ -192,7 +192,7 @@ public partial class Story
     internal void DressAs(string costume)
     {
         _machine.Raise("entity::SWAP_HERO", _hero);
-        _city.Become(costume);
+        _city.Become(Meant(costume));
     }
 
     private void Over(string name, Func<ScriptCall, (float Time, Motion Motion)> read) => _library.Wait(name, c =>
@@ -417,10 +417,20 @@ public partial class Story
         });
         On("pre_roll(num)", (e, c) =>
         {
-            if (e.Body is GameEffect effect) effect.Set(1, c.Number());
+            if (e.Body is GameEffect effect) effect.PreRoll(c.Number());
         });
-        foreach (string nothing in new[] { "ifl_damage_lock(num)", "set_hires_shadow(num)", "set_distance_clip(num)", "set_ignore_limbo(num)",
-            "compute_sector()", "disable_fading()", "set_variant(string_hash)", "set_kill_ent_on_destroy(num)" }) add("entity." + nothing, _ => { });
+        On("set_distance_clip(num)", (e, c) =>
+        {
+            if (e.Body is GameEffect effect) effect.Clip = c.Number();
+        });
+        add("pre_roll_all_pfx(num)", c =>
+        {
+            float seconds = c.Number();
+            foreach (var entity in _entities)
+                if (entity.Body is GameEffect effect) effect.PreRoll(seconds);
+        });
+        foreach (string nothing in new[] { "ifl_damage_lock(num)", "set_hires_shadow(num)", "set_ignore_limbo(num)",
+            "compute_sector()", "disable_fading()", "set_variant(string_hash)" }) add("entity." + nothing, _ => { });
         On("set_crawlable(num)", (e, c) => Slick(e, !c.Flag()));
         On("ifl_lock(num)", (e, c) => { if (e.Body is { } body) FilmReel.Set(body, c.Whole()); });
         On("ifl_play()", (e, _) => { if (e.Body is { } body) FilmReel.Set(body, null); });

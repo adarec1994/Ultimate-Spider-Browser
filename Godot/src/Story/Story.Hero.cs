@@ -22,7 +22,32 @@ public partial class Story
     internal bool MayVisit => MaySave;
     internal bool MustAbort => _missions.Active && !Pastime;
     internal bool MayAbort => _missions.Active && !Pastime && !Lesson;
-    public bool CanSwitch => _arena != null && !_missions.Loading && Hud?.Asking != true && Finished;
+    public bool CanSwitch => _arena != null && !_missions.Loading && Hud?.Asking != true && (Finished || _city.Unlocked && (!_missions.Active || Pastime));
+
+    private bool _venomStays;
+    private string? _picked;
+
+    internal bool Owns(HeroCostume suit) => suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
+
+    internal bool Choose(bool venom, string pack)
+    {
+        if (!CanSwitch) return false;
+        bool before = _venomStays;
+        (_venomStays, _picked) = (venom, pack);
+        if (venom != _city.IsVenom ? Tell("toggle_hero()") : Wear(pack)) return true;
+        (_venomStays, _picked) = (before, null);
+        return false;
+    }
+
+    private string Meant(string costume)
+    {
+        if (_picked is { } pack)
+        {
+            _picked = null;
+            return pack;
+        }
+        return _venomStays && _city.IsVenom && !_missions.Active && costume.Equals("ULTIMATE_SPIDERMAN", StringComparison.OrdinalIgnoreCase) ? _city.HeroPack : costume;
+    }
 
     internal (int Have, int Need, int Left, bool Met)[] Goals()
     {
@@ -105,6 +130,7 @@ public partial class Story
         Stop();
         if (_assets.TryGet("game://packs/pc/GAME.PCPACK", out var game)) First(game);
         _facts.Clear();
+        (_venomStays, _picked) = (false, null);
         Played = 0.0;
         if (saved != null)
         {

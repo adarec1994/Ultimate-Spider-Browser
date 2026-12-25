@@ -204,6 +204,7 @@ public partial class Story
             return;
         }
         Shaken(person, signal);
+        if (signal == "AI_GET_OUT_OF_CAR_FINISHED") person.Person.Overlooked = false;
         if (signal == "DAMAGED" && _plays.Find(p => p.Doer == person && p.Part == Part.Straining) is { } play) Decide(play, false);
         switch (signal)
         {
@@ -284,7 +285,7 @@ public partial class Story
                 car.Suffer(blow);
                 break;
             case StoryWard { Valid: true } thing:
-                thing.Ward.Suffer(blow.Amount, GameSpace.ToGodot(blow.Way));
+                thing.Ward.Suffer(blow.Amount);
                 break;
             case { Valid: true }:
                 float left = entity.Number("HIT_POINTS");

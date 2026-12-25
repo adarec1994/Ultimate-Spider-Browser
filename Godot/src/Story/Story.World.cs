@@ -67,7 +67,7 @@ public partial class Story
         add("district.is_loaded()", c => c.Return(true));
         add("is_district_loaded(num)", c => c.Return(true));
         foreach (string nothing in new[] { "district.lock()", "district.unlock()", "district.purge()", "lock_district(num)", "unlock_district(num)", "purge_district(num)", "lock_all_districts()",
-            "unlock_all_exterior_districts()", "pre_roll_all_pfx(num)" }) add(nothing, _ => { });
+            "unlock_all_exterior_districts()" }) add(nothing, _ => { });
         add("find_district_for_point(vector3d)", c => c.ReturnThing(District(_hoods?.NameAt(c.Point()) ?? "FM")));
         add("get_neighborhood_name(num)", c => c.Return(((Neighborhood)c.Whole()).ToString().ToUpperInvariant()));
         wait("wait_for_streamer_to_reach_equilibrium()", c => !c.First);

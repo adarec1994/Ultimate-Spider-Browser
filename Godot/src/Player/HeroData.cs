@@ -15,6 +15,7 @@ internal static class HeroData
 {
     internal static SpiderMan Create(GameAssets assets, HeroRole role)
     {
+        if (role == HeroRole.Sable) return SableData.Create(assets);
         bool venom = role.Symbiote;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
@@ -33,6 +34,7 @@ internal static class HeroData
             visual.AddChild(rig);
             if (rig is not Skeleton3D || library == null || !library.HasAnimation(venom ? "venidl" : "usmidl"))
                 throw new InvalidDataException("Missing gameplay rig or animation library.");
+            if (role == HeroRole.Gwen) library = GwenData.Own(library);
             visual.GetNode<AnimationPlayer>("AnimationPlayer").AddAnimationLibrary("", library);
             var data = Resource(3, name).ReadBytes(4 << 20);
             var container = Resource(1, name);
@@ -74,6 +76,7 @@ internal static class HeroData
             (body.Ways, body.Skips) = ReadWays(data, assets.Mount.HashNames);
             body.Tuning = ReadTuning(tuning, assets.Mount.HashNames);
             hero.Flags = flags;
+            if (role == HeroRole.Gwen) GwenData.Teach(body, hero, library);
             byte[] entity = Resource(4, name).ReadBytes(16 << 20);
             if (Health.Find(entity) is { } most) body.Health.Refill(most);
             body.Impacts = new(Resource(4, name), entity);
@@ -308,7 +311,7 @@ internal static class HeroData
         }
     }
 
-    private static Tuning ReadTuning(byte[] data, IReadOnlyDictionary<uint, string> names)
+    internal static Tuning ReadTuning(byte[] data, IReadOnlyDictionary<uint, string> names)
     {
         var result = new Tuning();
         if (data.Length < 96) return result;

@@ -1,94 +1,125 @@
 using Godot;
+using SpiderBrowser.Models;
 using SpiderBrowser.Player;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace SpiderBrowser.Frontend;
 
 public partial class MainMenu
 {
-    private HeroCostume[] _outfits = [];
+    private const string SelectCharacter = "SELECT CHARACTER";
+    private const int SuitSize = 30;
+    private const float Tilt = 0.08f, Before = 2.5f;
+    private static readonly Rect2 PreviewArea = new(187, 134, 392, 248);
+
+    private HeroRole[] _cast = [];
+    private readonly Dictionary<HeroRole, HeroCostume[]> _closets = [];
+    private readonly Dictionary<HeroRole, int> _tried = [];
+    private readonly Dictionary<(HeroRole, HeroCostume), Node3D?> _figures = [];
     private SubViewport? _preview;
     private Node3D? _turntable;
-    private Skeleton3D? _previewRig;
     private bool _outfitReady;
-    private int CostumeRow => _city?.CanSwitchHero == true ? 4 : 3;
 
-    private void OpenCostumes()
+    private HeroRole Looked => _cast[_selection];
+    private HeroCostume[] Outfits => _closets[Looked];
+    private HeroCostume Outfit => Outfits[_tried[Looked]];
+
+    private void OpenCharacters()
     {
-        if (_city?.CanDress != true) return;
-        _outfits = _city.Costumes;
-        if (_outfits.Length == 0) return;
-        Enter(Screen.Costumes, Math.Max(0, Array.IndexOf(_outfits, _city.Equipped)));
-
+        if (_city?.CanSwitchHero != true) return;
+        CloseCostumes();
+        foreach (var role in _city.Roles)
+        {
+            var suits = _city.Wardrobe(role);
+            if (suits.Length == 0) continue;
+            _closets[role] = suits;
+            _tried[role] = Math.Max(0, Array.IndexOf(suits, _city.Worn(role)));
+        }
+        _cast = [.. _city.Roles.Where(_closets.ContainsKey)];
+        if (_cast.Length == 0) return;
+        Enter(Screen.Characters, Math.Max(0, Array.IndexOf(_cast, _city.Role)));
         _preview = new SubViewport
         {
-            Name = "CostumePreview", Size = new Vector2I(784, 496), TransparentBg = true,
-            OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            Name = "CharacterPreview", Size = (Vector2I)(PreviewArea.Size * 2f), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
             ProcessMode = ProcessModeEnum.Always, HandleInputLocally = true
         };
         AddChild(_preview);
         _turntable = new Node3D { Name = "Model" };
         _preview.AddChild(_turntable);
-        _city.PreparePreview(_turntable);
-        _previewRig = _turntable.GetNode<Skeleton3D>("Skeleton3D");
-        var camera = new Camera3D
-        {
-            Projection = Camera3D.ProjectionType.Orthogonal, Size = _city.IsVenom ? 2.8f : 2.08f,
-            Position = new Vector3(0, 0, 5), Current = true
-        };
-        _preview.AddChild(camera);
-        ShowCostume();
+        _preview.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Rotation = new Vector3(-Tilt, Mathf.Pi, 0f), Current = true });
+        ShowOutfit();
     }
 
-    private void ShowCostume()
+    private void ShowOutfit()
     {
-        _outfitReady = false;
-        try
+        if (_turntable == null) return;
+        var key = (Looked, Outfit);
+        if (!_figures.TryGetValue(key, out var figure))
         {
-            _city!.PreviewCostume(_outfits[_selection], _previewRig!);
-            _outfitReady = true;
+            try { figure = HeroFigure.Stand(_panel.Assets, Looked, Outfit); }
+            catch (Exception e) { GD.PushWarning($"[Characters] Cannot show {Looked.Name} in {Outfit.Pack}. {e.Message}"); }
+            _figures[key] = figure;
+            if (figure != null) _turntable.AddChild(figure);
         }
-        catch (Exception e)
-        {
-            GD.PushWarning($"[Costumes] Cannot preview {_outfits[_selection].Pack}. {e.Message}");
-        }
-        _turntable!.Visible = _outfitReady;
-        _turntable.Rotation = new Vector3(0, Mathf.Pi - 0.25f, 0);
+        foreach (var other in _figures.Values.OfType<Node3D>()) other.Visible = other == figure;
+        _outfitReady = figure != null;
+        _turntable.Rotation = new Vector3(0f, -0.25f, 0f);
+        bool several = Outfits.Length > 1;
+        var camera = _preview!.GetChild<Camera3D>(1);
+        camera.Size = Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
+        camera.Position = new Vector3(0f, (Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
+        QueueRedraw();
+    }
+
+    private void TryOutfit(int index)
+    {
+        if (index == _tried[Looked]) return;
+        _tried[Looked] = index;
+        ShowOutfit();
+        Sound("FE_MM_UDSCROLL");
     }
 
     private void CloseCostumes()
     {
         _preview?.QueueFree();
-        _preview = null;
-        _turntable = null;
-        _previewRig = null;
-        _outfits = [];
-        _outfitReady = false;
+        (_preview, _turntable, _outfitReady, _cast) = (null, null, false, []);
+        _figures.Clear();
+        _closets.Clear();
+        _tried.Clear();
     }
 
-    private void WearCostume()
+    private void PickCharacter()
     {
-        if (!_outfitReady || _city?.CanDress != true) return;
-        _city.EquipCostume(_outfits[_selection], _previewRig!);
-        Sound("FE_MM_ACCEPT");
-        CloseCostumes();
+        if (!_outfitReady || _city == null) return;
+        bool same = Looked == _city.Role && Outfit == _city.Worn(Looked);
+        if (!same && !_city.ChooseHero(Looked, Outfit)) return;
+        Sound(same ? "FE_MM_BACK" : "FE_MM_ACCEPT");
         PlayCity(false);
     }
 
-    private static Rect2 CostumeSlot(int index) => new(52, 96 + 54 * index, 44, 44);
-    private static readonly Rect2 PreviewArea = new(187, 134, 392, 248);
+    private static Rect2 Slot(int index) => new(52, 96 + 54 * index, 44, 44);
+    private static Rect2 SuitSlot(int index) => new(197 + (SuitSize + 8) * index, 344, SuitSize, SuitSize);
 
-    private int CostumeHit(Vector2 point)
+    private int CharacterHit(Vector2 point)
     {
-        for (int i = 0; i < _outfits.Length; i++)
-            if (CostumeSlot(i).Grow(5).HasPoint(point)) return i;
+        for (int i = 0; i < _cast.Length; ++i)
+            if (Slot(i).Grow(5).HasPoint(point)) return i;
         return PreviewArea.HasPoint(point) ? _selection : -1;
     }
 
-    private void DrawCostumes()
+    private int SuitHit(Vector2 point)
+    {
+        point = (point - Origin) / Zoom;
+        for (int i = 0; Outfits.Length > 1 && i < Outfits.Length; ++i)
+            if (SuitSlot(i).Grow(4).HasPoint(point)) return i;
+        return -1;
+    }
+
+    private void DrawCharacters()
     {
         var panel = _panel.Costumes;
-        var red = new Color("631515");
         if (panel != null)
         {
             panel.Clear();
@@ -102,51 +133,77 @@ public partial class MainMenu
             DrawRect(PreviewArea.Grow(3), Colors.Black);
             DrawRect(PreviewArea, new Color("636372"));
         }
-        var suit = _outfits[_selection];
-        void Icon(HeroCostume item, Rect2 bounds)
+        if (_cast.Length == 0) return;
+        var (role, suit, suits) = (Looked, Outfit, Outfits);
+        bool played = role == _city!.Role;
+
+        if (_outfitReady) DrawTextureRect(_preview!.GetTexture(), PreviewArea, false);
+        else _panel.Body.Write(this, "CHARACTER UNAVAILABLE", PreviewArea.GetCenter(), 1, Colors.White, true);
+
+        if (suits.Length > 1) DrawSuit(suit, new Rect2(134, 49, 80, 80));
+        else DrawFace(role, new Rect2(134, 49, 80, 80));
+        for (int i = 0; i < _cast.Length; i++)
         {
-            if (_panel.CostumeIcons.TryGetValue(item.Icon, out var icon))
-            {
-                if (item.Icon == "FX_TRICKSPIDER")
-                {
-                    DrawRect(bounds, new Color("85bbd7"));
-                    var half = bounds.Size * new Vector2(0.46f, 0.92f);
-                    var at = bounds.GetCenter() - Vector2.Down * (half.Y * 0.5f);
-                    DrawTextureRect(icon, new Rect2(at, half), false);
-                    DrawTextureRect(icon, new Rect2(at - Vector2.Right * half.X, new Vector2(-half.X, half.Y)), false);
-                }
-                else DrawTextureRect(icon, bounds, false);
-            }
-            else
-                _panel.Body.Write(this, (Array.IndexOf(_outfits, item) + 1).ToString(),
-                    bounds.GetCenter() - Vector2.Down * 10, 1, Colors.White, true);
+            Frame(Slot(i), i == _selection, 5, 3);
+            DrawFace(_cast[i], Slot(i));
+            if (_cast[i] == _city.Role) Badge(Slot(i).End - new Vector2(4, 4), 1f);
         }
-        Icon(suit, new Rect2(134, 49, 80, 80));
-        for (int i = 0; i < _outfits.Length; i++)
+        for (int i = 0; suits.Length > 1 && i < suits.Length; ++i)
         {
-            var slot = CostumeSlot(i);
-            DrawRect(slot.Grow(5), i == _selection ? Colors.White : Colors.Black);
-            DrawRect(slot.Grow(3), i == _selection ? red : new Color("33333b"));
-            Icon(_outfits[i], slot);
-            if (_outfits[i] == _city!.Equipped)
-            {
-                var badge = slot.End - new Vector2(4, 4);
-                DrawCircle(badge, 9, Colors.Black, true, -1, true);
-                DrawPolyline([badge + new Vector2(-5, 0), badge + new Vector2(-1, 4),
-                    badge + new Vector2(5, -4)], Colors.White, 2.5f, true);
-            }
+            Frame(SuitSlot(i), suits[i] == suit, 4, 2);
+            DrawSuit(suits[i], SuitSlot(i));
+            if (played && suits[i] == _city.Worn(role)) Badge(SuitSlot(i).End - new Vector2(3, 3), 0.7f);
         }
 
-        _panel.Title.Write(this, _panel.Text(313), new Vector2(231, 24), 1.14f, Colors.White, false, 340);
-        _panel.Title.Write(this, _choices[_selection], new Vector2(231, 82), 0.89f, Colors.White, false, 297);
-        _panel.Body.Write(this, $"{_selection + 1} / {_outfits.Length}", new Vector2(560, 88), 0.85f, Colors.White, true);
-        if (_outfitReady)
-            DrawTextureRect(_preview!.GetTexture(), PreviewArea, false);
-        else
-            _panel.Body.Write(this, "COSTUME UNAVAILABLE", PreviewArea.GetCenter(), 1, Colors.White, true);
-        var status = suit == _city!.Equipped ? "EQUIPPED" : "PREVIEW";
-        _panel.Body.Write(this, status, new Vector2(193, 365), 0.76f, Colors.White);
-        _panel.Body.Write(this, "UP / DOWN  BROWSE     LEFT / RIGHT  ROTATE     ENTER / A  WEAR     ESC / B  BACK",
-            new Vector2(320, 422), 0.69f, Colors.White, true, 531);
+        _panel.Title.Write(this, SelectCharacter, new Vector2(231, 28), 1.14f, Colors.White, false, 340);
+        _panel.Title.Write(this, role.Title, new Vector2(231, 82), 0.89f, Colors.White, false, 297);
+        _panel.Body.Write(this, $"{_selection + 1} / {_cast.Length}", new Vector2(560, 88), 0.85f, Colors.White, true);
+        if (played && suit == _city.Worn(role)) _panel.Body.Write(this, "PLAYING", new Vector2(226, 140), 0.76f, Lit);
+        if (suits.Length > 1) _panel.Body.Write(this, "<  " + SuitName(suit) + "  >", new Vector2(193, 320), 0.76f, Colors.White);
+        _panel.Body.Write(this, "UP / DOWN  CHARACTER     " + (suits.Length > 1 ? "LEFT / RIGHT  SUIT     " : "") + "ENTER / A  PLAY     ESC / B  BACK", new Vector2(320, 422), 0.69f, Colors.White, true, 531);
+    }
+
+    private string SuitName(HeroCostume suit) => suit.Title.Length > 0 ? suit.Title : suit.Label == 0 ? "VENOM SPIDER" : _panel.Text(suit.Label).Replace("\\n", " ");
+
+    private void Frame(Rect2 slot, bool lit, float outer, float inner)
+    {
+        DrawRect(slot.Grow(outer), lit ? Colors.White : Colors.Black);
+        DrawRect(slot.Grow(inner), new Color(lit ? "631515" : "33333b"));
+    }
+
+    private void Badge(Vector2 at, float size)
+    {
+        DrawCircle(at, 9 * size, Colors.Black, true, -1, true);
+        DrawPolyline([at + new Vector2(-5, 0) * size, at + new Vector2(-1, 4) * size, at + new Vector2(5, -4) * size], Colors.White, 2.5f * size, true);
+    }
+
+    private void DrawFace(HeroRole role, Rect2 bounds)
+    {
+        if (_city?.HeroPortrait(role.Name) is { } face) DrawTextureRect(face, bounds, false);
+        else _panel.Body.Write(this, role.Title[..1], bounds.GetCenter() - Vector2.Down * 10, 1, Colors.White, true);
+    }
+
+    private void DrawSuit(HeroCostume suit, Rect2 bounds)
+    {
+        if (suit.Figure.Length > 0 && GuestFigure.Portrait(suit.Figure) is { } bust)
+        {
+            DrawTextureRect(bust, bounds, false);
+            return;
+        }
+        if (!_panel.CostumeIcons.TryGetValue(suit.Icon, out var icon))
+        {
+            _panel.Body.Write(this, (Array.IndexOf(Outfits, suit) + 1).ToString(), bounds.GetCenter() - Vector2.Down * 10, 1, Colors.White, true);
+            return;
+        }
+        if (suit.Icon != "FX_TRICKSPIDER")
+        {
+            DrawTextureRect(icon, bounds, false);
+            return;
+        }
+        DrawRect(bounds, new Color("85bbd7"));
+        var half = bounds.Size * new Vector2(0.46f, 0.92f);
+        var at = bounds.GetCenter() - Vector2.Down * (half.Y * 0.5f);
+        DrawTextureRect(icon, new Rect2(at, half), false);
+        DrawTextureRect(icon, new Rect2(at - Vector2.Right * half.X, new Vector2(-half.X, half.Y)), false);
     }
 }

@@ -213,7 +213,7 @@ public partial class MainMenu
 
     private void TurnFigure(float dt)
     {
-        if (_screen == Screen.Gallery && _figure != null) _turntable?.RotateY(Spin * dt);
+        if (_screen == Screen.Characters || _screen == Screen.Gallery && _figure != null) _turntable?.RotateY(Spin * dt);
     }
 
     private int GalleryHit(Vector2 point)

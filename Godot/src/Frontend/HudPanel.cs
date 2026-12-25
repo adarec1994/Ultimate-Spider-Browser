@@ -41,6 +41,37 @@ internal sealed class HudPanel
         }
     }
 
+    private HudPanel() { }
+
+    public static HudPanel? Blend(GameAssets assets, string face, string gauge, Vector2 move, float from, float wider)
+    {
+        if (Load(assets, face) is not { } own || Load(assets, gauge) is not { } other) return null;
+        var made = new HudPanel();
+        made._lengths.AddRange(other._lengths);
+        bool Gauges(Part part) => part.Name.Contains("gauge", StringComparison.OrdinalIgnoreCase);
+        foreach (var part in own._parts.Where(p => !Gauges(p)))
+        {
+            bool shape = part.Bounds == default, icon = part.Name.Contains("icon", StringComparison.OrdinalIgnoreCase);
+            var pieces = part.Pieces.ConvertAll(p => (icon && shape ? p.Shape : Drawn(p.Shape, shape ? part.Rest.X : 0f, shape ? Vector2.Zero : move, icon ? float.MaxValue : from, wider), p.Art));
+            var moved = new Part { Name = part.Name, Depth = part.Depth, Rest = part.Rest + move, Pieces = pieces, Bounds = shape ? default : new Rect2(part.Bounds.Position + move, part.Bounds.Size) };
+            foreach (var (clip, track) in part.Tracks) moved.Tracks[clip] = Array.ConvertAll(track, k => k with { At = k.At + move });
+            made._parts.Add(moved);
+        }
+        made._parts.AddRange(other._parts.Where(Gauges));
+        return made;
+
+        static ArrayMesh Drawn(ArrayMesh shape, float origin, Vector2 move, float from, float wider)
+        {
+            using var arrays = shape.SurfaceGetArrays(0);
+            var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector2Array();
+            for (int i = 0; i < points.Length; ++i) points[i] += move + (origin + points[i].X > from ? new Vector2(wider, 0f) : Vector2.Zero);
+            arrays[(int)Mesh.ArrayType.Vertex] = points;
+            var made = new ArrayMesh();
+            made.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            return made;
+        }
+    }
+
     public float Length(int clip) => clip < _lengths.Count ? _lengths[clip] : 0f;
     public Texture2D? Picture(string part) => Find(part)?.Pieces.FirstOrDefault().Art;
     private Part? Find(string name) => _parts.Find(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

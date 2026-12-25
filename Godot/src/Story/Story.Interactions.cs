@@ -69,7 +69,8 @@ public partial class Story
     private sealed class PersonSide(Story story, StoryPerson person) : Side
     {
         private Move? _move;
-        private bool _loop, _fresh;
+        private bool _loop, _fresh, _led;
+        private bool Beaten => _led && person.Fight is { Stance: not Stance.Led, Health.Gone: true };
 
         public override bool Take(uint clip, bool loop = false)
         {
@@ -84,14 +85,16 @@ public partial class Story
         public override void Show(float dt)
         {
             float moment = Next(dt);
+            if (Beaten) return;
             if (_move?.Path is { } path && !_loop && Length > 0f) At = From * path.Frame(moment);
             person.Fight.Lead(At, _fresh ? _move : null, _loop);
             person.Person.Body.Show(person.Person);
-            _fresh = false;
+            (_fresh, _led) = (false, true);
         }
 
         public override void Heave(uint up, uint down, float share, bool falling)
         {
+            if (Beaten) return;
             Move? Of(uint clip) => clip == 0 ? null : person.Person.Body.Moves.Clip(clip, story._assets, person.Person.Body.Model);
             Move? rise = Of(up), sink = Of(down), move = falling && sink != null ? sink : rise;
             if (move == null) return;
@@ -113,13 +116,16 @@ public partial class Story
             var next = At.Origin + way.Normalized() * MathF.Min(pace * dt, way.Length());
             if (person.Life.Footing(next) is { } ground && MathF.Abs(ground + person.Fight.Stature - next.Y) < 2f) next.Y = ground + person.Fight.Stature;
             At = From = new Transform3D(StoryEntity.Facing(way.Normalized()), next);
+            if (Beaten) return false;
             person.Fight.Lead(At, person.Fight.Move == run ? null : run, true);
             person.Person.Body.Show(person.Person);
+            _led = true;
             return true;
         }
 
         public override void Free()
         {
+            if (Beaten) return;
             if (_move is { Path: null } move && !_loop) person.Fight.LetGo(At * person.Fight.Moves.Carries(move));
             else person.Fight.LetGo();
         }

@@ -96,6 +96,8 @@ public partial class CombatHud : Control
         if (end < 0) return fallback;
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
+        if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
+        if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
 
@@ -156,13 +158,20 @@ public partial class CombatHud : Control
             _gaugeOn = false;
             return;
         }
-        bool venom = hero is Venom, peter = !venom && level == 5;
+        bool venom = hero is Venom, sable = hero is Sable, peter = !venom && !sable && level == 5;
         var role = Player.HeroRole.Of(hero);
-        var gauge = role.Guest ? GuestPanel(role, Gauges[Math.Clamp(level, 0, 3)]) : Panel(venom ? "hg_hero_venom" : peter ? "hg_hero_peter" : Gauges[Math.Clamp(level, 0, 3)]);
+        var gauge = role.Guest ? GuestPanel(role, Gauges[Math.Clamp(level, 0, 3)]) : sable ? Sables(Math.Clamp(level, 0, 3)) : Panel(venom ? "hg_hero_venom" : peter ? "hg_hero_peter" : Gauges[Math.Clamp(level, 0, 3)]);
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
-        _icon = $"HG_hero_{(venom ? "venom" : peter && !role.Guest ? "peter" : "spiderman")}_icon_white";
+        _icon = sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(venom ? "venom" : peter && !role.Guest ? "peter" : "spiderman")}_icon_white";
+    }
+
+    private HudPanel? Sables(int level)
+    {
+        string name = $"hg_hero_sable_{level}";
+        if (!_panels.TryGetValue(name, out var panel)) _panels[name] = panel = HudPanel.Blend(_assets, "hg_tp_sable", Gauges[level], new Vector2(0f, -60f), 120f, 50f + 12.5f * level);
+        return panel ?? Panel(Gauges[level]);
     }
 
     internal void Say(string text, float seconds, int look = 0)

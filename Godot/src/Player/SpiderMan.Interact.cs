@@ -16,7 +16,7 @@ public partial class SpiderMan
     internal Func<bool>? Use { get; set; }
     internal bool Led => _led;
     internal bool Laden { get; private set; }
-    internal bool MayUse => !_led && !Laden && !Deaf && !Frozen && !RaceLocked && Idle;
+    internal virtual bool MayUse => !_led && !Laden && !Deaf && !Frozen && !RaceLocked && Idle;
     private bool Idle => !Mounted && !Stricken && !Down && _assault == null && !Rounding && Line == WebLine.None;
     protected virtual bool PicksUp() => false;
     protected virtual void LeadOn(float dt) { }

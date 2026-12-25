@@ -42,11 +42,13 @@ public partial class SpiderMan
         }
     }
 
+    protected private virtual Gait? Manner => null;
+
     internal Gait Gait
     {
         get
         {
-            if (this is Venom { Heaving: true }) return Gait.Throw;
+            if (Manner is { } manner) return manner;
             if (Wall != Vector3.Zero) return Gait.Wall;
             if (Line == WebLine.Swing) return Gait.Swing;
             if (Line == WebLine.Zip) return Gait.Zip;

@@ -23,6 +23,7 @@ public partial class MainMenu
     private OptionsPage _optionsPage = null!;
     private PauseMenu _pause = null!;
     private PausePage _desk = null!;
+    private readonly Portrait _portrait = new();
     private Question _question = null!;
     private FpsCounter _counter = null!;
     private Page[] _pages = [];
@@ -42,6 +43,7 @@ public partial class MainMenu
         (_question, _overlay) = (On<Question>("Question"), On<Control>("Overlay"));
         _pages = [_reveal, _title, _legal, _filmPage, _failure, _credits, _front, _load, _loading, _optionsPage, _pause, _desk];
         _overlay.Draw += DrawMessage;
+        AddChild(_portrait);
         Resized += Fit;
         Fit();
     }
@@ -63,7 +65,7 @@ public partial class MainMenu
         foreach (var picture in _stage.FindChildren("*", nameof(TextureRect), true, false).OfType<PanelImage>()) picture.Refresh();
     }
 
-    private bool ByHand => _screen is Screen.City or Screen.Costumes or Screen.Collection or Screen.Unlockables or Screen.Gallery or Screen.Art;
+    private bool ByHand => _screen is Screen.City or Screen.Characters or Screen.Collection or Screen.Unlockables or Screen.Gallery or Screen.Art;
 
     private Page? Current => _screen switch
     {
@@ -151,15 +153,16 @@ public partial class MainMenu
 
     private void FillPause()
     {
-        bool venom = _city?.IsVenom == true, gwen = _city?.HeroName == Player.HeroRole.Gwen.Name;
+        bool venom = _city?.IsVenom == true, gwen = _city?.Role == Player.HeroRole.Gwen, sable = _city?.Role == Player.HeroRole.Sable;
+        _pause.Star(sable ? _portrait.Bust : null, sable ? _portrait.Figure : null);
         if (Tale != null)
         {
             _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true, gwen);
             bool asks = _ask != Ask.None && !Boxed;
-            _pause.Ask(asks ? _panel.Text(_ask switch { Ask.LeaveMission => 267, Ask.SeeUnlockables => 270, _ => venom ? 272 : 271 }) : null, _panel.Text(255), _panel.Text(254), _askSecond);
+            _pause.Ask(asks ? _panel.Text(_ask == Ask.LeaveMission ? 267 : 270) : null, _panel.Text(255), _panel.Text(254), _askSecond);
             return;
         }
-        string hint = _city?.CanSwitchHero == true ? "F2 / X  " + _city.NextRole.Title + "     " : "";
+        string hint = _city?.CanSwitchHero == true ? "F2 / X  CHARACTER     " : "";
         if (_city?.Tokens != null) hint += "U / Y  TOKENS     ";
         _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, hint + "ESC  RESUME", venom, false, gwen);
         _pause.Ask(null, "", "", false);
@@ -206,7 +209,7 @@ public partial class MainMenu
         if (ByHand)
         {
             point = (point - Origin) / Zoom;
-            return _screen == Screen.Costumes ? CostumeHit(point) : GalleryHit(point);
+            return _screen == Screen.Characters ? CharacterHit(point) : GalleryHit(point);
         }
         if (_screen == Screen.Message) return _selection;
         if (_screen is Screen.Legal or Screen.Film or Screen.Reveal or Screen.Title or Screen.Error) return -1;
@@ -226,7 +229,7 @@ public partial class MainMenu
                 _drewTokenHud = true;
                 tokens.DrawHud(this, _panel);
                 return;
-            case Screen.Costumes: DrawCostumes(); break;
+            case Screen.Characters: DrawCharacters(); break;
             case Screen.Collection: _city?.Tokens?.DrawCollection(this, _panel); break;
             case Screen.Unlockables: DrawUnlockables(); break;
             case Screen.Gallery: DrawGallery(); break;

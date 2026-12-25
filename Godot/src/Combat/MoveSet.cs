@@ -20,6 +20,7 @@ internal sealed record Move(string State, string Clip, float Length, float Once,
     public float Blend { get; init; }
     public float Rate { get; init; } = 1f;
     public bool Backward { get; init; }
+    public uint Flags { get; init; }
     public bool Guides => Way is 0 or 0x1F0;
 }
 
@@ -232,7 +233,7 @@ internal sealed class MoveSet
         for (int at = 0; at <= data.Length - 24; at += 4)
         {
             if (Word(at) != 0x212 || !names.TryGetValue(Word(at + 4), out var state) || !clips.TryGetValue(Word(at + 20), out var clip)) continue;
-            var move = Make(state, library.GetAnimation(clip), clip, signals.GetValueOrDefault(clip, [])) with { Way = Word(at + 84), Kind = Word(at + 8) };
+            var move = Make(state, library.GetAnimation(clip), clip, signals.GetValueOrDefault(clip, [])) with { Way = Word(at + 84), Kind = Word(at + 8), Flags = Word(at + 12) & 0xFFFF };
             move = move with { Blend = Mixing(Word(at + 12), move.Length), Rate = numbers.Find(at, "playback_speed") is > 0f and var rate ? rate : 1f, Backward = numbers.Find(at, "reverse_facing") is > 0f };
             _states.TryAdd(state, move);
             if (!_kinds.TryGetValue(Word(at + 8), out var kind)) _kinds[Word(at + 8)] = kind = [];
@@ -388,6 +389,7 @@ internal sealed class MoveSet
     }
 
     public Move? State(string state) => _states.GetValueOrDefault(state);
+    public IReadOnlyCollection<Move> All => _states.Values;
     internal string States => string.Join(", ", _states.Values.Select(m => $"{m.State}={m.Clip}"));
     public IReadOnlyList<Move> Kind(string category) => _kinds.GetValueOrDefault(GameAssets.Hash(category), []);
     public bool Has(string category) => _kinds.ContainsKey(GameAssets.Hash(category));

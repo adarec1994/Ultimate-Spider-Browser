@@ -69,7 +69,7 @@ public partial class SpiderMan
     internal bool Suffer(in Blow blow, Vector3 momentum = default, PhysicsBody3D? off = null)
     {
         if (Down || RaceLocked || Health.Gone) return false;
-        if (Avoids(blow)) return false;
+        if (Avoids(blow) || Catches(blow, true)) return false;
         bool felt = blow.Count != 0 && _felt == blow.Count;
         float damage = Health.Take(blow);
         if (blow.Amount > 0f && damage <= 0f) return false;
@@ -87,13 +87,16 @@ public partial class SpiderMan
 
     private bool Gives(in Blow blow, PhysicsBody3D? off = null)
     {
-        if (blow.Reaction == "" || Unfelt.Contains(GameAssets.Hash(blow.Reaction)) || !blow.Paired && (_drawn != null || Unmoved || Slips())) return false;
+        if (blow.Reaction == "" || Catches(blow, false) || Unfelt.Contains(GameAssets.Hash(blow.Reaction)) || !blow.Paired && (_drawn != null || Unmoved || Slips())) return false;
         if (_plight == Plight.Held && GameAssets.Hash(blow.Reaction) is var kind && kind != HauledIn && kind != FedOn && kind != FedOnAgain) return false;
         React(blow.Reaction, blow.Way, off, blow.Push);
         return true;
     }
 
-    private bool Avoids(in Blow blow) => blow.Dodge != "" && Kinds.GetValueOrDefault(Motion.Selected) == GameAssets.Hash(blow.Dodge);
+    protected virtual bool Evades => false;
+    private protected virtual bool Catches(in Blow blow, bool lands) => false;
+
+    private bool Avoids(in Blow blow) => Evades || blow.Dodge != "" && Kinds.GetValueOrDefault(Motion.Selected) == GameAssets.Hash(blow.Dodge);
 
     private int _felt;
 
@@ -179,7 +182,7 @@ public partial class SpiderMan
         uint kind = GameAssets.Hash(category);
         (_shaken, _reeled) = (0f, 0f);
         string? state = Logic.Asked(GameAssets.Hash(Motion.Selected), Kinds.GetValueOrDefault(Motion.Selected), kind, Feels) ?? Logic.First(kind, Feels);
-        if (state == null || !Motion.Has(state) && !Limps.ContainsKey(state)) state = Answers(category).FirstOrDefault();
+        if (state == null || !Motion.Has(state) && !Limps.ContainsKey(state)) state = Answers(category).FirstOrDefault() ?? Otherwise(category);
         if (state == null) return;
         if (_plight == Plight.Held)
         {
@@ -224,6 +227,8 @@ public partial class SpiderMan
         }
         return true;
     }
+
+    private protected virtual string? Otherwise(string category) => null;
 
     private bool Leads(string state) => (Motion.Flags.GetValueOrDefault(state) & 0x4000) != 0;
     private Transform3D? _drawn;

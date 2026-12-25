@@ -12,7 +12,8 @@ public partial class SpiderMan
     private static readonly uint OnFoot = GameAssets.Hash("Idle_Walk_Run"), Landing = GameAssets.Hash("JUMP_LAND"), Crawling = GameAssets.Hash("Crawling"), CombatJump = GameAssets.Hash("Combat_Jump");
     private const uint Drawn = 0x1F0, Steered = 0x20A, Tipped = 0x211;
     private const float BounceReach = 12f, HeldFor = 0.2f, FrameTime = 1f / 30f;
-    private const float Another = 3f, Varied = 2f;
+    private const float Another = 3f;
+    internal const float Varied = 2f;
     private const float Hasten = 1.5f, Slack = 5f, Swiftest = 4f * Mathf.Pi, GuideSpeed = 3f;
     private const int AirAttacks = 2;
     private const float Foreseen = 0.25f;
@@ -38,6 +39,7 @@ public partial class SpiderMan
 
     internal IReadOnlyList<Attack> Repertoire { get; set; } = [];
     internal MoveRules Logic { get; set; } = new();
+    internal Func<Attack, float, float, float>? Weighs { get; set; }
     internal IReadOnlyDictionary<string, uint> Ways { get; set; } = new Dictionary<string, uint>();
     internal IReadOnlyDictionary<string, float> Skips { get; set; } = new Dictionary<string, float>();
 
@@ -130,6 +132,10 @@ public partial class SpiderMan
     private protected virtual void Ends(Attack attack) { }
     private protected virtual bool Takes(Attack attack, IMark mark, float amount) => false;
 
+    protected virtual bool Lunges => false;
+    private const float Settles = 0.15f;
+    private protected virtual bool Hurries(Attack next) => false;
+
     protected virtual bool StrikesAtNobody => false;
 
     private Hit? FindWall(Vector3 push, Vector3 enemy)
@@ -159,7 +165,7 @@ public partial class SpiderMan
         _ => 0f
     };
 
-    private bool Begin(Attack attack, IMark? mark, Vector3 direction, string? from = null)
+    private protected bool Begin(Attack attack, IMark? mark, Vector3 direction, string? from = null)
     {
         _next = null;
         if (attack.Cue.Wants is not (MoveTree.Nobody or MoveTree.Anyhow) && mark is not { Alive: true }) return false;
@@ -320,7 +326,7 @@ public partial class SpiderMan
             }
             tilt = GameSpace.ToGodot(new Transform3D(move.Hung, Vector3.Zero)).Basis.Orthonormalized();
         }
-        else if (move.Way == Drawn && before < lands)
+        else if (move.Way == Drawn && before < lands && !(Lunges && move.First == null))
         {
             float left = lands - before, share = left > dt ? dt / left : 1f;
             step = move.Goal - Middle;
@@ -336,7 +342,7 @@ public partial class SpiderMan
         }
         Tread(move, step, dt);
         var stance = Basis.LookingAt(Facing.Slide(Up).Normalized(), Up);
-        Visual.Transform = new Transform3D(tilt ?? (move.Way == Drawn && before < lands ? Visual.Basis.Orthonormalized().Slerp(stance, 1f - MathF.Exp(-20f * dt)).Orthonormalized() : stance), RootOffset);
+        Visual.Transform = new Transform3D(tilt ?? (move.Way == Drawn && before < lands || Lunges && before < Settles ? Visual.Basis.Orthonormalized().Slerp(stance, 1f - MathF.Exp(-20f * dt)).Orthonormalized() : stance), RootOffset);
         Motion.Step(move.State, move.Time - move.Shown, 1f, 0f, true);
         move.Shown = move.Time;
         if (Threatens(move) && move.Mark is { } mark && !move.Missed && soon is > 0f and < Foreseen &&
@@ -435,7 +441,7 @@ public partial class SpiderMan
             return;
         }
         bool over = to != null || move.Attack.Style == Style.Timed && move.Age > move.Attack.Damage || move.Time >= move.Length + FrameTime;
-        if (!over && _next is var (then, whom) && Beats(move, dt))
+        if (!over && _next is var (then, whom) && (Beats(move, dt) || Hurries(then)))
         {
             if (then.Cue.Wants is MoveTree.Nobody or MoveTree.Anyhow || whom is { Alive: true }) over = true;
             else _next = null;

@@ -10,7 +10,7 @@ namespace SpiderBrowser.Frontend;
 
 public partial class MainMenu : Control
 {
-    private enum Screen { Legal, Film, Reveal, Title, Menu, Options, ConfirmDisplay, Load, Credits, Quit, Loading, City, Pause, Costumes, Collection, Goals, Save, Messages, Message, Unlockables, Gallery, Art, Error }
+    private enum Screen { Legal, Film, Reveal, Title, Menu, Options, ConfirmDisplay, Load, Credits, Quit, Loading, City, Pause, Characters, Collection, Goals, Save, Messages, Message, Unlockables, Gallery, Art, Error }
     private static readonly (string File, string? Sound)[] Films =
     [
         ("mlogonosound", "MARVEL_LOGO"), ("ATVI spin logo 640 none", "ACTIVISION"),
@@ -112,6 +112,7 @@ public partial class MainMenu : Control
         _screen = screen;
         _selection = selection;
         _ask = Ask.None;
+        if (_city?.Role == Player.HeroRole.Sable) _portrait.Take(_panel.Assets);
         _choices = story ?? screen switch
         {
             Screen.Menu => Array.ConvertAll(_entries, e => e switch
@@ -121,15 +122,13 @@ public partial class MainMenu : Control
             }),
             Screen.Pause => [_panel.Text(3), _panel.Text(259), _panel.Text(297), "MAIN MENU", _panel.Local("QUIT", "QUIT")],
             Screen.Options => TurnOptions(),
-            Screen.Costumes => Array.ConvertAll(_outfits, suit => suit.Label == 0 ? "VENOM SPIDER" : _panel.Text(suit.Label)),
+            Screen.Characters => Array.ConvertAll(_cast, role => role.Title),
             Screen.ConfirmDisplay => ["KEEP", "REVERT"],
             Screen.Quit => [_panel.Local("NO", "NO"), _panel.Local("YES", "YES")],
             _ => []
         };
         if (story == null && screen == Screen.Pause && _city?.CanSwitchHero == true)
-            _choices = [.. _choices[..3], _panel.Text(261), .. _choices[3..]];
-        if (story == null && screen == Screen.Pause && _city?.CanDress == true)
-            _choices = [.. _choices[..CostumeRow], _panel.Text(313), .. _choices[CostumeRow..]];
+            _choices = [.. _choices[..3], SelectCharacter, .. _choices[3..]];
         GD.Print($"[Frontend] {screen}");
         Refresh();
     }
@@ -414,7 +413,7 @@ public partial class MainMenu : Control
     {
         if (index == _selection || (index == 0 && _screen == Screen.Menu && !HasCity)) return;
         _selection = index;
-        if (_screen == Screen.Costumes) ShowCostume();
+        if (_screen == Screen.Characters) ShowOutfit();
         if (_screen == Screen.Gallery) Exhibit();
         Sound("FE_MM_UDSCROLL");
     }
@@ -442,9 +441,9 @@ public partial class MainMenu : Control
             return;
         }
         if (AdjustGallery(by)) return;
-        if (_screen == Screen.Costumes)
+        if (_screen == Screen.Characters)
         {
-            _turntable?.RotateY(by * Mathf.Pi / 6);
+            TryOutfit(Mathf.PosMod(_tried[Looked] + by, Outfits.Length));
             return;
         }
         if (_screen == Screen.Options && AdjustOption(by) && OptionKey == "music") Sound("FE_OP_Musicvol");
@@ -477,22 +476,15 @@ public partial class MainMenu : Control
                     case Entry.Quit: Enter(Screen.Quit); break;
                 }
                 break;
-            case Screen.Costumes: WearCostume(); break;
+            case Screen.Characters: PickCharacter(); break;
             case Screen.Pause:
                 Sound("FE_MM_ACCEPT");
-                if (_selection == CostumeRow && _city?.CanDress == true)
-                {
-                    OpenCostumes();
-                    break;
-                }
                 switch (_selection)
                 {
                     case 0: PlayCity(false); break;
                     case 1: OpenOptions(); break;
                     case 2: Enter(Screen.Credits); break;
-                    case 3 when _city?.CanSwitchHero == true:
-                        if (_city.SwitchHero()) PlayCity(false);
-                        break;
+                    case 3 when _city?.CanSwitchHero == true: OpenCharacters(); break;
                     default:
                         if (_selection == _choices.Length - 1) Enter(Screen.Quit);
                         else ReturnFromCity();
@@ -525,13 +517,13 @@ public partial class MainMenu : Control
             case Screen.Menu: Enter(Screen.Title); break;
             case Screen.Load: Enter(Screen.Menu, At(Entry.Load)); break;
             case Screen.Pause: PlayCity(false); break;
-            case Screen.Costumes: CloseCostumes(); Enter(Screen.Pause, CostumeRow); break;
+            case Screen.Characters: CloseCostumes(); Enter(Screen.Pause, RowOf(Row.Switch, 3)); break;
             case Screen.Collection: Enter(Screen.Pause); break;
             case Screen.Credits: LeaveCredits(); break;
             case Screen.ConfirmDisplay: FinishDisplay(false); break;
             case Screen.Options: Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? RowOf(Row.Options, 1) : At(Entry.Options)); break;
             case Screen.Quit:
-                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? CostumeRow + (_city?.CanDress == true ? 2 : 1) : At(Entry.Quit));
+                Enter(_inPause ? Screen.Pause : Screen.Menu, _inPause ? _city?.CanSwitchHero == true ? 5 : 4 : At(Entry.Quit));
                 break;
         }
     }
@@ -566,7 +558,8 @@ public partial class MainMenu : Control
                  (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.F2 } ||
                   e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X }))
         {
-            if (_city.SwitchHero()) PlayCity(false);
+            Sound("FE_MM_ACCEPT");
+            OpenCharacters();
         }
         else if (_screen == Screen.Pause && Tale == null && _city?.Tokens != null &&
                  (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.U } ||
@@ -598,6 +591,7 @@ public partial class MainMenu : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (_screen == Screen.Characters && SuitHit(point) is >= 0 and var suit) TryOutfit(suit);
             if (hit >= 0 && (click || _screen != Screen.Gallery)) Select(hit);
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Move(-1);
             else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Move(1);

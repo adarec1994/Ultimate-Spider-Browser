@@ -57,7 +57,7 @@ public partial class SpiderMan : CharacterBody3D
     public Vector3 Facing { get; set; } = Vector3.Forward;
     public bool RaceLocked { get; set; }
     internal static bool Deaf { get; set; }
-    private bool Allows(string what) => !(Laden && Busy.Contains(what)) && Tuning.Flag("loco_allow_" + what, true);
+    private protected bool Allows(string what) => !(Laden && Busy.Contains(what)) && Tuning.Flag("loco_allow_" + what, true);
     internal bool Frozen { get; set; }
     public bool Swinging => Line == WebLine.Swing;
     internal float Pace { get; set; } = 1f;
@@ -177,10 +177,7 @@ public partial class SpiderMan : CharacterBody3D
             JumpBuffer = Allows("jump") ? 0.14f : 0f;
             if (Allows("dodge")) Tap(MoveTree.Jump);
         }
-        else if (key is Key.F or Key.Shift || button == JoyButton.B)
-        {
-            if (Allows("grab")) Tap(MoveTree.Grab);
-        }
+        else if (key is Key.F or Key.Shift || button == JoyButton.B) PressGrab();
         else if (key is Key.Q or Key.Ctrl || button == JoyButton.X) PressAttack("Punch");
         else if (key is Key.E or Key.Alt || button == JoyButton.Y) PressAttack("Kick");
         else if (key == Key.B || button == JoyButton.RightStick) CenterCamera();
@@ -450,6 +447,8 @@ public partial class SpiderMan : CharacterBody3D
         Air.Begin(idle ? JumpType.DoubleIdle : JumpType.Double);
     }
 
+    protected virtual bool JumpsTwice => true;
+
     protected virtual void Jump(Vector3 direction)
     {
         if (Leaping || Rounding) return;
@@ -490,7 +489,7 @@ public partial class SpiderMan : CharacterBody3D
             GroundJump(direction);
         }
         else if (TryAirWall(direction)) { }
-        else if (Air.AllowsDouble && !Tuning.Flag("loco_allow_super_jump"))
+        else if (JumpsTwice && Air.AllowsDouble && !Tuning.Flag("loco_allow_super_jump"))
         {
             DoubleJump(direction);
             bool reverse = ActionTime > 0f && Transitions.TryGetValue(Action, out var next)
@@ -500,6 +499,11 @@ public partial class SpiderMan : CharacterBody3D
         else return;
         JumpBuffer = Coyote = 0f;
         _peak = GlobalPosition.Y;
+    }
+
+    protected virtual void PressGrab()
+    {
+        if (Allows("grab")) Tap(MoveTree.Grab);
     }
 
     protected virtual void PressAttack(string button)
@@ -599,7 +603,7 @@ public partial class SpiderMan : CharacterBody3D
         bool done = zip.Travel >= zip.Duration;
         if (zip.Crawling)
         {
-            if (!done && (zip.RoofExit || Middle.DistanceTo(zip.Contact + zip.Normal * WallPlant) >= Arrives)) return;
+            if (!done && (zip.RoofExit || Middle.DistanceTo(zip.Contact + zip.Normal * WallPlant) >= Close)) return;
         }
         else if (!done && !IsOnWall() && !IsOnCeiling() && !(IsOnFloor() && Velocity.Y <= 0f)) return;
         if (zip.JumpQueued)
@@ -622,11 +626,13 @@ public partial class SpiderMan : CharacterBody3D
         }
     }
 
-    private const float Arrives = 1.3f;
+    private const float Close = 1.3f;
+
+    protected virtual bool Braces => true;
 
     private void SwingWall(Vector3 normal, float speed)
     {
-        if (_hang != "" || (ActionTime > 0f && (Action.StartsWith("SwingBounce") || Action.EndsWith("PushOff")))) return;
+        if (!Braces || _hang != "" || (ActionTime > 0f && (Action.StartsWith("SwingBounce") || Action.EndsWith("PushOff")))) return;
         if (Motion.Selected != "Swing_Cycle_A" || MathF.Abs(normal.Y) >= 0.2f) return;
         string state = SwingMotion.WallPose(normal, (Swing.Pivot - GlobalPosition).Slide(Up).Length(), speed);
         if (state == "") return;
@@ -681,7 +687,12 @@ public partial class SpiderMan : CharacterBody3D
         }
         Velocity = Swing.Advance(this, origin, Velocity, direction, boost, Controls.Reel != 0, dt, out _lag);
         if (Swing.Reeling) ActionTime = 0f;
-        if (origin.DistanceTo(Swing.Pivot) <= 5f && Spot() is { } spot) Attach(spot);
+        if (origin.DistanceTo(Swing.Pivot) <= 5f) Arrives();
+    }
+
+    protected virtual void Arrives()
+    {
+        if (Spot() is { } spot) Attach(spot);
     }
 
     protected virtual void WebInput(Vector3 direction, Vector3 forward, float dt)

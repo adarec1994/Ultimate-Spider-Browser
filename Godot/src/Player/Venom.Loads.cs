@@ -32,6 +32,7 @@ public partial class Venom
     private AimLine? _line;
     public bool Heaving => _heave != null;
     protected override bool Unmoved => Heaving;
+    protected private override Gait? Manner => Heaving ? Gait.Throw : null;
     protected override bool Slips() => false;
 
     protected override bool PicksUp()

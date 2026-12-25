@@ -21,6 +21,26 @@ public partial class PauseMenu : Page
         return dialog.GetNode<Control>("Yes").GetGlobalRect().HasPoint(point) ? 0 : dialog.GetNode<Control>("No").GetGlobalRect().HasPoint(point) ? 1 : -1;
     }
 
+    public void Star(Texture2D? head, Texture2D? figure)
+    {
+        void Put(string name, Texture2D? own)
+        {
+            var picture = GetNode<PanelImage>(name);
+            if (own == null && picture.HasMeta(Other))
+            {
+                picture.RemoveMeta(Other);
+                picture.Refresh();
+            }
+            if (own == null || picture.Texture == own) return;
+            picture.SetMeta(Other, true);
+            picture.Texture = own;
+        }
+        Put("SplashBack04", head);
+        Put("SplashIcon", figure);
+    }
+
+    private const string Other = "other";
+
     public void Show(string header, string[] choices, bool[] closed, int picked, string bar, bool venom, bool barred, bool gwen = false)
     {
         (_count, _barred) = (choices.Length, barred);

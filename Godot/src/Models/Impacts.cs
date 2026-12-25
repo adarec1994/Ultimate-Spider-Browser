@@ -47,7 +47,7 @@ internal sealed class Impacts
     public IEnumerable<GameEffect> Effects(GameAssets assets, uint when)
     {
         foreach (var flash in _flashes)
-            if (flash.When == when && (flash.Flags & ForOthers) == 0 && GameEffect.Create(assets, _entity, 0f, true, flash.Number, flash.Rate) is { } effect) yield return effect;
+            if (flash.When == when && (flash.Flags & ForOthers) == 0 && GameEffect.Create(assets, _entity, true, flash.Number, flash.Rate) is { } effect) yield return effect;
     }
 
     public IEnumerable<uint> Sounds(uint when)

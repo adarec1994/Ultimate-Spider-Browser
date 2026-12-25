@@ -1,11 +1,19 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
 
 config/name="Ultimate Spider-Browser"
 config/description="Browse a local Ultimate Spider-Man installation in the FileSystem dock."
-config/project_settings_override="user://renderer.cfg"
 run/main_scene="res://MainMenu.tscn"
+config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
 [display]

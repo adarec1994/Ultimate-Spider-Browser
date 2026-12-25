@@ -64,18 +64,17 @@ public partial class CityWorld
     {
         var batch = new WorldBatch(detail);
         pcm.Emit(batch, pcm.WorldParts[0], 3, new Vector2(0, CityWorld.TokenRange));
-        var meshes = batch.Finish(name);
-        var image = assets.ResolveTexture(pcm.Entry, name);
+        var meshes = batch.Finish(name).ToList();
+        if (assets.ResolveTexture(pcm.Entry, name) is not { } image) return meshes;
         foreach (var mesh in meshes)
             for (int j=0; j<mesh.GetSurfaceCount(); ++j)
             {
-                if (mesh.SurfaceGetName(j) != "image" || image == null) continue;
-                var mat = (ShaderMaterial)mesh.SurfaceGetMaterial(j).Duplicate();
-                mesh.SurfaceSetMaterial(j, mat);
+                var mat = assets.Materials.Clone((ShaderMaterial)mesh.SurfaceGetMaterial(j));
                 mat.SetShaderParameter("diffuse", image);
                 mat.SetShaderParameter("has_texture", true);
+                mesh.SurfaceSetMaterial(j, mat);
             }
-        return meshes.ToList();
+        return meshes;
     }
 
     internal static ConcavePolygonShape3D? ReadCollision(byte[] data)

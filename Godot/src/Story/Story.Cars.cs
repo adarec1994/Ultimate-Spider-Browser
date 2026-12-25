@@ -26,6 +26,8 @@ internal sealed class StoryCar : StoryEntity
     }
     public override Handle? Handle(GameAssets assets) => Ride.View.Model.Handle;
     public bool Flung => Ride.Flight != null;
+    public bool Kept { get; set; }
+    public Transform3D? Wreck { get; set; }
 
     public int Index => Life.NumberOf(Ride);
     public override Node3D? Body => Ride.View;
@@ -35,11 +37,16 @@ internal sealed class StoryCar : StoryEntity
     {
         get
         {
+            if (Wreck is { } rest) return rest;
             if (Ride.Loose is { } loose) return GameSpace.ToGodot(loose);
             var ahead = Ride.Car.Forward;
             return new Transform3D(new Vector3(ahead.Z, 0f, -ahead.X), Vector3.Up, ahead, Ride.Car.Position);
         }
-        set => Life.Stand(Ride, value.Origin, value.Basis.Z);
+        set
+        {
+            if (Wreck == null) Life.Stand(Ride, value.Origin, value.Basis.Z);
+            else Wreck = value;
+        }
     }
 
     public override bool Visible
@@ -135,7 +142,9 @@ public partial class Story
         if (car == null) return;
         _machine.Raise("entity::" + signal, car);
         _machine.Raise(signal, car);
-        if (signal == "DESTROYED") car.Destroy();
+        if (signal != "DESTROYED") return;
+        if (car.Kept) car.Wreck = car.Pose;
+        else car.Destroy();
     }
 
     private static readonly int[] Berths = [0, 4, 1, 2, 3];
@@ -223,6 +232,7 @@ public partial class Story
 
         add("entity.is_a_car()", c => c.Return(c.Thing<StoryEntity>() is StoryCar));
         On("add_vehicle_to_traffic_system(num)", (car, life, c) => life.AddVehicleToTrafficSystem(car.Index, c.Number()));
+        On("set_kill_ent_on_destroy(num)", (car, _, c) => car.Kept = !c.Flag());
         On("remove_vehicle_from_traffic_system()", (car, life, _) => life.RemoveVehicleFromTrafficSystem(car.Index));
         Ask("ai_traffic_get_value(num)", (car, life, c) => life.AiTrafficGetValue(car.Index, c.Whole()));
         On("ai_traffic_set_value(num,num)", (car, life, c) =>

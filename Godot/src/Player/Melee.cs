@@ -46,7 +46,7 @@ public partial class SpiderMan
             return false;
         }
         if (move.Missed) return false;
-        float amount = move.Attack.Damage + _flair;
+        float amount = Weighs?.Invoke(move.Attack, _flair, Level) ?? move.Attack.Damage + _flair;
         if (!Takes(move.Attack, struck, amount)) struck.Struck(Blow(move, struck, amount));
         Ring(move, struck.Surface);
         if ((int)move.Attack.Style is < 4 or 13) City?.Life?.Flash(Impacts, Models.Impacts.Lands, at);

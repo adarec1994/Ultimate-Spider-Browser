@@ -10,7 +10,7 @@ namespace SpiderBrowser.Frontend;
 public partial class MainMenu
 {
     private enum Row { Goals, Save, Load, Options, Messages, Unlockables, Credits, Leave, Switch, Resume }
-    private enum Ask { None, LeaveMission, SeeUnlockables, SwitchHero, Overwrite, LoadOver, NewGame, FreeRoam, Told }
+    private enum Ask { None, LeaveMission, SeeUnlockables, Overwrite, LoadOver, NewGame, FreeRoam, Told }
     private enum Entry { Continue, NewGame, FreeRoam, Load, Credits, Options, Quit }
     private readonly Entry[] _entries = [.. Enum.GetValues<Entry>().Where(e => e != Entry.FreeRoam || OS.HasFeature("editor"))];
     private int At(Entry entry) => Array.IndexOf(_entries, entry);
@@ -56,14 +56,11 @@ public partial class MainMenu
 
     private string[] StoryRows(Story.Story story)
     {
-        var rows = new List<Row> { Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave };
-        if (story.Finished) rows.Add(Row.Switch);
-        rows.Add(Row.Resume);
-        _rows = [.. rows];
+        _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave, Row.Switch, Row.Resume];
         return Array.ConvertAll(_rows, r => r switch
         {
             Row.Goals => _panel.Text(275), Row.Save => _panel.Text(260), Row.Load => _panel.Text(258), Row.Options => _panel.Text(259), Row.Messages => _panel.Text(273),
-            Row.Unlockables => _panel.Text(263), Row.Credits => _panel.Text(297), Row.Leave => _panel.Text(story.MayAbort ? 265 : 266), Row.Switch => _panel.Text(261), _ => ResumeText
+            Row.Unlockables => _panel.Text(263), Row.Credits => _panel.Text(297), Row.Leave => _panel.Text(story.MayAbort ? 265 : 266), Row.Switch => SelectCharacter, _ => ResumeText
         });
     }
 
@@ -110,7 +107,7 @@ public partial class MainMenu
                     case Row.Unlockables: OpenUnlockables(); break;
                     case Row.Leave when story.MayAbort: Question(Ask.LeaveMission, true); break;
                     case Row.Leave: ReturnFromCity(); break;
-                    case Row.Switch: Question(Ask.SwitchHero); break;
+                    case Row.Switch: OpenCharacters(); break;
                     default: PlayCity(false); break;
                 }
                 return true;
@@ -186,9 +183,6 @@ public partial class MainMenu
             case Ask.SeeUnlockables:
                 Tale?.LeaveForUnlockables();
                 PlayCity(false);
-                break;
-            case Ask.SwitchHero:
-                if (Tale?.ToggleHero() == true) PlayCity(false);
                 break;
             case Ask.Overwrite: Store(23); break;
             case Ask.LoadOver: Begin(_slots[_selection]); break;

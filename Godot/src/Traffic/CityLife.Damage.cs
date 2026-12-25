@@ -95,7 +95,7 @@ public partial class CityLife
         return struck;
     }
 
-    private void Hurt(Ride ride, int damage, Vector3 at)
+    private void Hurt(Ride ride, int damage, Vector3 at, bool shot = false)
     {
         if (ride.Invulnerable) return;
         var (car, view) = ride;
@@ -103,7 +103,7 @@ public partial class CityLife
         Raise("DAMAGED", ride, at);
         if (!killed)
         {
-            view.Sounds?.Shot("imp_from_throw", _gain);
+            if (!shot) view.Sounds?.Shot("imp_from_throw", _gain);
             return;
         }
         Raise("TRAFFIC_CAR_KILLED", ride, at);
