@@ -9,7 +9,18 @@
 
 struct Binding { uint32_t pack, pcm, name, offset; };
 struct EntityFile { uint32_t pack, hash, offset, size; };
-using Placement = int (*)(int, uint32_t, uint32_t, int, const float*, const float*, int, int, int, int);
+using Placement = int (*)(int, uint32_t, uint32_t, int, const float*, const float*, int, int, int, int, int);
+
+static std::vector<int> MemberIds(const std::vector<uint8_t>& block, const SceneEntityMashRecord& rec) {
+    std::vector<int> ids;
+    const size_t end = std::min<size_t>(rec.sharedMashStart + rec.sharedMashSize, block.size());
+    for (size_t at = AlignUp(rec.sharedMashStart + 32, 16); at + 68 <= end; at += 16) {
+        if (ReadU32LE(block, at) != 0x7ACE5BADu) continue;
+        const uint32_t type = ReadU32LE(block, at + 8);
+        if ((type >> 24) == 0xC0 && (type & 0xFF) == 0) ids.push_back(ReadU16LE(block, at + 66));
+    }
+    return ids;
+}
 
 static std::vector<uint8_t> PlacedFile(const std::vector<uint8_t>& block, const SceneEntityMashRecord& rec,
     uint32_t pack, const EntityFile* files, int count, const uint8_t* data, std::array<float, 16>& pose) {
@@ -37,7 +48,7 @@ static bool SameLego(const std::vector<uint8_t>& block, size_t node, const LegoP
         ReadF32LE(block, node + 4) == rec.x && ReadF32LE(block, node + 8) == rec.y && ReadF32LE(block, node + 12) == rec.z;
 }
 
-extern "C" __declspec(dllexport) int usm_placements_v5(
+extern "C" __declspec(dllexport) int usm_placements_v6(
     const Binding* index, int count, const EntityFile* files, int fileCount,
     const uint8_t* data, int length, Placement place) noexcept try {
     std::map<uint32_t, PCMModelRef> models;
@@ -81,18 +92,23 @@ extern "C" __declspec(dllexport) int usm_placements_v5(
             std::vector<SceneMemberPlacement> members;
             std::array<float, 16> pose{};
             if (auto file = PlacedFile(block, rec, pack, files, fileCount, data, pose); file.size() > 16) {
-                BuildConglomerateMemberPlacements(file, {0, file.size(), 0, file.size()}, bindings, models, members);
-                for (const auto& part : members) {
+                const SceneEntityMashRecord whole{0, file.size(), 0, file.size()};
+                BuildConglomerateMemberPlacements(file, whole, bindings, models, members);
+                const auto ids = MemberIds(file, whole);
+                for (size_t i = 0; i < members.size(); ++i) {
+                    const auto& part = members[i];
                     if (!place(pack, part.meshRef.pcmHash, part.meshRef.meshOffsetInPcm,
-                               1, pose.data(), part.mount.data(), 0, 0, 0, record)) return -2;
+                               1, pose.data(), part.mount.data(), 0, 0, 0, record, ids.size() == members.size() ? ids[i] : 0)) return -2;
                 }
                 continue;
             }
             if (BuildConglomerateMemberPlacements(block, rec, bindings, models, members)
                 && !members.empty()) {
-                for (const auto& part : members) {
+                const auto ids = MemberIds(block, rec);
+                for (size_t i = 0; i < members.size(); ++i) {
+                    const auto& part = members[i];
                     if (!place(pack, part.meshRef.pcmHash, part.meshRef.meshOffsetInPcm,
-                               1, part.root.data(), part.mount.data(), object, bytes, soundTable, record)) return -2;
+                               1, part.root.data(), part.mount.data(), object, bytes, soundTable, record, ids.size() == members.size() ? ids[i] : 0)) return -2;
                 }
                 continue;
             }
@@ -100,7 +116,7 @@ extern "C" __declspec(dllexport) int usm_placements_v5(
             float matrix[16];
             if (ref.pcmHash && FindPlacementMatrixInRange(block, rec.mashStart + 0x44,
                 rec.mashStart + rec.mashSize, matrix)) {
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix, nullptr, object, bytes, soundTable, record)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 0, matrix, nullptr, object, bytes, soundTable, record, 0)) return -2;
             }
         }
 
@@ -117,7 +133,7 @@ extern "C" __declspec(dllexport) int usm_placements_v5(
                 float yaw = rec.headingIndex * (3.14159265f / 180.f);
                 float c = std::cos(yaw), s = std::sin(yaw);
                 const float matrix[] = {c,0,s,0, 0,1,0,0, -s,0,c,0, rec.x,rec.y,rec.z,1};
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, nullptr, 0, 0, 0, record)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, nullptr, 0, 0, 0, record, 0)) return -2;
             }
         }
         for (auto& b : local[pack]) bindings[b.first] = global.at(b.first);

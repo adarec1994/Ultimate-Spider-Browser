@@ -11,36 +11,42 @@ internal sealed partial class HudPanel
     internal const float RaceRow = 22f;
     private const float Fold = 82f, Third = 103f;
 
-    internal static HudPanel? Trio(GameAssets assets, Color tint)
+    internal static HudPanel? Racers(GameAssets assets, Color[] tints)
     {
         if (Load(assets, "race_meter") is not { } panel) return null;
+        float grown = RaceRow * tints.Length;
         foreach (var part in panel._parts.ToArray())
         {
             string name = part.Name.ToLowerInvariant();
             bool shape = part.Bounds == default;
             if (name == "rm_back_01")
-                for (int i = 0; i < part.Pieces.Count; ++i) part.Pieces[i] = (Taller(part.Pieces[i].Shape), part.Pieces[i].Art);
+                for (int i = 0; i < part.Pieces.Count; ++i) part.Pieces[i] = (Taller(part.Pieces[i].Shape, grown), part.Pieces[i].Art);
             else if (name.EndsWith("_player_back") || name == "rm_detail_11")
             {
                 float origin = shape ? part.Rest.Y : 0f;
-                Vector2 Longer(Vector2 p) => origin + p.Y > Fold ? p + new Vector2(0f, RaceRow) : p;
+                Vector2 Longer(Vector2 p) => origin + p.Y > Fold ? p + new Vector2(0f, grown) : p;
                 if (name.EndsWith("_player_back"))
-                    panel.After(part, Again(part, "mate/" + name, Vector2.Zero, p => Longer(p) is var q && origin + q.Y < Third ? new Vector2(q.X, Third - origin) : q, tint));
+                    for (int lane = tints.Length - 1; lane >= 0; --lane)
+                    {
+                        float top = Third + RaceRow * lane;
+                        panel.After(part, Again(part, $"mate/{lane}/{name}", Vector2.Zero, p => Longer(p) is var q && origin + q.Y < top ? new Vector2(q.X, top - origin) : q, tints[lane]));
+                    }
                 for (int i = 0; i < part.Pieces.Count; ++i) part.Pieces[i] = (Reshape(part.Pieces[i].Shape, Longer), part.Pieces[i].Art);
-                if (!shape) panel.Stretch(part);
+                if (!shape) panel.Stretch(part, grown);
             }
-            else if (name is "rm_detail_10" or "rm_detail_08" or "rm_detail_06" or "rm_detail_01" or "rm_detail_05") panel.After(part, Again(part, "mate/" + name, new Vector2(0f, RaceRow), p => p, null));
+            else if (name is "rm_detail_10" or "rm_detail_08" or "rm_detail_06" or "rm_detail_01" or "rm_detail_05")
+                for (int lane = 1; lane <= tints.Length; ++lane) panel.After(part, Again(part, $"mate/{lane}/{name}", new Vector2(0f, RaceRow * lane), p => p, null));
         }
         return panel;
     }
 
     private void After(Part part, Part copy) => _parts.Insert(_parts.IndexOf(part) + 1, copy);
 
-    private void Stretch(Part part)
+    private void Stretch(Part part, float grown)
     {
-        var move = new Vector2(0f, RaceRow * 0.5f);
+        var move = new Vector2(0f, grown * 0.5f);
         part.Rest += move;
-        part.Bounds = new Rect2(part.Bounds.Position, part.Bounds.Size + new Vector2(0f, RaceRow));
+        part.Bounds = new Rect2(part.Bounds.Position, part.Bounds.Size + new Vector2(0f, grown));
         foreach (int clip in part.Tracks.Keys.ToArray()) part.Tracks[clip] = Array.ConvertAll(part.Tracks[clip], k => k with { At = k.At + move });
     }
 
@@ -51,7 +57,7 @@ internal sealed partial class HudPanel
         return made;
     }
 
-    private static ArrayMesh Taller(ArrayMesh frame)
+    private static ArrayMesh Taller(ArrayMesh frame, float grown)
     {
         using var arrays = frame.SurfaceGetArrays(0);
         var (points, uv, colors) = (arrays[(int)Mesh.ArrayType.Vertex].AsVector2Array(), arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array(), arrays[(int)Mesh.ArrayType.Color].AsColorArray());
@@ -69,8 +75,8 @@ internal sealed partial class HudPanel
         {
             var corners = order[t..(t + 3)];
             bool lower = corners.Sum(i => points[i].Y) > 0f;
-            foreach (int i in corners) Add(i, points[i] + (lower ? new Vector2(0f, RaceRow) : Vector2.Zero), uv[i]);
-            if (!lower) foreach (int i in corners) Add(i, new Vector2(points[i].X, points[i].Y < -0.5f ? 0f : RaceRow), new Vector2(uv[i].X, middle));
+            foreach (int i in corners) Add(i, points[i] + (lower ? new Vector2(0f, grown) : Vector2.Zero), uv[i]);
+            if (!lower) foreach (int i in corners) Add(i, new Vector2(points[i].X, points[i].Y < -0.5f ? 0f : grown), new Vector2(uv[i].X, middle));
         }
         return Shape([.. at], [.. on], [.. tone], [.. triangles]);
     }

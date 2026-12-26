@@ -3,6 +3,7 @@ using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 
@@ -157,21 +158,23 @@ public partial class CityLife
     {
         if (walker.Cry is not { } cue) return;
         walker.Cry = null;
-        if (!walker.Active || Apart(walker.Position) > 2500f) return;
-        Say(walker, cue, cue != "bump");
+        if (!walker.Active || Apart(walker.Position) > Hearing * Hearing) return;
+        if (cue == Walker.Chat)
+        {
+            if (_chatting > 0f) return;
+            _chatting = 0.5f;
+        }
+        Say(walker, cue, cue switch { "bump" => Tongue.Medium, "thug_hit" => Tongue.High, _ => Tongue.Low });
     }
 
-    private void Say(Walker walker, string cue, bool interrupt = false)
+    private const float Hearing = 150f;
+    private float _chatting;
+
+    private void Say(Walker walker, string cue, int rank = Tongue.Low)
     {
-        Tell(News.Cue, to =>
-        {
-            to.Write((ushort)walker.Index);
-            to.Write(cue);
-            to.Write(interrupt);
-        });
         var voice = _bodies[walker.Index].Voice;
         voice.Gain = _gain;
-        if (voice.Say(_voices, cue, interrupt)) Voices++;
+        voice.Say(_voices, cue, Cuts.In, rank, () => Quote(walker.Index, cue));
     }
 
     private void Greet(float dt, SpiderMan? hero)
@@ -213,11 +216,8 @@ public partial class CityLife
 
     internal void Cry(IPrey prey, string cue)
     {
-        if (prey is Walker walker) Say(walker, cue, true);
-        else if (prey is CarPerson person)
-        {
-            Talk(person.Body, cue);
-        }
+        if (prey is Walker walker) Say(walker, cue, Tongue.High);
+        else if (prey is CarPerson person) Talk(person.Body, cue, Cuts.In, Tongue.High);
     }
 
     internal void HitGround(Vector3 at)

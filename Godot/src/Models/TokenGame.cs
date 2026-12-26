@@ -52,7 +52,6 @@ public partial class TokenGame : Node3D
 
     internal int IndexOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Id ?? -1;
     internal Vector3? PlaceOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Position;
-    internal IEnumerable<(int Id, int Type)> Kept => _sites.Where(s => s.Pickup && _found.Contains(s.Id)).Select(s => (s.Id, s.Type));
     internal int TotalOf(int type) => _sites.Count(s => s.Type == type);
     private bool Has(TokenSite site) => Script != null ? Script.Var("gv_token_collected", site.Id) != 0f : _found.Contains(site.Id);
 
@@ -82,12 +81,12 @@ public partial class TokenGame : Node3D
         var last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
         _previous = here;
         _angle = (_angle + Mathf.Tau * dt) % Mathf.Tau;
-        var mate = MateMoves();
+        var mates = MateMoves();
         TokenSite? inside = null, theirs = null;
         foreach (var site in _sites)
         {
             if (!site.Icon.Visible) continue;
-            bool reached = mate is var (from, to) && Touches(site.Position, Touch, from, to);
+            bool reached = Touched(mates, site.Position);
             if (!reached && site.Position.DistanceSquaredTo(here) > Turning * Turning) continue;
             site.Icon.Rotation = new Vector3(0f, _angle, 0f);
             bool own = Touches(site.Position, Touch, last, here);
@@ -253,7 +252,7 @@ public partial class TokenGame : Node3D
         Vector3 here = Center;
         Vector3 last = here.DistanceSquaredTo(_previous) > 100f ? here : _previous;
         _previous = here;
-        var mate = MateMoves();
+        var mates = MateMoves();
         if (_race != null)
         {
             RaceStep(last, here, dt);
@@ -267,7 +266,7 @@ public partial class TokenGame : Node3D
             if (!site.Icon.Visible) continue;
             Vector3 at = site.Icon.Position;
             float d = at.DistanceSquaredTo(here);
-            bool reached = site.Pickup && mate is var (from, to) && Touches(at, Touch, from, to);
+            bool reached = site.Pickup && Touched(mates, at);
             if (d > Turning * Turning && !reached) continue;
             site.Icon.Rotation = new Vector3(0, _angle, 0);
             if (!site.Pickup)
@@ -347,7 +346,8 @@ public partial class TokenGame : Node3D
         _race = race;
         _notice = _elapsed = 0;
         _result = _jumped = _newBest = false;
-        _grade = _gate = _mateGate = 0;
+        _grade = _gate = 0;
+        _mateGates.Clear();
         (_duel, _champion) = (-1, null);
         _countdown = 2;
         _hero.RaceLocked = true;
@@ -430,7 +430,7 @@ public partial class TokenGame : Node3D
         if (_checkpoint.Stream != null) _checkpoint.Play();
         if (++_gate == race.Gates.Length)
         {
-            _champion = false;
+            _champion = 0;
             Finish(true);
         }
         else ShowGate();

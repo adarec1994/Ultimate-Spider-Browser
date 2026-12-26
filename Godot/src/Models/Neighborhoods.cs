@@ -12,7 +12,7 @@ internal enum Neighborhood { None = -1, Queens, Uptown, Midtown, Downtown }
 
 internal sealed class Neighborhoods
 {
-    private const uint ResourceType = 45;
+    private const uint ResourceType = 45, FlagsType = 41;
     private static readonly (Neighborhood Town, string Row, char From, char To)[] Towns =
     [
         (Neighborhood.Queens, "E", 'K', 'N'), (Neighborhood.Queens, "FHI", 'J', 'N'), (Neighborhood.Queens, "G", 'J', 'O'),
@@ -24,11 +24,17 @@ internal sealed class Neighborhoods
     ];
 
     private readonly List<(string Name, Aabb Area)> _districts = [];
+    private readonly List<(string Name, Aabb Area)> _shut = [];
 
     public static Neighborhoods? Load(GameAssets assets)
     {
         if (assets.Resources.FirstOrDefault(e => e.Type == ResourceType) is not { } entry) return null;
-        try { return new Neighborhoods(entry.ReadBytes(1 << 20)); }
+        try
+        {
+            var all = new Neighborhoods(entry.ReadBytes(1 << 20));
+            if (assets.Resources.FirstOrDefault(e => e.Type == FlagsType) is { } flags) all.Close(flags.ReadBytes(1 << 20));
+            return all;
+        }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
             GD.PushWarning($"[City] Districts: {e.Message}");
@@ -51,6 +57,28 @@ internal sealed class Neighborhoods
             _districts.Add((Encoding.ASCII.GetString(data, at + 4, length).TrimEnd('\0'), new Aabb(centre - half, 2f * half)));
             at += 4 + (length + 3 & ~3) + 4 * neighbours;
         }
+    }
+
+    private void Close(byte[] data)
+    {
+        const int first = 132, stride = 32, Shut = 0x20;
+        int count = BitConverter.ToUInt16(data, 108), at = first + stride * count;
+        for (int i = 0; i < count; ++i)
+        {
+            int length = BitConverter.ToInt32(data, at);
+            if (length is < 1 or > 64) throw new InvalidDataException("the district flags are not where they should be");
+            string name = Encoding.ASCII.GetString(data, at + 4, length).TrimEnd('\0');
+            if ((BitConverter.ToInt32(data, first + stride * i + 28) & Shut) != 0) _shut.AddRange(_districts.FindAll(d => d.Name == name));
+            at += 4 + (length + 3 & ~3);
+        }
+    }
+
+    public bool Shut(string room) => _shut.Exists(r => room.StartsWith(r.Name, StringComparison.OrdinalIgnoreCase));
+
+    public bool Shuts(Vector3 position)
+    {
+        foreach (var (_, area) in _shut) if (area.HasPoint(position)) return true;
+        return false;
     }
 
     public Neighborhood At(Vector3 position)

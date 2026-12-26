@@ -67,7 +67,7 @@ internal sealed partial class Mind
         public override Word Advance(float dt)
         {
             if (Mind._spot is not { } spot) return Word.Failure;
-            if (Body.Go(spot, State.Number("goto_speed", Ambling), State.Number("reached_radius", 1f), dt)) return Word.Success;
+            if (Body.Go(spot, State.Number("goto_speed", Ambling), State.Number("reached_radius", 1f), dt)) return Body.Astray ? Word.Failure : Word.Success;
             _stuck = Body.Position.DistanceTo(_last) < 0.2f * dt ? _stuck + dt : 0f;
             _last = Body.Position;
             return _stuck > 1.5f ? Word.Failure : Word.Stay;

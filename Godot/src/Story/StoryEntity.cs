@@ -69,7 +69,11 @@ internal class StoryEntity
 
     public virtual bool Rooted { get; set; }
 
-    public virtual void Shout(string cue) { }
+    private Tongue? _tongue;
+    public virtual Tongue Tongue => _tongue ??= new();
+    public bool Voiced => _tongue != null;
+    public virtual bool Gab(string cue, Cuts cuts, int rank) => false;
+    public virtual bool Wear(uint outfit) => false;
 
     public double? Until { get; set; }
     public (Vector3 Axis, float Speed) Spin { get; set; }
@@ -167,6 +171,8 @@ internal class StoryEntity
         if (Body is { } body) FilmReel.Set(body, picture);
     }
 
+    public virtual void Dent(int stage) { }
+
     public virtual bool Visible
     {
         get => Valid && Body!.Visible;
@@ -231,7 +237,7 @@ internal class StoryEntity
     {
         if (!Valid || File == "") return null;
         uint hash = GameAssets.Hash(File[(File.LastIndexOfAny(['\\', '/']) + 1)..]);
-        if (assets.Resources.FirstOrDefault(e => e.Type == 21 && e.Hash == hash) is not { } mesh) return null;
+        if (assets.Resources.FirstOrDefault(e => e.Type == 21 && e.Hash == hash) is not { } mesh) return SceneFigure.Parted(Body!);
         return Skeleton(Body!) is { } bones ? SceneFigure.Over(assets, mesh, bones) : SceneFigure.Of(assets, mesh, Body);
     }
 
@@ -275,6 +281,16 @@ internal sealed class StoryHero(Func<SpiderMan?> hero) : StoryEntity
     public override Node3D? Body => Player;
     public override Node3D Hook => Player!.GetNode<Node3D>("Visual");
     public override Transform3D? HoldsAt => Player?.HoldsAt;
+
+    public override Tongue Tongue
+    {
+        get
+        {
+            var own = base.Tongue;
+            if (Player?.Sounds is { } sounds) sounds.Tongue = own;
+            return own;
+        }
+    }
 
     public override Transform3D Pose
     {
@@ -368,6 +384,11 @@ internal sealed class StoryMember : StoryEntity
     {
         if (Whole is not StoryCar { Valid: true } car) base.Paint(tint, alpha);
         else if (tint is { } colour) car.Ride.View.Coat(Name, new Color(colour.X, colour.Y, colour.Z));
+    }
+
+    public override void Dent(int stage)
+    {
+        if (Whole is StoryCar { Valid: true } car) car.Ride.View.Dent(Name, stage);
     }
     public override void Destroy() { }
 }

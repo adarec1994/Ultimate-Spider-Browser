@@ -56,12 +56,12 @@ public partial class CityWorld
         Tokens?.Bind(_hero);
     }
 
-    internal void Restart(Story.SavedGame? saved)
+    internal void Restart(Story.SavedGame? saved, bool roams = false)
     {
         if (Story == null || _hero == null) return;
         bool playing = Story.Playing;
         Story.KeepRoam();
-        Story.Roams = FreeRoam = false;
+        Story.Roams = FreeRoam = roams;
         Story.SetPlaying(false);
         _spiderSuit = HeroCostume.Default(false);
         _venomSuit = HeroCostume.Default(true);

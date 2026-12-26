@@ -11,8 +11,10 @@ using System.Linq;
 
 namespace SpiderBrowser.Story;
 
-internal sealed class StoryMate(Func<SpiderMan?> body) : StoryEntity
+internal sealed class StoryMate(int number, Func<SpiderMan?> body) : StoryEntity
 {
+    public readonly int Number = number;
+    public float Gather = -1f, Strayed;
     public SpiderMan? Mate => body() is { } found && GodotObject.IsInstanceValid(found) ? found : null;
     public override Node3D? Body => Mate;
     public override Vector3 Place
@@ -37,44 +39,68 @@ public partial class Story
         public (Transform3D Pose, bool Visible, Vector3 Tint, float Alpha)? Last, First;
     }
 
-    private readonly Dictionary<StoryEntity, Echoing> _told = [];
-    private readonly Dictionary<StorySound, (int Id, double Since)> _heardOf = [];
-    private StoryMate _mate = null!;
-    private byte[] _toldStage = [], _toldBoard = [];
-    private SceneStage? _toldScene;
-    private StoryFilm? _toldFilm;
+    private sealed class Telling
+    {
+        public readonly Dictionary<StoryEntity, Echoing> Told = [];
+        public readonly Dictionary<StorySound, (int Id, double Since)> HeardOf = [];
+        public byte[] Stage = [], Board = [];
+        public SceneStage? Scene;
+        public StoryFilm? Film;
+        public int Shares;
+    }
+
+    private readonly Dictionary<int, Telling> _tellings = [];
+    private readonly Dictionary<StoryEntity, int> _named = [];
+    private Telling _telling = new();
+    private readonly List<StoryMate> _mates = [];
     private string _filmName = "";
-    private int _shares, _ids;
+    private int _ids;
+
+    private void MeetMates()
+    {
+        _mates.RemoveAll(m => !m.Valid);
+        foreach (var ally in _city.Mates)
+            if (!_mates.Exists(m => m.Number == ally.Number)) _mates.Add(new StoryMate(ally.Number, () => _city.AllyOf(ally.Number) is { Shown: true } now ? now.Body : null) { Name = "MATE" });
+    }
 
     private int IdOf(StoryEntity? entity) => entity switch
     {
         null => Nobody,
         StoryHero => TheHero,
         StoryMember { Whole: var whole } => IdOf(whole),
-        _ => _told.GetValueOrDefault(entity)?.Id ?? Nobody
+        _ => _telling.Told.GetValueOrDefault(entity)?.Id ?? Nobody
     };
 
     private int _turns;
-    private bool Lends => (_turns & 1) == 1 && !Echoes && !Racing && _mate is { Valid: true };
+    private StoryMate? Lent => Echoes || Racing || _mates.Count == 0 || _turns % (_mates.Count + 1) is var turn && turn == 0 || !_mates[turn - 1].Valid ? null : _mates[turn - 1];
 
     private float Reach(Vector3 left, Vector3 right)
     {
         float apart = left.DistanceTo(right);
-        if (Echoes || Racing || _mate is not { Valid: true }) return apart;
-        Vector3 hero = _hero.Place, mate = _mate.Place;
-        if (Same(left)) return MathF.Min(apart, Swapped(left).DistanceTo(right));
-        return Same(right) ? MathF.Min(apart, Swapped(right).DistanceTo(left)) : apart;
+        if (Echoes || Racing || _mates.Count == 0) return apart;
+        var hero = _hero.Place;
+        bool from = Same(left), to = !from && Same(right);
+        if (!from && !to) return apart;
+        foreach (var mate in _mates)
+            if (mate.Valid) apart = MathF.Min(apart, from ? Swapped(left, mate.Place).DistanceTo(right) : Swapped(right, mate.Place).DistanceTo(left));
+        return apart;
 
         bool Same(Vector3 point) => MathF.Abs(point.X - hero.X) < 0.001f && MathF.Abs(point.Z - hero.Z) < 0.001f;
-        Vector3 Swapped(Vector3 point) => new(mate.X, point.Y + (MathF.Abs(point.Y - hero.Y) < 0.001f ? mate.Y - hero.Y : 0f), mate.Z);
+        Vector3 Swapped(Vector3 point, Vector3 mate) => new(mate.X, point.Y + (MathF.Abs(point.Y - hero.Y) < 0.001f ? mate.Y - hero.Y : 0f), mate.Z);
     }
 
     internal void Introduce()
     {
-        _told.Clear();
-        _heardOf.Clear();
-        (_toldStage, _toldBoard, _toldScene, _toldFilm) = ([], [], null, null);
+        _tellings.Clear();
+        _named.Clear();
+        _telling = new();
         if (_duel != null) SayDuel(_duel);
+    }
+
+    internal void Introduce(int number)
+    {
+        if (_tellings.Remove(number, out var old) && old == _telling) _telling = new();
+        if (_duel != null) SayDuel(_duel, number);
     }
 
     private static byte[] Bytes(Action<BinaryWriter> write)
@@ -85,10 +111,12 @@ public partial class Story
         return to.ToArray();
     }
 
-    internal void Depict(Frames frames, Vector3 eye)
+    internal void Depict(Frames frames, Ally ally)
     {
         if (Echoes || _city.Out is not { } news) return;
-        _shares++;
+        if (!_tellings.TryGetValue(ally.Number, out var telling)) _tellings[ally.Number] = telling = new();
+        _telling = telling;
+        telling.Shares++;
         byte[] stage = Bytes(to =>
         {
             string[] packs = [.. (_missions.Current is { } mission ? new[] { "PK_" + mission.Script.ToUpperInvariant() } : []).Concat(_packs)];
@@ -99,11 +127,11 @@ public partial class Story
             to.Write(Var("g_mission_status"));
             to.Write(Finished);
         });
-        if (!stage.AsSpan().SequenceEqual(_toldStage)) news.Add(News.Stage, to => to.Write(_toldStage = stage));
-        Depict(frames, news, eye);
-        if (_stage != _toldScene)
+        if (!stage.AsSpan().SequenceEqual(telling.Stage)) news.Add(News.Stage, to => to.Write(telling.Stage = stage));
+        Depict(frames, news);
+        if (_stage != telling.Scene)
         {
-            _toldScene = _stage;
+            telling.Scene = _stage;
             if (_stage is { Over: false } scene)
                 news.Add(News.Scene, to =>
                 {
@@ -114,24 +142,29 @@ public partial class Story
             else news.Add(News.SceneOver);
         }
         var film = _film is { Over: false } ? _film : null;
-        if (film != _toldFilm)
+        if (film != telling.Film)
         {
-            _toldFilm = film;
+            telling.Film = film;
             news.Add(News.Film, to => to.Write(film == null ? "" : _filmName));
         }
         Depict(news);
         byte[] board = Bytes(WriteBoard);
-        if (!board.AsSpan().SequenceEqual(_toldBoard)) news.Add(News.Board, to => to.Write(_toldBoard = board));
+        if (!board.AsSpan().SequenceEqual(telling.Board)) news.Add(News.Board, to => to.Write(telling.Board = board));
         WriteMeters(frames.Record(Meters));
         frames.Flush();
     }
 
-    private void Depict(Frames frames, Outbox news, Vector3 eye)
+    private void Depict(Frames frames, Outbox news)
     {
+        var (known, shares) = (_telling.Told, _telling.Shares);
         foreach (var entity in _entities)
         {
             if (!entity.Valid || entity is { File: "", Spec: null }) continue;
-            if (!_told.TryGetValue(entity, out var told)) _told[entity] = told = new Echoing { Id = ++_ids % 60000 + 1 };
+            if (!known.TryGetValue(entity, out var told))
+            {
+                if (!_named.TryGetValue(entity, out int id)) _named[entity] = id = ++_ids % 60000 + 1;
+                known[entity] = told = new Echoing { Id = id };
+            }
             if (entity is StoryPerson person)
             {
                 if (told.Named || !(_city.Life?.Shares(person.Person) ?? false)) continue;
@@ -158,8 +191,8 @@ public partial class Story
                 Name(entity.Standing ? (byte)3 : (byte)0, 0);
             }
             bool same = told.Last is { } last && Same(last, now);
-            if (same && _shares - told.Sent < Refresh) continue;
-            (told.Last, told.Sent) = (now, _shares + (same ? told.Id % 7 : 0));
+            if (same && shares - told.Sent < Refresh) continue;
+            (told.Last, told.Sent) = (now, shares + (same ? told.Id % 7 : 0));
             var to = frames.Record(Thing);
             to.Write((ushort)told.Id);
             new ThingGlimpse { At = now.GlobalTransform.Origin, Pose = now.GlobalTransform, Visible = now.Visible, Tint = new Color(now.Tint.X, now.Tint.Y, now.Tint.Z, now.Alpha) }.Write(to);
@@ -174,9 +207,10 @@ public partial class Story
                 to.Write((ushort)tag);
             });
         }
-        foreach (var (entity, told) in _told.Where(t => !t.Key.Valid || !_entities.Contains(t.Key)).ToArray())
+        foreach (var gone in _named.Keys.Where(e => !e.Valid && !_tellings.Values.Any(t => t.Told.ContainsKey(e))).ToArray()) _named.Remove(gone);
+        foreach (var (entity, told) in known.Where(t => !t.Key.Valid || !_entities.Contains(t.Key)).ToArray())
         {
-            _told.Remove(entity);
+            known.Remove(entity);
             if (told.Named) news.Add(News.Lost, to => to.Write((ushort)told.Id));
         }
     }
@@ -186,10 +220,11 @@ public partial class Story
 
     private void Depict(Outbox news)
     {
+        var (heard, shares) = (_telling.HeardOf, _telling.Shares);
         foreach (var sound in _sounds)
         {
-            if (!sound.Wanted || sound.Over || _heardOf.ContainsKey(sound) || sound.Entity != null && sound.Entity is not StoryHero && IdOf(sound.Entity) == Nobody && sound.Entity.Valid && sound.Entity is not StoryMember && _shares % 10 != 0) continue;
-            _heardOf[sound] = (++_ids, _now);
+            if (!sound.Wanted || sound.Over || heard.ContainsKey(sound) || sound.Entity != null && sound.Entity is not StoryHero && IdOf(sound.Entity) == Nobody && sound.Entity.Valid && sound.Entity is not StoryMember && shares % 10 != 0) continue;
+            heard[sound] = (++_ids, _now);
             int id = _ids;
             var place = sound.Entity?.Place ?? sound.Place;
             news.Add(News.Sound, to =>
@@ -203,11 +238,11 @@ public partial class Story
                 if (place is { } at) to.Point(at);
             });
         }
-        foreach (var (sound, (id, since)) in _heardOf.ToArray())
+        foreach (var (sound, (id, since)) in heard.ToArray())
         {
             bool gone = sound.Over || !_sounds.Contains(sound);
             if (!gone && sound.Fade <= 0f) continue;
-            _heardOf.Remove(sound);
+            heard.Remove(sound);
             float length = sound.Clip?.Loading is { IsCompletedSuccessfully: true, Result: { } wave } ? (float)wave.GetLength() : 0f;
             if (gone && !sound.Music && length > 0f && _now - since > length - 0.4f) continue;
             news.Add(News.Hush, to =>
@@ -261,7 +296,7 @@ public partial class Story
 
     internal void Wounded(int id, float lost)
     {
-        if (lost > 0f && _told.FirstOrDefault(t => t.Value.Id == id).Key is StoryWard { Valid: true } thing) thing.Ward.Suffer(Math.Min(lost, 1000f));
+        if (lost > 0f && _named.FirstOrDefault(t => t.Value == id).Key is StoryWard { Valid: true } thing) thing.Ward.Suffer(Math.Min(lost, 1000f));
     }
 
     internal void Pushed(byte what)

@@ -53,7 +53,7 @@ public partial class CityLife
         {
             if ((_people.Find(p => !p.Active && !p.Scripted) ?? _people.Where(p => !p.Scripted && p.Fight.Finished && !p.InsideCar).MaxBy(p => Flat(p.Position - _eye))) is not { } spare) return null;
             spare.Remove();
-            if (_described.Remove(spare.Tag)) Parts(spare.Tag);
+            if (Unlearn(spare.Tag)) Parts(spare.Tag);
             spare.Body.Root.QueueFree();
             _people.Remove(spare);
         }
@@ -108,7 +108,7 @@ public partial class CityLife
 
     internal void Dismiss(CarPerson person)
     {
-        if (_described.Remove(person.Tag)) Parts(person.Tag);
+        if (Unlearn(person.Tag)) Parts(person.Tag);
         person.Remove();
         _people.Remove(person);
         _strolls.Remove(person.Fight);
@@ -153,7 +153,7 @@ public partial class CityLife
                 if (person.Through.Count > 0) _ray.Exclude = person.Through;
                 Aims(person);
                 person.Advance(dt * person.Pace);
-                _aside = false;
+                _aside = 0;
                 if (person.Through.Count > 0) _ray.Exclude = [];
                 Dine(person, dt * person.Pace);
                 if (person.Scripted)

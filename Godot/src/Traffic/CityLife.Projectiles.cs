@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,7 +22,8 @@ public partial class CityLife
         public Vector3 Place, Speed, Goal;
         public Vector3 Stray { get; init; }
         public float Time, Life;
-        public bool Gone, Aside;
+        public bool Gone;
+        public int Aside;
         public int Tag { get; init; }
     }
 
@@ -40,6 +42,7 @@ public partial class CityLife
         var look = Seen(thrower.Body, what.Look, arm.Name);
         AddChild(look);
         look.GlobalPosition = GameSpace.ToGodot(from);
+        Hum(look, thrower.Body, arm);
         var shot = new Shot
         {
             Arm = arm, By = thrower, Attack = attack, Look = look, Target = thrower.Quarry as CarPerson ?? Meant(thrower), Place = from, Speed = what.Aim(from, goal), Goal = goal, Stray = stray,
@@ -85,6 +88,14 @@ public partial class CityLife
         return root;
     }
 
+    private void Hum(Node3D look, PersonModel body, Arm arm)
+    {
+        if (FightBank(body, arm).Pick(GameAssets.Hash("GRENADE_LOOP"), _random) is not { } sound) return;
+        var speaker = new Speaker { Name = "Hum", Gain = _gain };
+        look.AddChild(speaker);
+        speaker.Play(sound.Wave, sound.Tone, sound.Pitch);
+    }
+
     private static void Turn(Shot shot)
     {
         shot.Look.GlobalPosition = GameSpace.ToGodot(shot.Place);
@@ -98,7 +109,7 @@ public partial class CityLife
         {
             var shot = _shots[i];
             if (!shot.Gone) Fly(shot, dt);
-            _aside = false;
+            _aside = 0;
             if (!shot.Gone) continue;
             shot.Look.QueueFree();
             _shots.RemoveAt(i);
@@ -108,7 +119,7 @@ public partial class CityLife
     private void Fly(Shot shot, float dt)
     {
         var what = shot.What;
-        _aside = shot.Aside && _theirs != null;
+        _aside = Array.IndexOf(Sides, shot.Aside) >= 0 ? shot.Aside : 0;
         shot.Time += dt;
         Foe? meant = shot.Target is { } marked ? marked.Active ? Seen(marked) : null : Him is { Down: false } ? HeroFoe : null;
         Vector3? hips = meant?.Position;
@@ -168,8 +179,8 @@ public partial class CityLife
             return points[0].DistanceTo(points[1]) <= wide + Thick;
         }
         Vector3 spot;
-        bool aside = _aside;
-        foreach (bool side in Sides)
+        int aside = _aside;
+        foreach (int side in Sides)
         {
             _aside = side;
             if (_hero is { } he && Him is { Down: false } && Teams.Hostile(shot.By.Fight.Team, HeroTeam) && Runs(he, 0.45f, out spot))

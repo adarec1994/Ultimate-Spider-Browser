@@ -11,14 +11,15 @@ namespace SpiderBrowser.Models;
 public partial class TokenGame
 {
     private const float Settles = 12f, SameGate = 3f, Beside = 6f;
-    private int _mateGate, _duel = -1;
+    private int _duel = -1;
+    private readonly Dictionary<int, int> _mateGates = [];
     private bool _told, _go;
     private float _waits;
-    private bool? _champion;
+    private int? _champion;
 
     internal bool Duelling => _duel >= 0;
     internal Vector3? DuelGate => Duelling && _race is { } race ? race.Gates[Math.Min(_gate, race.Gates.Length - 1)].Center : null;
-    public int MateGate => _mateGate;
+    public int MateGate => _mateGates.Values.DefaultIfEmpty(0).Max();
 
     internal Course? CourseFrom(Vector3 gate, bool storm) =>
         (storm ? _storm : _tricks).Values.Where(c => c.Gates[0].Center.DistanceTo(gate) <= SameGate).MinBy(c => c.Gates[0].Center.DistanceTo(gate));
@@ -33,18 +34,16 @@ public partial class TokenGame
         return Math.Clamp((gate + part) / race.Gates.Length, 0f, 1f);
     }
 
-    private float Racer(Course race, int who)
-    {
-        if (_shared?.Partner is not { Shown: true } ally) return (float)_gate / race.Gates.Length;
-        return who == 0 ? Along(race, _gate, Center) : Along(race, _mateGate, ally.Place);
-    }
+    private float Racer(Course race) => _shared?.PartnerShown == true ? Along(race, _gate, Center) : (float)_gate / race.Gates.Length;
 
-    internal void MatePassed(int run, int gate)
+    private (HeroRole Role, float At)[] Racers(Course race) => _shared == null ? [] : [.. _shared.Others.Select(a => (a.Role, Along(race, _mateGates.GetValueOrDefault(a.Number), a.Place)))];
+
+    internal void MatePassed(int who, int run, int gate)
     {
         if (_race is not { } race || _result || run != _races % 250) return;
-        _mateGate = Math.Clamp(gate, _mateGate, race.Gates.Length);
-        if (_mateGate < race.Gates.Length) return;
-        _champion = true;
+        int now = _mateGates[who] = Math.Clamp(gate, _mateGates.GetValueOrDefault(who), race.Gates.Length);
+        if (now < race.Gates.Length) return;
+        _champion = who;
         Finish(true);
     }
 
@@ -65,7 +64,8 @@ public partial class TokenGame
         {
             ClearMarkers();
             (_near, _tracked) = (null, null);
-            (_race, _duel, _gate, _mateGate, _go, _waits) = (race, run, 0, 0, false, Settles);
+            (_race, _duel, _gate, _go, _waits) = (race, run, 0, false, Settles);
+            _mateGates.Clear();
             (_result, _jumped, _countdown, _elapsed) = (false, false, 0f, 0f);
             if (_hero.GlobalPosition.DistanceTo(race.Spawn) > Beside) _hero.RaceStart(race.Spawn + (race.Gates[0].Center - race.Spawn).Cross(Vector3.Up).Normalized() * 1.5f, race.Gates[0].Center);
             _hero.RaceLocked = true;

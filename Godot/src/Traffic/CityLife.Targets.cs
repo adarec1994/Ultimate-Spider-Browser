@@ -6,13 +6,13 @@ namespace SpiderBrowser.Traffic;
 
 public partial class CityLife
 {
-    private readonly (Brawler? Holder, float Far)[] _ringed = new (Brawler?, float)[8], _ringedAside = new (Brawler?, float)[8];
+    private readonly (Brawler? Holder, float Far)[] _ringed = new (Brawler?, float)[8];
 
     (Brawler? Holder, float Far)[] IBrawlWorld.Ring
     {
         get
         {
-            var ring = _aside ? _ringedAside : _ringed;
+            var ring = FlankOf(_aside)?.Ringed ?? _ringed;
             for (int i = 0; i < ring.Length; ++i)
                 if (ring[i].Holder is { } holder && (Whose(holder) is not { Active: true } person || person.Aside != _aside)) ring[i] = default;
             return ring;

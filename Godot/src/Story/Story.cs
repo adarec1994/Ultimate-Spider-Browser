@@ -65,11 +65,11 @@ public partial class Story : Node3D
         story._machine = new ScriptMachine(new ScriptVariables(shared.ReadBytes(1 << 20)), new ScriptVariables(saved.ReadBytes(1 << 20)));
         story._machine.Fixture = (_, name) => name == "CONTROLLER_1" ? story._controller : null;
         story._hero = new StoryHero(() => city.ActiveHero) { Name = "HERO" };
-        story._mate = new StoryMate(() => city.Mate) { Name = "MATE" };
+        story._hero.Tongue.Team = () => GameAssets.Hash(city.IsVenom ? "VENOM" : "SPIDERMAN");
         story.Lead = story._hero;
         story._hoods = Neighborhoods.Load(assets);
         story._missions = new Missions(story);
-        story._missions.Ended += _ => story.KeepRoam();
+        story._missions.Ended += _ => story.Changed();
         story.AddWorld();
         story.AddThings();
         story.AddTexts();
@@ -154,6 +154,7 @@ public partial class Story : Node3D
             Soak();
         }
         _turns++;
+        MeetMates();
         _machine.Advance(step);
         AdvanceDuel();
         KeepTogether(step);
@@ -163,6 +164,7 @@ public partial class Story : Node3D
         AdvanceCredits(step);
         if (!held) Interact(step);
         Hear(step);
+        KeepUp(step);
     }
 
     private void Watch()
@@ -171,7 +173,7 @@ public partial class Story : Node3D
         {
             var trigger = _triggers[i];
             if (trigger.Gone || !trigger.Active) continue;
-            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(Racing ? _hero : _mate).Prepend(_hero).Distinct() : Racing ? [_hero] : [_hero, _mate];
+            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(_hero).Concat(Racing ? [] : _mates) : Racing ? [_hero] : [_hero, .. _mates];
             bool? enters = null;
             if (trigger.Again)
             {
@@ -183,13 +185,13 @@ public partial class Story : Node3D
                     if (inside == trigger.Inside.Contains(one)) continue;
                     if (inside) trigger.Inside.Add(one);
                     else trigger.Inside.Remove(one);
-                    (trigger.Last, enters) = (one == _mate ? _hero : one, inside);
+                    (trigger.Last, enters) = (one is StoryMate ? _hero : one, inside);
                     break;
                 }
             }
             else if (who.FirstOrDefault(e => e.Valid && trigger.Holds(e.Place)) is { } first)
             {
-                trigger.Last = first == _mate ? _hero : first;
+                trigger.Last = first is StoryMate ? _hero : first;
                 if (trigger.Inside.Count == 0) enters = trigger.Inside.Add(first);
             }
             else if (trigger.Inside.Count > 0)

@@ -117,12 +117,12 @@ public partial class CityWorld
                 float begin = lods[i].Begin * DetailScale, end = i + 1 < lods.Length ? lods[i + 1].Begin * DetailScale : PropRange;
                 if (begin >= PropRange) break;
                 var batch = new WorldBatch((int)Detail);
-                piece.Pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)), piece.Mount);
+                piece.Pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)));
                 foreach (var mesh in batch.Finish(model))
                 {
-                    var view = new MeshInstance3D { Name = model, Mesh = mesh };
+                    var view = new MeshInstance3D { Name = model, Mesh = mesh, Transform = piece.Mount };
                     if (lods.Length > 1 && Detail != LodMode.FullDetail) (view.VisibilityRangeBegin, view.VisibilityRangeEnd) = (begin, end);
-                    view.SetMeta(GameAssets.BoneKey, bone);
+                    view.SetMeta(GameAssets.BoneKey, piece.Member > 0 ? piece.Member - 1 : bone);
                     node.SetMeta(GameAssets.ModelKey, model);
                     node.AddChild(view, true);
                 }

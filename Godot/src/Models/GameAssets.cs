@@ -181,11 +181,15 @@ internal sealed class GameAssets
         return frame;
     }
 
-    private ArrayMesh Shape(PcmReader pcm, GameEntry entry, int[]? parts)
+    private ArrayMesh Shape(PcmReader pcm, GameEntry entry, int[]? parts) => Shape(entry, parts, () => pcm);
+
+    internal ArrayMesh Shape(GameEntry entry, int[] parts) => Shape(entry, parts, () => new PcmReader(entry, this, shown: parts));
+
+    private ArrayMesh Shape(GameEntry entry, int[]? parts, Func<PcmReader> read)
     {
         string key = parts == null ? entry.Path : $"{entry.Path}#{string.Join(',', parts)}";
         if (_meshes.TryGetValue(key, out var weak) && weak.TryGetTarget(out var known) && GodotObject.IsInstanceValid(known)) return known;
-        var mesh = pcm.ReadMesh();
+        var mesh = read().ReadMesh();
         _meshes[key] = new(mesh);
         return mesh;
     }

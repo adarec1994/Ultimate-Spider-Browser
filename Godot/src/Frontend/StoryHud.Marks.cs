@@ -296,7 +296,6 @@ public partial class StoryHud
                 float grow = ((ring % 4) switch { 0 => 0.5f, 1 => 0.83f, 2 => 1.16f, _ => 1.5f }) * zoom;
                 items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
             }
-            var mate = _hud._city.Partner is { Shown: true } ally ? ally : null;
             bool sable = _hud._city.Role == Player.HeroRole.Sable;
             Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : Marks[0], 0);
             var marked = _hud._story.Trackers.Where(t => t is { Gone: false, Mapped: true, Target.Valid: true }).Select(t => (t.Target.Place, t.Icon, t.Ring))
@@ -306,14 +305,15 @@ public partial class StoryHud
             for (int i = marked.Length - 1; i >= 0; --i)
                 if (i < Most || marked[i].Item1.DistanceTo(here) <= Near)
                     Mark("map_icon_others", marked[i].Item1, Marks[Math.Clamp(marked[i].Item2, 0, Marks.Length - 1)], marked[i].Item3);
-            if (mate == null) return;
-            var (spot, up) = Spot(GameSpace.ToGodot(mate.Place), here, low, sin, cos);
-            spot = middle + spot * zoom;
-            var top = spot - new Vector2(0f, up * zoom);
-            var line = CombatHud.Tint(mate.Role);
-            DrawLine(spot, top, Colors.Black, 3f * zoom);
-            DrawLine(spot, top, line, zoom);
-            _hud._hud.Head(this, new Transform2D(0f, top), mate.Role, Vector2.Zero, MapHead * zoom);
+            foreach (var mate in _hud._city.Others)
+            {
+                var (spot, up) = Spot(GameSpace.ToGodot(mate.Place), here, low, sin, cos);
+                spot = middle + spot * zoom;
+                var top = spot - new Vector2(0f, up * zoom);
+                DrawLine(spot, top, Colors.Black, 3f * zoom);
+                DrawLine(spot, top, CombatHud.Tint(mate.Role), zoom);
+                _hud._hud.Head(this, new Transform2D(0f, top), mate.Role, Vector2.Zero, MapHead * zoom);
+            }
         }
     }
 

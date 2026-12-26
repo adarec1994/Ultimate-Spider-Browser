@@ -45,6 +45,8 @@ public partial class Story
         person.Rammed = (ride, speed) => Collides(CarOf(ride) ?? new StoryCar { Name = "", File = "", Ride = ride, Life = life }, made, speed);
         Label(made, entity);
         made.Fight.Team = person.Body.Moves.Team;
+        made.Tongue.Team = () => GameAssets.Hash(person.Fight.Team);
+        made.Tongue.Respects.UnionWith(person.Body.Moves.Respects);
         Run(made, person.Body.Moves.Machine);
         made.Script = MoveSet.Named(_assets, home, 15, file) is { } script ? Role(owner, home, script) : null;
         Equip(made, owner);

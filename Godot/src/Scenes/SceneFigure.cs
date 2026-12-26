@@ -12,7 +12,7 @@ namespace SpiderBrowser.Scenes;
 internal sealed class SceneFigure
 {
     private readonly SymbioteChain?[] _chains = [];
-    private readonly Node3D?[] _pieces = [];
+    private readonly Node3D[][] _pieces = [];
     private readonly bool _stiff;
     private readonly int _root;
 
@@ -39,26 +39,32 @@ internal sealed class SceneFigure
         _chains = [.. SymbioteChain.Names.Select(n => bones.GetNodeOrNull<SymbioteChain>(n))];
     }
 
-    private SceneFigure(Node3D? body, (int Bone, Node3D? Piece)[] pieces)
+    private SceneFigure(Node3D? body, (int Bone, Node3D[] Pieces)[] pieces)
     {
         Body = body;
         Logical = [0, .. pieces.Select(p => p.Bone)];
         Parents = [.. Logical.Select(_ => -1)];
-        _pieces = [null, .. pieces.Select(p => p.Piece)];
+        _pieces = [[], .. pieces.Select(p => p.Pieces)];
         Bind = new float[Logical.Length * 16];
         for (int i = 0; i < Bind.Length; i += 16) (Bind[i], Bind[i + 5], Bind[i + 10], Bind[i + 15]) = (1f, 1f, 1f, 1f);
     }
 
-    private SceneFigure(IEnumerable<int> bones, Skeleton3D frame) : this(frame, [.. bones.Select(b => (b, (Node3D?)null))]) => _stiff = true;
+    private SceneFigure(IEnumerable<int> bones, Skeleton3D frame) : this(frame, [.. bones.Select(b => (b, Array.Empty<Node3D>()))]) => _stiff = true;
 
     public static SceneFigure Spot() => new(null, []);
 
     public static SceneFigure? Of(GameAssets assets, GameEntry mesh, Node3D? live = null)
     {
         var pieces = Traffic.CarModel.Pieces(assets, mesh);
-        if (pieces.Count == 0) return null;
+        if (pieces.Count == 0) return live == null ? null : Parted(live);
         var body = live ?? assets.Whole(mesh);
-        return new SceneFigure(body, [.. pieces.Select(p => (p.Id - 1, body.GetNodeOrNull<Node3D>(p.Name)))]);
+        return new SceneFigure(body, [.. pieces.Select(p => (p.Id - 1, body.GetNodeOrNull<Node3D>(p.Name) is { } piece ? new[] { piece } : []))]);
+    }
+
+    public static SceneFigure? Parted(Node3D live)
+    {
+        var parts = live.GetChildren().OfType<Node3D>().Where(c => c.HasMeta(GameAssets.BoneKey)).GroupBy(c => c.GetMeta(GameAssets.BoneKey).AsInt32()).OrderBy(g => g.Key).ToArray();
+        return parts.Length < 2 ? null : new SceneFigure(live, [.. parts.Select(g => (g.Key, g.ToArray()))]);
     }
 
     public static GameEntry? Mesh(GameAssets assets, GameEntry entity, byte[] data)
@@ -80,9 +86,11 @@ internal sealed class SceneFigure
     public static SceneFigure? Of(GameAssets assets, GameEntry pack, GameEntry mesh, byte[]? entity, uint costume, int seed)
     {
         if (assets.Find(mesh, 2, mesh.Hash) is not { } skeleton) return null;
-        var outfit = entity == null ? null : Outfit(entity, costume);
+        var wardrobe = entity == null ? null : Wardrobe.Read(entity, assets.Mount.HashNames);
+        var random = new Random(seed);
+        var outfit = wardrobe?.Named(costume) ?? wardrobe?.Outfits[random.Next(wardrobe.Outfits.Count)];
         if (assets.Puppet(mesh, outfit?.Parts, out var logical, out var bind) is not { } bones) return null;
-        Dress(assets, pack, mesh, bones.GetNode<MeshInstance3D>("Geometry"), outfit, new Random(seed));
+        Wardrobe.Dress(bones.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, mesh), outfit, Wardrobe.Number(random));
         return new SceneFigure(bones, logical, bind, skeleton.ReadBytes(16 << 20));
     }
 
@@ -94,48 +102,6 @@ internal sealed class SceneFigure
         if (bind.Length != live.GetBoneCount()) return null;
         CharacterRig.Create(assets, mesh, bind, out var logical, out _).Free();
         return new SceneFigure(live, logical, bind, skeleton.ReadBytes(16 << 20));
-    }
-
-    private static (int[] Parts, byte[] Frames)? Outfit(byte[] entity, uint costume)
-    {
-        uint first = GameAssets.Hash("__default");
-        int at = 0;
-        while (at + 16 <= entity.Length && (BitConverter.ToUInt32(entity, at) != first || BitConverter.ToUInt16(entity, at + 6) != 0x7FFF)) at += 4;
-        int heads = at;
-        while (at + 16 <= entity.Length && BitConverter.ToUInt16(entity, at + 6) == 0x7FFF) at += 16;
-        (int[], byte[])? found = null;
-        for (int head = heads, end = at; head < end; head += 16)
-        {
-            int count = BitConverter.ToUInt16(entity, head + 4), room = count > 4 ? count + 7 & ~7 : count + 3 & ~3;
-            if (at + 2 * room > entity.Length) return found;
-            bool wanted = BitConverter.ToUInt32(entity, head) == costume;
-            if (wanted || head == heads) found = ([.. entity[at..(at + count)].Select(b => b & 0x7F)], entity[(at + room)..(at + room + count)]);
-            if (wanted) return found;
-            at += 2 * room;
-        }
-        return found;
-    }
-
-    private static void Dress(GameAssets assets, GameEntry pack, GameEntry mesh, MeshInstance3D geometry, (int[] Parts, byte[] Frames)? outfit, Random random)
-    {
-        var parts = geometry.Mesh.GetMeta(PcmReader.PartsKey).AsInt32Array();
-        int open = random.Next(256);
-        foreach (var list in pack.Children.Where(e => e.Type == 8))
-        {
-            var looks = Encoding.ASCII.GetString(list.ReadPrefix(4096)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(name => assets.ResolveTexture(mesh, name)).OfType<Texture2D>().ToArray();
-            if (looks.Length < 2) continue;
-            for (int i = 0; i < parts.Length; ++i)
-            {
-                if (geometry.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial source || source.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D now ||
-                    now.ResourceName != looks[0].ResourceName) continue;
-                int slot = outfit is { } worn ? Array.IndexOf(worn.Parts, parts[i]) : -1;
-                int frame = slot >= 0 && outfit!.Value.Frames[slot] is not 255 and var chosen ? chosen : outfit == null ? 0 : open;
-                var material = (ShaderMaterial)source.Duplicate();
-                material.SetShaderParameter("diffuse", looks[frame % looks.Length]);
-                geometry.SetSurfaceOverrideMaterial(i, material);
-            }
-        }
     }
 
     private static (Vector3 Place, Quaternion Turn) Bone(BodyKeys keys, int bone, in Between at)
@@ -177,10 +143,10 @@ internal sealed class SceneFigure
         {
             Body.GlobalTransform = From * new Transform3D(new Basis(facing.Normalized()), middle);
             for (int i = 1; i < _pieces.Length; ++i)
-                if (_pieces[i] is { } piece)
+                if (_pieces[i].Length > 0)
                 {
                     var (place, turn) = Bone(keys, i, at);
-                    piece.GlobalTransform = From * new Transform3D(new Basis(turn.Normalized()), place);
+                    foreach (var piece in _pieces[i]) piece.GlobalTransform = From * new Transform3D(new Basis(turn.Normalized()), place);
                 }
             return;
         }

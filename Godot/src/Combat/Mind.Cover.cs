@@ -76,10 +76,10 @@ internal sealed partial class Mind
         public override Word Advance(float dt)
         {
             if (Mind._nook is not { Stands: true } nook) return Word.Failure;
-            if (Body.Go(nook.Place, Stroll, 1f, dt)) return Word.Success;
+            if (Body.Go(nook.Place, Stroll, 1f, dt) && !Body.Astray) return Word.Success;
             _stuck = Body.Position.DistanceTo(_last) < 0.2f * dt ? _stuck + dt : 0f;
             _last = Body.Position;
-            if (_stuck <= 1.5f) return Word.Stay;
+            if (_stuck <= 1.5f && !Body.Astray) return Word.Stay;
             Mind.Uncover();
             return Word.Failure;
         }

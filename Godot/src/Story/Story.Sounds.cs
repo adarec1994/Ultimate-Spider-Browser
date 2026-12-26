@@ -29,7 +29,6 @@ internal sealed class StorySound
 public partial class Story
 {
     private readonly List<StorySound> _sounds = [];
-    private readonly Dictionary<StoryEntity, (StorySound Sound, float Rank)> _voices = [];
     private readonly HashSet<string> _silent = new(StringComparer.OrdinalIgnoreCase);
     private SoundBanks _banks = null!;
 
@@ -60,31 +59,49 @@ public partial class Story
         sound.Player = null;
     }
 
-    private StorySound? Say(StoryEntity? who, string name, float rank)
+    private sealed class Speech(Story story, StoryEntity who, Func<string?> line) : ILine
     {
-        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return null;
-        if (_voices.TryGetValue(who, out var now) && now.Sound.Status is 1 or 2)
+        private StorySound? _sound;
+        public bool Speaks => _sound is { Status: 1 or 2 };
+
+        public bool Begin()
         {
-            if (rank < now.Rank) return null;
-            Stop(now.Sound);
+            if (line() is not { } name) return false;
+            _sound = story.Sound(name, null);
+            _sound.Entity = who;
+            story.Start(_sound, 0f);
+            return Speaks;
         }
-        var said = Sound(name, null);
-        said.Entity = who;
-        Start(said, 0f);
-        _voices[who] = (said, rank);
-        return said;
+
+        public void Stop()
+        {
+            if (_sound != null) Story.Stop(_sound);
+        }
     }
 
-    private StorySound? SayAny(StoryEntity? who, string cue, float rank)
+    private bool Speaks(StoryEntity? who, string kind, string what, Cuts cuts, int rank)
     {
-        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return null;
-        if (who.Groups(_assets)?.Find(cue)?.Pick((float)_random.NextDouble()) is { } choice)
-            return Say(who, _assets.Mount.HashNames.GetValueOrDefault(choice.Sample, _banks.Lent(choice.Sample)), rank);
-        who.Shout(cue);
-        return null;
+        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return false;
+        string Named(uint sample) => _assets.Mount.HashNames.GetValueOrDefault(sample, _banks.Lent(sample));
+        switch (kind)
+        {
+            case "file": return who.Tongue.Ask(new Speech(this, who, () => what), cuts, rank);
+            case "gab" when who != _hero: return who.Gab(what, cuts, rank);
+            case "gab": return who.Tongue.Ask(new Speech(this, who, () => Quip(what) is { } line ? Named(line) : null), cuts, rank);
+            default:
+                return who.Groups(_assets)?.Find(what) is { } group && who.Tongue.Ask(new Speech(this, who, () => group.Pick((float)_random.NextDouble()) is { } choice ? Named(choice.Sample) : null), cuts, rank);
+        }
     }
 
-    private bool Speaking(StoryEntity? who) => who != null && _voices.TryGetValue(who, out var now) && now.Sound.Status is 1 or 2;
+    private uint? Quip(string cue)
+    {
+        if (_hero.Player is not { } player) return null;
+        var role = HeroRole.Of(player);
+        if (role == HeroRole.Spider) return _city.Life?.Lines?.Choose("SPI", cue);
+        bool Has(string word) => cue.Contains(word, StringComparison.OrdinalIgnoreCase);
+        if (role.Kit == null || (Has("DODGE") ? "dodge_remark" : Has("SPIDEY") || Has("ENTER") ? "hint_sparkingoff" : null) is not { } group) return null;
+        return _hero.Groups(_assets)?.Find(group)?.Pick((float)_random.NextDouble())?.Sample;
+    }
 
     private void AddSounds()
     {
@@ -117,49 +134,38 @@ public partial class Story
         {
             foreach (var sound in _sounds) Stop(sound);
         });
-        add("shut_up_all_ai_voice_boxes()", _ =>
-        {
-            foreach (var (sound, _) in _voices.Values) Stop(sound);
-        });
-
+        add("shut_up_all_ai_voice_boxes()", _ => { });
         foreach (string kind in new[] { "file", "sound_group", "gab" })
         {
-            bool one = kind == "file";
-            add($"entity.ai_say_{kind}(str,num,num)", c =>
+            bool Says(ScriptCall c, StoryEntity? who)
             {
-                var who = c.Thing<StoryEntity>();
-                string name = c.Text();
-                c.Number();
-                float rank = c.Number();
-                c.Return((one ? Say(who, name, rank) : SayAny(who, name, rank)) != null);
-            });
+                string what = c.Text();
+                var cuts = (Cuts)Math.Clamp(c.Whole(), 0, 2);
+                return Speaks(who, kind, what, cuts, c.Whole());
+            }
+            add($"entity.ai_say_{kind}(str,num,num)", c => c.Return(Says(c, c.Thing<StoryEntity>())));
             _library.Wait($"entity.ai_wait_say_{kind}(str,num,num)", c =>
             {
                 var who = c.Thing<StoryEntity>();
-                string name = c.Text();
-                c.Number();
-                float rank = c.Number();
                 if (c.First)
                 {
-                    c.Memory = one ? Say(who, name, rank) : SayAny(who, name, rank);
-                    return false;
+                    c.Memory = Says(c, who);
+                    if (who is { Valid: true }) return false;
                 }
-                if (c.Memory is not StorySound said)
-                {
-                    c.Return(false);
-                    return true;
-                }
-                if (said.Status is 1 or 2 && who is { Valid: true }) return false;
-                c.Return(true);
+                else if (who is { Valid: true, Tongue.Busy: true }) return false;
+                c.Return(c.Memory is true);
                 return true;
             });
         }
-        add("entity.ai_is_speaking()", c => c.Return(Speaking(c.Thing<StoryEntity>())));
-        add("entity.ai_shut_up()", c =>
+        add("entity.ai_is_speaking()", c => c.Return(c.Thing<StoryEntity>() is { Valid: true, Tongue.Busy: true }));
+        add("entity.ai_shut_up()", c => c.Thing<StoryEntity>()?.Tongue.Hush());
+        add("entity.ai_voice_box_set_team_respect(string_hash,num)", c =>
         {
-            if (c.Thing<StoryEntity>() is { } who && _voices.Remove(who, out var now)) Stop(now.Sound);
+            var who = c.Thing<StoryEntity>();
+            uint team = (uint)c.Raw();
+            if (c.Flag()) who?.Tongue.Respects.Add(team);
+            else who?.Tongue.Respects.Remove(team);
         });
-        add("entity.ai_voice_box_set_team_respect(string_hash,num)", _ => { });
     }
 
     private void Silence(ScriptModule module)
@@ -225,6 +231,9 @@ public partial class Story
             }
         }
         _sounds.RemoveAll(s => s.Over && s.Owner == null);
+        _hero.Tongue.Advance();
+        foreach (var entity in _entities)
+            if (entity is { Voiced: true, Valid: true } && entity != _hero) entity.Tongue.Advance();
         Mixer.Hush(_stage is { Speaks: true } || _sounds.Exists(s => s is { Kind: "SCENE" or "MOVIE", Status: 2 }), _sounds.Exists(s => s is { Kind: "CINEMATIC", Status: 2 }));
     }
 }

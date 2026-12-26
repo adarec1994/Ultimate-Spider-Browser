@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Models;
 using SpiderBrowser.Physics;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,7 +66,8 @@ internal interface IBrawlWorld
     bool Arrests(Brawler who);
     void Subdued(Brawler who);
     void Dropped(Brawler who);
-    void Says(Brawler who, string cue);
+    void Says(Brawler who, string cue, Cuts cuts = Cuts.In, int rank = Tongue.Low);
+    void Cries(Brawler who, string group, Cuts cuts, int rank);
     void Daunts(Brawler who, Fright what, float share);
     Foe? Runaway(Brawler who, float within);
     bool MayScold(Brawler who);
@@ -371,13 +373,13 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         if (falls == "" && blow is { ByHero: true, Count: not 0, By.With: <= 2 }) world.Jolts();
         if ((into != null ? moves.Limp(into) : moves.Falls.GetValueOrDefault(GameAssets.Hash(reaction))) is { } fall)
         {
-            world.Says(this, "THUG_TDMG");
+            Mind?.Say("THUG_TDMG");
             GoLimp(fall, blow.Way, blow.Push);
             return;
         }
         var way = Level(blow.Way);
         if (!way.IsZeroApprox()) Forward = -way.Normalized();
-        world.Says(this, "THUG_TDMG");
+        Mind?.Say("THUG_TDMG");
         _next = null;
         if (answer != null)
         {
@@ -508,7 +510,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         var stages = moves.Kind("unconscious");
         Play(lying ? stages.ElementAtOrDefault(1) : stages.FirstOrDefault(), lying);
         _next = lying ? null : stages.ElementAtOrDefault(1);
-        world.Says(this, "THUG_SBDU");
+        Mind?.Say("THUG_SBDU");
     }
 
     private void GiveUp(bool lying)
@@ -538,7 +540,6 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         }
         else GiveUp(true);
         Stance = Stance.Hung;
-        world.Says(this, "THUG_SBDU");
         world.Subdued(this);
     }
 
@@ -575,7 +576,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         foreach (var signal in move.Signals)
         {
             if (signal.Time < before || signal.Time >= _clock) continue;
-            if (signal.Type is not ("SOUND_GROUP" or "SAY_GAB" or "ATTACK_WHOOSH_SOUND"))
+            if (signal.Type is not ("SOUND_GROUP" or "SAY_GAB" or "SAY_SOUND_GROUP" or "ATTACK_WHOOSH_SOUND"))
             {
                 Mind?.Mark(signal.Type);
                 world.Tells(this, signal.Type.ToUpperInvariant());
@@ -589,7 +590,8 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
                 Touching = null;
             }
             else if (signal.Is("TERRAIN_FX")) world.Stomps(this, signal.Actor);
-            else if (signal.Is("SAY_GAB")) world.Says(this, signal.Arg(0));
+            else if (signal.Is("SAY_GAB")) world.Says(this, signal.Arg(0), Tongue.How(signal.Arg(1)), Tongue.Worth(signal.Arg(2)));
+            else if (signal.Is("SAY_SOUND_GROUP")) world.Cries(this, signal.Arg(0), Tongue.How(signal.Arg(1)), Tongue.Worth(signal.Arg(2)));
             else if (signal.Is("SOUND_GROUP") || signal.Is("ATTACK_WHOOSH_SOUND")) world.Sounds(this, signal.Arg(0));
             else if (signal.Is("ATTACK") && !_seized && _attack is { Harms: true } grab && Stance == Stance.Striking && move.When("FX_SMALL") > signal.Time + Sudden)
             {
@@ -947,7 +949,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         var run = moves.State("RUN");
         Play(run, true);
         float speed = run is { Pace: > 0f } ? run.Pace : 5f;
-        Press(Past(goal, near, dt), MathF.Min(speed * dt, MathF.Max(0f, distance - near * 0.8f)), dt);
+        Press(Past(Via(goal, near, dt) ?? goal, goal, near, dt), MathF.Min(speed * dt, MathF.Max(0f, distance - near * 0.8f)), dt);
     }
 
     private void Fire() => Attack("Shoot");

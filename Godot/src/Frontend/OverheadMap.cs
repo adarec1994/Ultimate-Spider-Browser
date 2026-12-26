@@ -239,7 +239,7 @@ public partial class OverheadMap : Control
         _lines.Clear();
         _lines.Add(new Line("", 426, Kind.All));
         _lines.Add(venom ? new Line("venom", 428, Kind.Hero) : new Line("hero", 427, Kind.Hero));
-        if (_city.Partner is { Shown: true } ally) _lines.Add(new Line(ally.Role.Symbiote ? "venom" : "hero", 427, Kind.Hero, ally.Role));
+        foreach (var ally in _city.Others) _lines.Add(new Line(ally.Role.Symbiote ? "venom" : "hero", 427, Kind.Hero, ally.Role));
         if (!busy)
             _lines.AddRange(venom ? [races] : [missions, races, new Line("combat", 432, Kind.Tours), new Line("storm_start", 436, Kind.Storm)]);
         else if (type == 4) _lines.AddRange(venom ? [aim, enemies, boss] : [aim, citizens, enemies, boss]);
@@ -423,7 +423,7 @@ public partial class OverheadMap : Control
                 for (int j = 0; j < words.Count; ++j)
                     Write(page, words[j], new Vector2(84f, y + 14f * (j - 0.5f * (words.Count - 1))), size, new Color(chosen ? Lit : Idle, alpha), 0f);
             }
-        if (_city.Partner is { Shown: true } ally)
+        foreach (var ally in _city.Others)
         {
             guest = Special(ally.Role);
             var gap = _city.ActiveHero is { } me ? _eye.UnprojectPosition(ally.Place) - _eye.UnprojectPosition(me.GlobalPosition + me.RootOffset) : Vector2.Right * float.MaxValue;

@@ -57,6 +57,7 @@ public partial class MainMenu
     private string[] StoryRows(Story.Story story)
     {
         _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave, Row.Switch, Row.Online, Row.Resume];
+        if (story.Roams) _rows = [.. _rows.Where(r => r != Row.Load)];
         return Array.ConvertAll(_rows, r => r switch
         {
             Row.Goals => _panel.Text(275), Row.Save => _panel.Text(260), Row.Load => _panel.Text(258), Row.Options => _panel.Text(259), Row.Messages => _panel.Text(273),
@@ -132,7 +133,7 @@ public partial class MainMenu
             case Screen.Load:
                 if (_slots.Length == 0 || _slots[_selection] == null) return true;
                 Sound("FE_MM_ACCEPT");
-                if (_inPause || _session != null) Question(Ask.LoadOver, true);
+                if (Tale is not { Roams: true } && (_inPause || _session != null)) Question(Ask.LoadOver, true);
                 else Begin(_slots[_selection]);
                 return true;
         }
@@ -203,7 +204,8 @@ public partial class MainMenu
 
     private void Roam()
     {
-        if (!_freeRoam && _session != null)
+        if (!_freeRoam && _city is { Loaded: true, Story: not null } city && !_graphics.DistanceWaits) city.Restart(SavedGame.Load(SavedGame.Roam), true);
+        else if (!_freeRoam && _session != null)
         {
             _session.QueueFree();
             (_session, _world, _city) = (null, null, null);

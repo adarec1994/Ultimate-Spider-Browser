@@ -16,13 +16,13 @@ internal enum OnlineState
     Alone, Joining, Joined, Hosting,
 }
 
-internal sealed record Member(int Number, string Name);
+internal sealed record Member(int Number, string Name, byte Plays = 0);
 
 internal sealed record Listing(GameInfo Game, IPEndPoint At, int Ping, double Heard);
 
 internal sealed class Party : IDisposable
 {
-    public const int FirstPort = 27640, Ports = 10, MostPlayers = 2;
+    public const int FirstPort = 27640, Ports = 10, MostPlayers = 3;
     private const int LongestFromHost = 1 << 26;
     private const byte Roster = 0;
     private const int MostHosts = 200, MostSeekers = 60, PacketsAtOnce = 400;
@@ -56,6 +56,8 @@ internal sealed class Party : IDisposable
     public IReadOnlyList<string> Players => [.. Members.Select(m => m.Name)];
     public int You { get; private set; }
     public string PlayerName { get; set; } = "";
+    public byte[] Parts { get; init; } = [];
+    public byte Wish { get; set; }
     public IEnumerable<Listing> Listings => _listings.Values.OrderBy(l => l.Ping).ThenBy(l => l.Game.Handle);
     public bool ReachesInternet => _book.Reached > 0;
 
@@ -401,6 +403,7 @@ internal sealed class Party : IDisposable
     {
         byte[] theirs = join.ReadBytes(Packets.NonceSize), ours = join.ReadBytes(Packets.NonceSize), proof = join.ReadBytes(Packets.ProofSize);
         string name = Packets.Clean(join.ReadString(), Packets.LongestName);
+        byte wish = join.ReadByte();
         if (!CryptographicOperations.FixedTimeEquals(ours, Riddle(theirs, from)) ) return;
         byte[] key = Packets.SharedKey(_id, theirs, ours);
         if (_players.Exists(p => p.At.Equals(from) && p.Has(key))) return;
@@ -409,9 +412,20 @@ internal sealed class Party : IDisposable
         else
         {
             _players.RemoveAll(p => p.At.Equals(from));
-            _players.Add(new Link(Send, from, key, true, _now) { Name = Other(name.Length == 0 ? "SPIDEY" : name), Number = ++_lastNumber });
+            _players.Add(new Link(Send, from, key, true, _now) { Name = Other(name.Length == 0 ? "SPIDEY" : name), Number = ++_lastNumber, Plays = Part(wish) });
             Tell();
         }
+    }
+
+    private bool Taken(byte part, int but = -1) => _players.Exists(p => p.Number != but && p.Plays == part);
+
+    private byte Part(byte wish) => Array.IndexOf(Parts, wish) >= 0 && !Taken(wish) ? wish : Parts.FirstOrDefault(p => !Taken(p));
+
+    public void Cast(int number, byte part)
+    {
+        if (State != OnlineState.Hosting || _players.Find(p => p.Number == number) is not { } player) return;
+        if (Array.IndexOf(Parts, part) >= 0 && !Taken(part, number)) player.Plays = part;
+        Tell();
     }
 
     private string Other(string name)
@@ -423,7 +437,7 @@ internal sealed class Party : IDisposable
 
     private void Tell()
     {
-        Members = [new(0, PlayerName), .. _players.Select(p => new Member(p.Number, p.Name))];
+        Members = [new(0, PlayerName), .. _players.Select(p => new Member(p.Number, p.Name, p.Plays))];
         Game = Game! with { Players = Members.Count };
         foreach (var player in _players)
         {
@@ -433,10 +447,11 @@ internal sealed class Party : IDisposable
                 to.Write(Roster);
                 to.Write(player.Number);
                 Packets.Write(to, Game);
-                foreach (var (number, name) in Members)
+                foreach (var (number, name, plays) in Members)
                 {
                     to.Write(number);
                     to.Write(name);
+                    to.Write(plays);
                 }
             }
             player.Send(message.ToArray());
@@ -471,6 +486,7 @@ internal sealed class Party : IDisposable
             w.Write(theirs);
             w.Write(Packets.Proof(_key));
             w.Write(PlayerName);
+            w.Write(Wish);
         });
         _hello = double.NegativeInfinity;
     }
@@ -503,7 +519,7 @@ internal sealed class Party : IDisposable
             var reader = new BinaryReader(new MemoryStream(message, 1, message.Length - 1));
             You = reader.ReadInt32();
             Game = Packets.ReadInfo(reader);
-            Members = [.. Enumerable.Range(0, Math.Min(Game.Players, MostPlayers)).Select(_ => new Member(reader.ReadInt32(), Packets.Clean(reader.ReadString(), Packets.LongestName + 4)))];
+            Members = [.. Enumerable.Range(0, Math.Min(Game.Players, MostPlayers)).Select(_ => new Member(reader.ReadInt32(), Packets.Clean(reader.ReadString(), Packets.LongestName + 4), reader.ReadByte()))];
             Changed?.Invoke();
         }
     }

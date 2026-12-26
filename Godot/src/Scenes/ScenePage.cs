@@ -53,6 +53,7 @@ internal sealed partial class ScenePage : Control
     private float _widest;
     public string State => $"{_panels.Count} panels, {_windows.Count} windows";
     public Func<InputEvent, bool>? Pressed { get; set; }
+    public Func<Vector3, bool>? Shut { get; init; }
 
     public override void _Input(InputEvent input)
     {
@@ -200,7 +201,8 @@ internal sealed partial class ScenePage : Control
         var centre = (taken.GetCenter() - picture.GetCenter()) / picture.Size * 2f * half * near;
         window.Eye.SetFrustum(taken.Size.Y / picture.Size.Y * 2f * half.Y * near, centre, near, 10000f);
         window.Eye.GlobalTransform = stand;
-        uint mask = ((flags & 4) != 0 ? Sky : 0) | ((flags & 8) != 0 ? World | Models.CityOcclusion.Unseen : 0);
+        bool shut = Shut?.Invoke(stand.Origin) == true;
+        uint mask = ((flags & 4) != 0 && !shut ? Sky : 0) | ((flags & 8) != 0 ? World | CityOcclusion.Unseen | (shut ? 0 : CityWorld.Outside | CityOcclusion.UnseenOutside) : 0);
         for (int group = 0; group < 5; ++group) if ((flags & 0x10 << group) != 0) mask |= Layer(group);
         window.Eye.CullMask = mask | Figures.Mark(keys, frame, width);
         window.View.TransparentBg = (flags & 12) != 12;

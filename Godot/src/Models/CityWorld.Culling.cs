@@ -64,6 +64,8 @@ public partial class CityWorld
 
     private void HideCovered()
     {
-        if (Occlusion is { } occlusion && Loaded && IsInsideTree() && GetViewport().GetCamera3D() is { } camera) occlusion.Update(camera, OcclusionCulling);
+        if (Occlusion is not { } occlusion || !Loaded || !IsInsideTree() || GetViewport().GetCamera3D() is not { } camera) return;
+        LookOut(camera);
+        occlusion.Update(camera, OcclusionCulling);
     }
 }

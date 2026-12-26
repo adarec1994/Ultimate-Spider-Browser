@@ -28,12 +28,39 @@ public sealed partial class BoxWorld : Node3D
     public int Count { get; private set; }
 
     public bool Has(string district) => _districts.ContainsKey(district);
+    private readonly HashSet<string> _bare = [];
+    internal bool Lacks(string? district) => district != null && _bare.Contains(district);
 
     public bool Covers(Vector3 at)
     {
         foreach (var area in _districts.Values)
             if (at.X >= area.Position.X - 1f && at.X <= area.End.X + 1f && at.Z >= area.Position.Z - 1f && at.Z <= area.End.Z + 1f) return true;
         return false;
+    }
+
+    private bool Carries(Vector3 at)
+    {
+        const float Slack = 0.3f;
+        foreach (var (district, area) in _districts)
+        {
+            if (at.X < area.Position.X - 1f || at.X > area.End.X + 1f || at.Z < area.Position.Z - 1f || at.Z > area.End.Z + 1f) continue;
+            foreach (var box in _boxes[district])
+            {
+                var way = (box.Axes.Transposed() * (at - box.Centre)).Abs();
+                if (way.X < box.Half.X + Slack && way.Y < box.Half.Y + Slack && way.Z < box.Half.Z + Slack) return true;
+            }
+        }
+        return false;
+    }
+
+    internal bool Carries(Transform3D pose, Aabb floor)
+    {
+        for (int i = 0; i < 5; ++i)
+        {
+            var side = i == 4 ? Vector2.One * 0.5f : new Vector2((i & 1) == 0 ? 0.1f : 0.9f, i < 2 ? 0.1f : 0.9f);
+            if (!Carries(pose * (floor.Position + floor.Size * new Vector3(side.X, 0.5f, side.Y)))) return false;
+        }
+        return true;
     }
 
     private static int Root(byte[] data)
@@ -50,7 +77,11 @@ public sealed partial class BoxWorld : Node3D
     internal void Add(string district, byte[] scene, bool changing = false)
     {
         int root = Root(scene);
-        if (root < 0) return;
+        if (root < 0)
+        {
+            _bare.Add(district);
+            return;
+        }
         if (changing) _changing.Add(district);
         Vector3 Point(int at) => new(BitConverter.ToSingle(scene, at), BitConverter.ToSingle(scene, at + 4), BitConverter.ToSingle(scene, at + 8));
         Vector3 Half(int at) => new Vector3(BitConverter.ToUInt16(scene, at), BitConverter.ToUInt16(scene, at + 2), BitConverter.ToUInt16(scene, at + 4)) * Size16;

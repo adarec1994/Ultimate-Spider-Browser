@@ -176,21 +176,41 @@ public partial class CombatHud : Control
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
-    private float _pair;
-    private Ally? _mate;
-    public float MateFill => _pair > 0f && _mate is { Alive: true } ally ? ally.Share : -1f;
+    private const float MateStep = 43f;
 
-    private void DrawMate(Transform2D page)
+    private sealed class Fellow(Ally ally)
     {
-        if (_mate is not { Alive: true } ally || GaugeOf(ally.Role, 0) is not { } gauge) return;
-        float time = Math.Min(_pair, gauge.Length(0));
+        public readonly Ally Ally = ally;
+        public float Open;
+        public bool Lasts => Ally.Alive && Open > 0f;
+    }
+
+    private readonly List<Fellow> _fellows = [];
+    public float MateFill => _fellows.Find(f => f.Lasts)?.Ally.Share ?? -1f;
+
+    private void KeepFellows(float dt)
+    {
+        _fellows.RemoveAll(f => !f.Ally.Alive);
+        if (_gaugeOn)
+            foreach (var ally in _city.Others)
+                if (!_fellows.Exists(f => f.Ally == ally)) _fellows.Add(new Fellow(ally));
+        foreach (var fellow in _fellows) fellow.Open = Math.Clamp(fellow.Open + (_gaugeOn && fellow.Ally.Shown ? dt : -dt), 0f, 1f);
+        _fellows.RemoveAll(f => f.Open <= 0f);
+        _fellows.Sort((a, b) => a.Ally.Number.CompareTo(b.Ally.Number));
+    }
+
+    private void DrawMate(Transform2D page, Fellow fellow, float lower)
+    {
+        var ally = fellow.Ally;
+        if (GaugeOf(ally.Role, 0) is not { } gauge) return;
+        float time = Math.Min(fellow.Open, gauge.Length(0));
         bool settled = time >= gauge.Length(0);
         string icon = ally.Role == Player.HeroRole.Sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(ally.Role.Symbiote ? "venom" : "spiderman")}_icon_white";
-        var small = page * new Transform2D(new Vector2(Lesser, 0f), new Vector2(0f, Lesser), new Vector2(Inward, Lower));
+        var small = page * new Transform2D(new Vector2(Lesser, 0f), new Vector2(0f, Lesser), new Vector2(Inward, Lower + lower));
         gauge.Draw(this, small, 0, time, "HG_hero_gauge_use", settled ? ally.Share : 0f, name => !settled || name != icon);
-        if (!settled || _city.MateTitle is not { Length: > 0 } title) return;
+        if (!settled || ally.Name.Length == 0) return;
         DrawSetTransformMatrix(page);
-        _body?.Write(this, title, new Vector2(86f, 118f), Tiny, TextColor, false, 130f);
+        _body?.Write(this, ally.Name, new Vector2(86f, 118f + lower), Tiny, TextColor, false, 130f);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
@@ -403,9 +423,7 @@ public partial class CombatHud : Control
         float dt = (float)delta;
         for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f) _ticks++;
         _open = Math.Clamp(_open + (_gaugeOn ? dt : -dt), 0f, _gauge?.Length(0) ?? 0f);
-        bool paired = _gaugeOn && _city.Partner is { Shown: true };
-        if (paired) _mate = _city.Partner;
-        _pair = _mate is { Alive: true } ? Math.Clamp(_pair + (paired ? dt : -dt), 0f, 1f) : 0f;
+        KeepFellows(dt);
         if (_hintOn && (_hintLeft -= dt) <= 0f) Hush();
         _hint = Math.Clamp(_hint + (HintShown ? dt : -dt), 0f, 0.4f);
         if (_echoed.Text != "") _echoed.Time = Math.Min(_echoed.Time + dt, BoxTime);
@@ -413,7 +431,7 @@ public partial class CombatHud : Control
         Wind(dt, _boxOn);
         _dark = Math.Clamp(_dark + _darkRate * dt, 0f, 1f);
         if (_page != null && (_gun += dt) >= _page.Length) _page = null;
-        bool busy = Crowns(dt) || Falls || _open > 0f || _pair > 0f || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
+        bool busy = Crowns(dt) || Falls || _open > 0f || _fellows.Count > 0 || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
         if (busy || _drew) QueueRedraw();
         _drew = busy;
     }
@@ -429,10 +447,12 @@ public partial class CombatHud : Control
             bool settled = _open >= _gauge.Length(0);
             _gauge.Draw(this, page, 0, _open, "HG_hero_gauge_use", settled ? _hero?.Health.Fraction ?? 0f : 0f, name => !settled || name != _icon);
         }
-        if (_pair > 0f && !quiet)
+        _signs.Clear();
+        for (int i = 0; i < _fellows.Count && !quiet; ++i)
         {
-            DrawMate(page);
-            if (_city.Map is not { Up: true }) DrawSign(page);
+            if (!_fellows[i].Lasts) continue;
+            DrawMate(page, _fellows[i], MateStep * i);
+            if (_city.Map is not { Up: true }) DrawSign(page, _fellows[i].Ally);
         }
         if (Falls && !quiet) DrawAid(page);
         if (_hint > 0f && !quiet) DrawHint(page);

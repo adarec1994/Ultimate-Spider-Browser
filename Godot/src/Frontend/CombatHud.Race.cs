@@ -3,6 +3,7 @@ using SpiderBrowser.Models;
 using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SpiderBrowser.Frontend;
 
@@ -63,25 +64,25 @@ public partial class CombatHud
         canvas.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
-    private HudPanel? Trio(HeroRole role)
+    private HudPanel? Racers((HeroRole Role, float At)[] mates)
     {
-        string key = "race_meter/" + role.Name;
-        if (!_panels.TryGetValue(key, out var panel)) _panels[key] = panel = HudPanel.Trio(_assets, Tint(role));
+        string key = "race_meter/" + string.Join("/", mates.Select(m => m.Role.Name));
+        if (!_panels.TryGetValue(key, out var panel)) _panels[key] = panel = HudPanel.Racers(_assets, [.. mates.Select(m => Tint(m.Role))]);
         return panel;
     }
 
-    internal bool DrawRacers(CanvasItem canvas, Transform2D page, float time, string runner, string rival, float own, float boss, HeroRole self, HeroRole? mate, float theirs)
+    internal bool DrawRacers(CanvasItem canvas, Transform2D page, float time, string runner, string rival, float own, float boss, HeroRole self, (HeroRole Role, float At)[] mates)
     {
-        if ((mate == null ? Panel("race_meter") : Trio(mate)) is not { } panel) return false;
+        if ((mates.Length == 0 ? Panel("race_meter") : Racers(mates)) is not { } panel) return false;
         bool settled = time >= panel.Length(0), badged = settled && (self.Guest || self == HeroRole.Sable);
         panel.Draw(canvas, page, 0, time, shown: name =>
         {
-            if (name.StartsWith("mate/")) return !name.Contains("_player_") || name == $"mate/rm_{runner}_player_back";
+            if (name.StartsWith("mate/")) return !name.Contains("_player_") || name.EndsWith($"/rm_{runner}_player_back");
             return !name.EndsWith("_icon") && !name.Contains("_player_") && !name.Contains("_comp_") ||
                 name == $"rm_{runner}_player_icon" && !badged || name == $"rm_{runner}_player_back" || name == $"rm_{rival}_comp_icon" || name == $"rm_{rival}_comp_back";
         }, moved: name => name.EndsWith("_player_icon") ? new Vector2(Track * own, 0f) : name.EndsWith("_comp_icon") ? new Vector2(Track * boss, 0f) : Vector2.Zero);
         if (badged) Head(canvas, page, self, new Vector2(350f + Track * own, 93f), 1f);
-        if (settled && mate != null) Head(canvas, page, mate, new Vector2(350f + Track * theirs, 93f + HudPanel.RaceRow), 1f);
+        for (int i = 0; settled && i < mates.Length; ++i) Head(canvas, page, mates[i].Role, new Vector2(350f + Track * mates[i].At, 93f + HudPanel.RaceRow * (i + 1)), 1f);
         return true;
     }
 }

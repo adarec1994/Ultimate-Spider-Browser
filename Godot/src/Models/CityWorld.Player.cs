@@ -14,7 +14,7 @@ public partial class CityWorld
     internal bool IsVenom => _hero is Venom;
     private HeroRole _webhead = HeroRole.Spider;
     internal HeroRole Role => _hero is { } hero ? HeroRole.Of(hero) : _webhead;
-    internal HeroRole[] Roles => _runtime is { } assets ? Array.FindAll(HeroRole.All, r => r.Available(assets) && Free(r) && (r.Guest || !Visiting)) : [];
+    internal HeroRole[] Roles => _runtime is { } assets ? Array.FindAll(HeroRole.All, r => r.Available(assets) && Free(r) && Open(r)) : [];
     private bool Free(HeroRole role) => role != HeroRole.Sable || Story == null || Story.Finished;
     public string[] Roster => Array.ConvertAll(Roles, r => r.Name);
     public string HeroName => Role.Name;
@@ -112,7 +112,7 @@ public partial class CityWorld
 
     internal bool ChooseHero(HeroRole role, HeroCostume? suit = null)
     {
-        if (!CanSwitchHero || !role.Available(_runtime!) || !Free(role) || Visiting && !role.Guest) return false;
+        if (!CanSwitchHero || !role.Available(_runtime!) || !Free(role) || !Open(role)) return false;
         suit ??= Worn(role);
         if (role == Role && suit == Worn(role)) return false;
         var before = (_webhead, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit);

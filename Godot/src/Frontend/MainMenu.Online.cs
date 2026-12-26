@@ -17,7 +17,8 @@ public partial class MainMenu
     private Duo? _duo;
     private ChatBox? _chat;
     private string _playerName = "", _typing = "", _typed = "", _late = "";
-    private int _audience;
+    private int _audience, _part;
+    private static readonly HeroRole[] Guests = [.. HeroRole.All.Where(r => r.Guest)];
     private ulong _copied;
     private bool Copied => Time.GetTicksMsec() < _copied;
     private ulong[] _servers = [];
@@ -37,6 +38,7 @@ public partial class MainMenu
         string name = Packets.Clean(file.GetValue("online", "name", "").AsString(), Packets.LongestName);
         _playerName = name.Length > 0 ? name : $"WEB-HEAD {GD.RandRange(100, 999)}";
         _audience = Math.Clamp(file.GetValue("online", "audience", 0).AsInt32(), 0, Audience.Length - 1);
+        _part = Math.Clamp(file.GetValue("online", "part", 0).AsInt32(), 0, Guests.Length - 1);
         if (name.Length == 0) KeepOnline();
         _duo = new Duo(_playerName);
         _duo.Party.Changed += () => _onlineTurned = true;
@@ -44,7 +46,7 @@ public partial class MainMenu
         _chat = new ChatBox { Send = text => _duo?.Write(text, _city is { Loaded: true } city ? city.HeroTitle(city.HeroName) : "") == true, MayBegin = MayChat };
         AddChild(_chat);
         _duo.Joined += who => _city?.Hud?.Say($"{who} JOINED THE GAME", 4f, always: true);
-        _duo.Left += who => { if (OnlineNow == OnlineState.Hosting) _city?.Hud?.Say($"{who} LEFT THE GAME", 4f, always: true); };
+        _duo.Left += who => { if (OnlineNow is OnlineState.Hosting or OnlineState.Joined) _city?.Hud?.Say($"{who} LEFT THE GAME", 4f, always: true); };
         return _duo;
     }
 
@@ -61,6 +63,7 @@ public partial class MainMenu
         file.Load(OnlineFile);
         file.SetValue("online", "name", _playerName);
         file.SetValue("online", "audience", _audience);
+        file.SetValue("online", "part", _part);
         file.Save(OnlineFile);
     }
 
@@ -81,6 +84,7 @@ public partial class MainMenu
         _duo.Update(_city, inside, _screen == Screen.City, dt);
         bool online = OnlineNow is OnlineState.Hosting or OnlineState.Joined;
         if (!online && _duo.Chat.Count > 0) _duo.Chat.Clear();
+        if (_chat != null) _chat.Crowd = _city?.PartnerCount > 1;
         _chat?.Update(online ? _duo.Chat : null, !_duo.Paired, _screen == Screen.City, _screen is not (Screen.Loading or Screen.Legal or Screen.Film), dt);
         if (OnlineNow == OnlineState.Joined && _city is { WantsTale: true, StoryMode: false, Loaded: true } && _screen == Screen.City) Visit();
         if (OnlineNow != _wasOnline)
@@ -108,7 +112,7 @@ public partial class MainMenu
         {
             row.Visible = row.Option switch
             {
-                "online:name" or "online:audience" or "online:host" or "online:join" => alone,
+                "online:name" or "online:part" or "online:audience" or "online:host" or "online:join" => alone,
                 "online:none" => alone && listings.Length == 0,
                 "online:id" or "online:players" => paired,
                 "online:play" => state == OnlineState.Hosting && !_inPause,
@@ -134,6 +138,7 @@ public partial class MainMenu
         {
             "online:name" => (_playerName, true),
             "online:audience" => (Audience[_audience], true),
+            "online:part" => (Guests[_part].Title, true),
             "online:id" => (Copied ? "COPIED!" : game?.Id ?? "", true),
             "online:players" => ($"{string.Join(" + ", _duo.Party.Players)}", true),
             "online:none" => ("", false),
@@ -148,12 +153,13 @@ public partial class MainMenu
         : OptionKey switch
         {
             "online:audience" => _audience == 2 ? "LEFT / RIGHT TO ADJUST" : "WHOEVER JOINS OR FINDS YOUR GAME CAN SEE YOUR IP ADDRESS",
-            "online:id" => Copied ? "NOW PASTE IT TO YOUR FRIEND" : "CLICK TO COPY THE ID FOR A FRIEND",
-            "online:name" => "WHAT THE OTHER PLAYER SEES YOU AS",
-            "online:host" => "TWO PLAYERS. YOUR PARTNER PLAYS AS SPIDER-GWEN",
+            "online:id" => Copied ? "NOW PASTE IT TO YOUR FRIENDS" : "CLICK TO COPY THE ID FOR YOUR FRIENDS",
+            "online:name" => "WHAT THE OTHER PLAYERS SEE YOU AS",
+            "online:host" => "UP TO THREE PLAYERS. YOU ARE SPIDER-MAN, YOUR FRIENDS ARE GWEN AND MILES",
+            "online:part" => "WHO YOU PLAY IN A FRIEND'S GAME. IF TAKEN, YOU GET THE OTHER ONE",
             "online:new" => "PLAY THE STORY TOGETHER FROM THE BEGINNING",
             "online:play" when _city == null && Newest >= 0 => "PLAY ON TOGETHER FROM YOUR NEWEST SAVE",
-            "online:play" => "YOUR PARTNER CAN JOIN AT ANY TIME",
+            "online:play" => "FRIENDS CAN JOIN AT ANY TIME",
             var key when ServerAt(key) is { } server => server.Game.Players >= server.Game.Most ? "THIS GAME IS FULL" : $"{server.Game.Host}   {server.Game.Campaign}   {server.Game.Area}",
             _ => OnlineNow switch
             {
@@ -165,8 +171,9 @@ public partial class MainMenu
 
     private bool AdjustOnline(int by)
     {
-        if (OptionKey != "online:audience") return false;
-        _audience = Mathf.PosMod(_audience + by, Audience.Length);
+        if (OptionKey == "online:part") _part = Mathf.PosMod(_part + by, Guests.Length);
+        else if (OptionKey == "online:audience") _audience = Mathf.PosMod(_audience + by, Audience.Length);
+        else return false;
         KeepOnline();
         return true;
     }
@@ -183,7 +190,7 @@ public partial class MainMenu
                 string copied = DisplayServer.ClipboardGet();
                 (_typing, _typed) = (key, copied.Length < 32 ? GameId.Read(copied) ?? "" : "");
                 break;
-            case "online:audience": Adjust(1); break;
+            case "online:audience" or "online:part": Adjust(1); break;
             case "online:host": HostGame(); break;
             case "online:id" when _duo!.Party.Game?.Id is { Length: > 0 } id:
                 DisplayServer.ClipboardSet(id);
@@ -227,9 +234,9 @@ public partial class MainMenu
 
     private void Join(Action join)
     {
-        _duo!.Party.PlayerName = _playerName;
+        (_duo!.Party.PlayerName, _duo.Party.Wish) = (_playerName, Duo.PartOf(Guests[_part]));
         if (_directCity && Tale != null) Notice("START FROM THE MAIN MENU TO JOIN A STORY GAME.");
-        else if (_city?.Story == null) join();
+        else if (_city?.Story is null or { Roams: true }) join();
         else
         {
             _afterwards = join;
@@ -244,7 +251,7 @@ public partial class MainMenu
     {
         _typing = "";
         _visiting = true;
-        if (_city is { Story: null, Loaded: true } && (_city.StoryMode || !HostTells) && _city.BeVisitor())
+        if (_city is { Story: null, Loaded: true } && (_city.StoryMode || !HostTells) && _city.BeVisitor(_duo!.Part))
         {
             if (_screen != Screen.City) PlayCity(false);
             return;
@@ -260,7 +267,7 @@ public partial class MainMenu
         if (_session == null) return;
         if (_inPause) SpiderBrowser.Story.Mixer.GoOn(GetTree());
         _inPause = false;
-        _city?.FarewellPartner();
+        _city?.FarewellPartners();
         _session.QueueFree();
         (_session, _world, _city) = (null, null, null);
     }

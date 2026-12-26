@@ -84,8 +84,13 @@ public partial class StoryHud
     internal void WriteMeters(BinaryWriter to)
     {
         to.Write(Clock);
-        to.Share(_city.Partner is { Shown: true } ? _ownAt : _heroAt);
-        to.Share(_mateAt);
+        to.Share(_heroAt);
+        to.Write((byte)_racing.Count);
+        foreach (var (who, at) in _racing)
+        {
+            to.Write((ushort)who);
+            to.Share(at);
+        }
         to.Share(_bossAt);
         to.Share(_chaseAt);
         to.Share(Fill(_bossOf));
@@ -94,11 +99,15 @@ public partial class StoryHud
 
     internal static void ReadMeters(StoryHud? hud, BinaryReader from)
     {
-        float clock = from.ReadSingle(), hero = from.Share(), mate = from.Share(), boss = from.Share(), chase = from.Share(), left = from.Share(), other = from.Share();
+        float clock = from.ReadSingle(), hero = from.Share();
+        var racing = new (int Who, float At)[from.ReadByte()];
+        for (int i = 0; i < racing.Length; i++) racing[i] = (from.ReadUInt16(), from.Share());
+        float boss = from.Share(), chase = from.Share(), left = from.Share(), other = from.Share();
         if (hud == null || !float.IsFinite(clock)) return;
         if (!hud.Ticking || MathF.Abs(hud.Clock - clock) > Drifts) hud.Clock = clock;
         hud.SetRace(hero, boss);
-        hud._mateAt = mate;
+        hud._racing.Clear();
+        foreach (var (who, at) in racing) hud._racing[who] = at;
         hud.SetChase(chase);
         foreach (var (whose, fill) in new[] { (hud._bossOf, left), (hud._guestOf, other) })
             if (whose is Meter meter) (meter.Numbers["HIT_POINTS"], meter.Numbers["MAX_HIT_POINTS"]) = (fill, 1f);

@@ -183,7 +183,7 @@ internal sealed partial class Mind
         {
             var venom = Mind.Venom;
             if (venom.Post is not { } post) return Word.Failure;
-            Body.Go(post, Map(MathF.Sqrt(venom.Away), 3.5f, 20f, 1f, 16f), There, dt);
+            Body.Go(post, Map(MathF.Sqrt(venom.Away), 3.5f, 20f, 1f, 16f), There, dt, loose: true);
             if (venom.Minds()) return Word.Failure;
             Body.Look(post, dt);
             if (Body.Position.DistanceTo(post) > There) return Word.Stay;
@@ -208,7 +208,7 @@ internal sealed partial class Mind
         {
             var venom = Mind.Venom;
             if (Foe is null) return Word.Failure;
-            Body.Go(Platform, Body.Moves.Number(Legs, "default_goto_speed", 4f), There, dt);
+            Body.Go(Platform, Body.Moves.Number(Legs, "default_goto_speed", 4f), There, dt, loose: true);
             if (venom.Up) return Word.Melee;
             if (!venom.OnRoof) return Word.Failure;
             return Body.Position.DistanceTo(Platform) <= There ? Word.Jump : Word.Stay;
@@ -238,7 +238,7 @@ internal sealed partial class Mind
         {
             var venom = Mind.Venom;
             if (Foe is null) return Word.Failure;
-            if (venom.Up && venom.SoonAway > Touching && venom.Here(venom.Target)) Body.Go(venom.Target with { Y = Body.Position.Y }, Fast, Beside, dt);
+            if (venom.Up && venom.SoonAway > Touching && venom.Here(venom.Target)) Body.Go(venom.Target with { Y = Body.Position.Y }, Fast, Beside, dt, loose: true);
             else
             {
                 _left -= dt;

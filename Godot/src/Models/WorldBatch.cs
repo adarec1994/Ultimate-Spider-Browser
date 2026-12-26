@@ -186,17 +186,16 @@ internal sealed class WorldBatch(int detail)
         return shape;
     }
 
-    internal bool Paves
+    internal Aabb Extent()
     {
-        get
-        {
-            Aabb? all = null;
-            foreach (var ((material, _, _), surface) in _surfaces)
-                if (material.HasMeta("solid"))
-                    foreach (var point in surface.Points) all = all?.Expand(point) ?? new Aabb(point, Vector3.Zero);
-            return all is { } box && box.Size.Y < 0.1f && MathF.Min(box.Size.X, box.Size.Z) > 15f;
-        }
+        Aabb? all = null;
+        foreach (var ((material, _, _), surface) in _surfaces)
+            if (material.HasMeta("solid"))
+                foreach (var point in surface.Points) all = all?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+        return all ?? default;
     }
+
+    internal bool Paves => Extent().Size is { Y: < 0.1f, X: > 15f, Z: > 15f };
 
     internal ArrayMesh? Shadows()
     {

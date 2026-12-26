@@ -20,6 +20,9 @@ internal sealed class Ally
     internal bool Down => Latest.Is(Posture.Down);
     internal float Share => Latest.Most > 0f ? Math.Clamp(Latest.Points / Latest.Most, 0f, 1f) : 0f;
     internal bool Staged { get; set; }
+    internal int Number { get; init; }
+    internal string Name { get; set; } = "";
+    internal string Title => Name.Length > 0 ? Name : Role.Title;
 
     internal void Know(Pose pose)
     {
@@ -33,20 +36,20 @@ internal sealed class Ally
         for (int i = 0; i < _rest.Length; i++) _rest[i] = body.Rig.GetBoneRest(i).Origin;
     }
 
-    internal static Ally Create(Node city, GameAssets assets, HeroRole role, HeroCostume suit)
+    internal static Ally Create(Node city, GameAssets assets, HeroRole role, HeroCostume suit, int number, string name)
     {
         var body = HeroData.Create(assets, role);
         try
         {
             if (role != HeroRole.Sable && (role.Guest || suit != HeroCostume.Default(role.Symbiote))) suit.Dress(assets, body.GetNode<Skeleton3D>("Visual/Skeleton3D"));
             if (body.GetNode("Web") is WebStrand web) web.Mirrored = true;
-            (body.Name, body.Visible, body.ProcessMode) = ("Ally", false, Node.ProcessModeEnum.Disabled);
+            (body.Name, body.Visible, body.ProcessMode) = ("Ally" + number, false, Node.ProcessModeEnum.Disabled);
             body.PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off;
             (body.CollisionLayer, body.CollisionMask) = (0, 0);
             body.Afar = new SpiderMan.Likeness();
             city.AddChild(body);
             if (body.Sounds is { } sounds) (sounds.ProcessMode, sounds.Afar) = (Node.ProcessModeEnum.Pausable, true);
-            return new Ally(role, suit, body);
+            return new Ally(role, suit, body) { Number = number, Name = name };
         }
         catch
         {

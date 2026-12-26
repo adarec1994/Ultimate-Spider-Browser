@@ -147,7 +147,7 @@ internal sealed partial class Mind
             else
             {
                 if (rhino.Open && rhino.Closes <= 0f) rhino.Closes = RhinoMemory.Whole;
-                if (Body.Go(foe.Position, 2.7f, Close, dt, Mind.Turning)) Body.Look(foe.Position, dt);
+                if (Body.Go(foe.Position, 2.7f, Close, dt, Mind.Turning, true)) Body.Look(foe.Position, dt);
             }
             return Decide(dt);
         }
@@ -204,7 +204,7 @@ internal sealed partial class Mind
                 Body.Wait();
                 return Foe != null ? Word.Attach : Word.Stay;
             }
-            Body.Go(foe.Position, speed, MathF.Max(Close, near), dt, Mind.Turning);
+            Body.Go(foe.Position, speed, MathF.Max(Close, near), dt, Mind.Turning, true);
             Body.Look(foe.Position, dt);
             var way = (foe.Position - Body.Position).Normalized();
             Vector3 there = foe.Position with { Y = Body.Position.Y }, soon = (foe.Position + Soon * foe.Speed) with { Y = Body.Position.Y };
@@ -367,7 +367,7 @@ internal sealed partial class Mind
         {
             if ((_chore ??= Mind.World.Chore(Body, "GN_GASTANK")) is not { } chore) return Word.Failure;
             if (chore.Ready) return Word.Success;
-            Body.Go(chore.Place, 3f, 0.5f, dt, Mind.Turning);
+            Body.Go(chore.Place, 3f, 0.5f, dt, Mind.Turning, true);
             return Word.Stay;
         }
     }
@@ -405,7 +405,7 @@ internal sealed partial class Mind
                 Body.Wait();
                 return Foe != null ? Word.Attach : Word.Stay;
             }
-            if (Off(foe.Position, One, Other) < 10f) Body.Go(foe.Position, 3f, 3f, dt, Mind.Turning);
+            if (Off(foe.Position, One, Other) < 10f) Body.Go(foe.Position, 3f, 3f, dt, Mind.Turning, true);
             else Body.Wait();
             Body.Turn(foe.Position - Body.Position, Mind.Turning * dt);
             var gap = foe.Position - Body.Position;

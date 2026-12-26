@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 
 namespace SpiderBrowser.Combat;
 
 internal static class Teams
 {
+    public static IEnumerable<string> All => Names;
     private static readonly string[] Names =
     [
         "SPIDERMAN", "VENOM", "BOSS", "NONATTACK_BOSS", "SHIELD", "POLICE", "GANG_SKULLS", "GANG_HELLIONS", "GANG_FTB", "GANG_SKINHEAD", "GANG_MERC",

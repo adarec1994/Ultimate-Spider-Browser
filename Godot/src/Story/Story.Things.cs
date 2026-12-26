@@ -49,6 +49,7 @@ public partial class Story
                 if (model != null) effect.AddChild(model);
             }
             made = Thing(effect ?? model ?? new Node3D());
+            if (effect == null && model != null && EffectNoise.Of(_assets, _assets.Find(Inside(pack), 4, hash)) is { } noise) model.AddChild(noise);
             if (_assets.Find(Inside(pack), 4, hash) is { } says)
             {
                 if (model != null) made = Solidify(made, says, owner);
@@ -290,8 +291,8 @@ public partial class Story
         add("entity.get_abs_position()", c =>
         {
             var who = c.Thing<StoryEntity>();
-            bool lent = who == _hero && Lends && c.Thread.Code?.Name.StartsWith("watch_for_hero", StringComparison.OrdinalIgnoreCase) == true;
-            c.Return(lent ? _mate.Place : who is { Valid: true } ? who.Place : Vector3.Zero);
+            var lent = who == _hero && Lent is { } mate && c.Thread.Code?.Name.StartsWith("watch_for_hero", StringComparison.OrdinalIgnoreCase) == true ? mate : null;
+            c.Return(lent != null ? lent.Place : who is { Valid: true } ? who.Place : Vector3.Zero);
         });
         Point("get_rel_position()", e => e.Parent == null ? e.Place : e.Relative.Origin);
         Point("get_facing()", e => e.Forward);
@@ -437,11 +438,13 @@ public partial class Story
             foreach (var entity in _entities)
                 if (entity.Body is GameEffect effect) effect.PreRoll(seconds);
         });
-        foreach (string nothing in new[] { "ifl_damage_lock(num)", "set_hires_shadow(num)", "set_ignore_limbo(num)",
-            "compute_sector()", "disable_fading()", "set_variant(string_hash)" }) add("entity." + nothing, _ => { });
+        foreach (string nothing in new[] { "set_hires_shadow(num)", "set_ignore_limbo(num)",
+            "compute_sector()", "disable_fading()" }) add("entity." + nothing, _ => { });
+        On("set_variant(string_hash)", (e, c) => e.Wear((uint)c.Raw()));
         On("set_crawlable(num)", (e, c) => Slick(e, !c.Flag()));
         On("ifl_lock(num)", (e, c) => e.Film(c.Whole()));
         On("ifl_play()", (e, _) => e.Film(null));
+        On("ifl_damage_lock(num)", (e, c) => e.Dent(c.Whole()));
         On("set_member_hidden(num)", (e, c) => e.Visible = !c.Flag());
         Ask("was_occluded_last_frame()", e => e != null && _hero.Valid && Blocked(Camera()?.Place ?? _hero.Place, e.Place) ? 1f : 0f);
 

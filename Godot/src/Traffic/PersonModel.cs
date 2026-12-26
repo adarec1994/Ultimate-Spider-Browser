@@ -144,18 +144,9 @@ internal sealed partial class PersonModel
         if (!assets.TryGet($"game://packs/pc/{name}.PCPACK", out var pack)) return null;
         var entry = pack.Children.Where(e => e.Type == 21).MaxBy(e => e.Size);
         if (entry == null) return null;
-        int[]? parts = null;
-        int frame = 0;
-        foreach (var entity in pack.Children.Where(e => e.Type == 4))
-        {
-            var outfits = Outfits(entity.ReadBytes(1 << 20), assets.Mount.HashNames, true);
-            if (outfits.Count == 0) outfits = Outfits(entity.ReadBytes(1 << 20), assets.Mount.HashNames);
-            if (outfits.Count == 0) continue;
-            (_, parts, frame) = outfits[0];
-            break;
-        }
-        var body = assets.Build(entry, out var box, out var library, parts: parts);
-        Dress(assets, pack, entry, body.GetNode<MeshInstance3D>("Geometry"), frame == 255 ? 0 : frame, new Random(0));
+        var outfit = pack.Children.Where(e => e.Type == 4).Select(e => Wardrobe.Read(e.ReadBytes(1 << 20), assets.Mount.HashNames)?.Outfits[0]).FirstOrDefault(o => o != null);
+        var body = assets.Build(entry, out var box, out var library, parts: outfit?.Parts);
+        Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, entry), outfit, 0);
         var root = new Node3D { Name = "Figure" };
         root.AddChild(body);
         root.SetMeta("tall", box.Size.Y);
@@ -175,47 +166,31 @@ internal sealed partial class PersonModel
         return root;
     }
 
-    private static List<(string Name, int[] Parts, int Frame)> Outfits(byte[] data, IReadOnlyDictionary<uint, string> names, bool plain = false)
+    private readonly Wardrobe? _wardrobe;
+    private readonly MeshInstance3D? _geometry;
+    private readonly Texture2D[][] _pictures = [];
+
+    private (Outfit Outfit, int Number, string? Speaker)? Pick(Random random)
     {
-        var found = new List<(string, int[], int)>();
-        uint first = GameAssets.Hash("__default");
-        int at = 0;
-        while (at + 16 <= data.Length && (BitConverter.ToUInt32(data, at) != first || BitConverter.ToUInt16(data, at + 6) != 0x7FFF)) at += 4;
-        var heads = new List<(string Name, int Count)>();
-        for (; at + 16 <= data.Length && BitConverter.ToUInt16(data, at + 6) == 0x7FFF; at += 16)
-            heads.Add((names.GetValueOrDefault(BitConverter.ToUInt32(data, at), ""), BitConverter.ToUInt16(data, at + 4)));
-        foreach (var (name, count) in heads)
-        {
-            int room = count > 4 ? count + 7 & ~7 : count + 3 & ~3;
-            if (at + 2 * room > data.Length) throw new InvalidDataException("the outfit list is truncated");
-            var parts = data.AsSpan(at, count).ToArray().Select(b => b & 0x7F).ToArray();
-            var frames = data.AsSpan(at + room, count).ToArray();
-            at += 2 * room;
-            if (plain ? name == "__default" && count > 0 : name != "__default" && frames.All(f => f == frames[0])) found.Add((name, parts, frames[0]));
-        }
-        return found;
+        if (_wardrobe is not { } wardrobe) return null;
+        var outfit = wardrobe.Outfits[random.Next(wardrobe.Outfits.Count)];
+        int number = Wardrobe.Number(random);
+        return (outfit, number, wardrobe.Speaker(outfit, number, random));
     }
 
-    private static void Dress(GameAssets assets, Archive.GameEntry pack, Archive.GameEntry entry, MeshInstance3D geometry, int frame, Random random)
+    public bool Wear(GameAssets assets, uint outfit)
     {
-        int skin = random.Next(256);
-        foreach (var list in pack.Children.Where(e => e.Type == 8))
+        const int Tries = 100000;
+        if (_geometry == null || _wardrobe?.Named(outfit) is not { } wanted) return false;
+        for (int seed = Seed + 1; seed != Seed + Tries; ++seed)
         {
-            var looks = Encoding.ASCII.GetString(list.ReadPrefix(4096)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(name => assets.ResolveTexture(entry, name)).OfType<Texture2D>().ToArray();
-            if (looks.Length < 2) continue;
-            bool matched = looks.Length > 10 || list.Name.Contains("HEAD", StringComparison.OrdinalIgnoreCase) ||
-                list.Name.Contains("ARM", StringComparison.OrdinalIgnoreCase) || list.Name.Contains("TAT", StringComparison.OrdinalIgnoreCase);
-            var look = looks[(frame != 255 ? frame : matched ? skin : random.Next(256)) % looks.Length];
-            for (int i = 0; i < geometry.Mesh.GetSurfaceCount(); ++i)
-            {
-                if (geometry.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial source ||
-                    source.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D current || current.ResourceName != looks[0].ResourceName) continue;
-                var material = (ShaderMaterial)source.Duplicate();
-                material.SetShaderParameter("diffuse", look);
-                geometry.SetSurfaceOverrideMaterial(i, material);
-            }
+            if (Pick(new Random(seed)) is not { } worn || worn.Outfit != wanted) continue;
+            Seed = seed;
+            Wardrobe.Wear(assets, Model, _geometry, _pictures, worn.Outfit, worn.Number);
+            if (worn.Speaker != null) Mouth.Speaker = worn.Speaker;
+            return true;
         }
+        return false;
     }
 
     private Player.CarryPose? _arm;
@@ -244,24 +219,23 @@ internal sealed partial class PersonModel
         var random = new Random(seed);
         (Role, Voice, _pack, Model) = (role, voice, pack, entry);
         Pack = Path.GetFileNameWithoutExtension(pack.Name).ToUpperInvariant();
-        int[]? parts = null;
-        int frame = 0;
         foreach (var entity in pack.Children.Where(e => e.Type == 4 && (owner == null ? e.Size > 15000 : e.Hash == GameAssets.Hash(owner))))
         {
-            var data = entity.ReadBytes(1 << 20);
-            var outfits = Outfits(data, assets.Mount.HashNames)
-                .Where(o => role != Cast.Cop || o.Name.StartsWith("cop", StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (outfits.Length == 0 && owner != null) outfits = [.. Outfits(data, assets.Mount.HashNames, true)];
-            if (outfits.Length == 0) continue;
-            (_, parts, frame) = outfits[random.Next(outfits.Length)];
+            if (Wardrobe.Read(entity.ReadBytes(1 << 20), assets.Mount.HashNames) is not { } wardrobe) continue;
+            if (owner == null && role == Cast.Cop) wardrobe.Outfits.RemoveAll(o => !o.Name.StartsWith("cop", StringComparison.OrdinalIgnoreCase));
+            if (wardrobe.Outfits.Count == 0) continue;
+            _wardrobe = wardrobe;
             break;
         }
+        var worn = Pick(random);
         Node3D body;
         if (assets.Frame(entry, out var box, out var library) is { } stiff) (body, Hull) = (stiff, box);
         else
         {
-            body = assets.Build(entry, out box, out library, extraClips: clips == "" && owner == null ? null : clips, parts: parts);
-            Dress(assets, pack, entry, body.GetNode<MeshInstance3D>("Geometry"), frame, random);
+            body = assets.Build(entry, out box, out library, extraClips: clips == "" && owner == null ? null : clips, parts: worn?.Outfit.Parts);
+            _geometry = body.GetNode<MeshInstance3D>("Geometry");
+            _pictures = Wardrobe.AllPictures(assets, pack, entry);
+            Wardrobe.Dress(_geometry, _pictures, worn?.Outfit, worn?.Number ?? Wardrobe.Number(random));
         }
         Root.AddChild(body);
         if (library == null) throw new InvalidOperationException("no animations");
@@ -301,7 +275,7 @@ internal sealed partial class PersonModel
                 Player.HeroData.ReadMotion(container.ReadBytes(16 << 20), library, hashes, assets.Mount.HashNames);
         }
         Streak = pack.Children.Any(e => e.Type == 6 && e.Hash == GameAssets.Hash("fx_m_trail")) ? assets.ResolveTexture(entry, "fx_m_trail") : null;
-        Mouth.Speaker = voice;
+        Mouth.Speaker = worn?.Speaker ?? voice;
         Root.AddChild(Mouth);
         if (owner != null && (Hum = FlightSounds.Of(assets, Moves, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(owner))?.ReadBytes(1 << 20), random)) != null)
             Root.AddChild(Hum);
@@ -354,7 +328,7 @@ internal sealed partial class PersonModel
         return new MeshInstance3D { Name = "Webbing", Mesh = model.ReadMesh(), Skin = skin, Skeleton = new NodePath(".."), Visible = false };
     }
 
-    public IEnumerable<byte[]> Entities() => _pack.Children.Where(e => e.Type == 4).OrderByDescending(e => e.Size).Select(e => e.ReadBytes(1 << 20));
+    public IEnumerable<byte[]> Entities() => _pack.Children.Where(e => e.Type == 4).OrderBy(e => e.Hash == GameAssets.Hash(Owner)).ThenByDescending(e => e.Size).Select(e => e.ReadBytes(1 << 20));
 
     public bool Has(string clip) => _clips.ContainsKey(clip);
     public Transform3D Carried(string clip, float share)

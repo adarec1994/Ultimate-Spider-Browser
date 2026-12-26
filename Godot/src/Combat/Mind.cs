@@ -530,7 +530,7 @@ internal sealed partial class Mind
         public override Word Advance(float dt)
         {
             if (Mind.Point(Puppet + ".goto_destination") is not { } goal) return Word.Failure;
-            if (Body.Go(goal, Mind.Number(Puppet + ".goto_speed", 4f), MathF.Max(0.2f, Mind.Number(Puppet + ".goto_radius", 1f)), dt)) return Word.Success;
+            if (Body.Go(goal, Mind.Number(Puppet + ".goto_speed", 4f), MathF.Max(0.2f, Mind.Number(Puppet + ".goto_radius", 1f)), dt)) return Body.Astray ? Word.Failure : Word.Success;
             _stuck = Body.Position.DistanceTo(_last) < 0.2f * dt ? _stuck + dt : 0f;
             _last = Body.Position;
             return _stuck > 4f ? Word.Failure : Word.Stay;
@@ -582,7 +582,7 @@ internal sealed partial class Mind
             {
                 float far = Body.Moves.Chains.Where(c => c.Weight > 0f).Select(c => c.Far).DefaultIfEmpty(5f).Max(), near = Body.Moves.Chains.Where(c => c.Weight > 0f)
                     .Select(c => c.Near).DefaultIfEmpty(0f).Min();
-                if (Mind.Distance > far * 0.9f) Body.Go(foe.Position, Mind.Number("move_to_attack_speed", 8f), MathF.Max(2f, MathF.Max(near, far * 0.7f)), dt);
+                if (Mind.Distance > far * 0.9f) Body.Go(foe.Position, Mind.Number("move_to_attack_speed", 8f), MathF.Max(2f, MathF.Max(near, far * 0.7f)), dt, loose: true);
                 else
                 {
                     Body.Wait();

@@ -12,18 +12,17 @@ public partial class TokenGame
 {
     internal const byte Paces = 22;
     private const float Nearby = 60f, Aside = 1.3f;
-    private byte[] _toldSites = [], _toldRace = [];
-    private Vector3? _mateBefore;
+    private readonly Dictionary<int, (byte[] Sites, byte[] Race)> _tellings = [];
+    private readonly Dictionary<int, Vector3> _mateBefore = [];
     private CityWorld? _shared;
     internal bool Follows { get; private set; }
-
-    private SpiderMan? Mate => _shared?.Mate;
 
     internal void Share(CityWorld? city)
     {
         bool followed = Follows;
         (_shared, Follows) = (city, city is { Visiting: true });
-        (_mateBefore, _inside) = (null, null);
+        _mateBefore.Clear();
+        _inside = null;
         Introduce();
         if (!followed && !Follows) return;
         StopRace();
@@ -31,7 +30,8 @@ public partial class TokenGame
         Refresh();
     }
 
-    internal void Introduce() => (_toldSites, _toldRace) = ([], []);
+    internal void Introduce() => _tellings.Clear();
+    internal void Introduce(int number) => _tellings.Remove(number);
 
     private static byte[] Bytes(Action<BinaryWriter> write)
     {
@@ -41,8 +41,9 @@ public partial class TokenGame
         return to.ToArray();
     }
 
-    internal void Depict(Frames frames, Outbox news)
+    internal void Depict(Frames frames, Outbox news, int number)
     {
+        var (toldSites, toldRace) = _tellings.GetValueOrDefault(number, ([], []));
         byte[] sites = Bytes(to =>
         {
             foreach (int count in _counts) to.Write((ushort)count);
@@ -56,33 +57,42 @@ public partial class TokenGame
                 to.Write((byte)bits);
             }
         });
-        if (!sites.AsSpan().SequenceEqual(_toldSites)) news.Add(News.Sites, to => to.Write(_toldSites = sites));
+        if (!sites.AsSpan().SequenceEqual(toldSites)) news.Add(News.Sites, to => to.Write(toldSites = sites));
         byte[] race = Bytes(to =>
         {
             to.Write((short)(_race?.Id ?? -1));
             to.Write(_race?.Storm == true);
-            to.Write(_champion == null ? (byte)0 : _champion == true ? (byte)2 : (byte)1);
+            to.Write((ushort)(_champion + 1 ?? 0));
             to.Write(_result);
             to.Write((byte)_grade);
             to.Write(_newBest);
             to.Write((byte)(_race == null ? 0 : _races % 250));
         });
-        if (!race.AsSpan().SequenceEqual(_toldRace)) news.Add(News.Race, to => to.Write(_toldRace = race));
+        if (!race.AsSpan().SequenceEqual(toldRace)) news.Add(News.Race, to => to.Write(toldRace = race));
+        _tellings[number] = (toldSites, toldRace);
         if (_race == null) return;
         var pace = frames.Record(Paces);
         pace.Write(_elapsed);
         pace.Write(_countdown);
         pace.Write(_rivalDistance);
-        pace.Write((byte)_gate);
+        pace.Write((byte)(_mateGates.Count + 1));
+        foreach (var (who, gate) in _mateGates.Prepend(new(0, _gate)))
+        {
+            pace.Write((ushort)who);
+            pace.Write((byte)gate);
+        }
         frames.Flush();
     }
 
     internal void Receive(BinaryReader from)
     {
         float elapsed = from.ReadSingle(), countdown = from.ReadSingle(), rival = from.ReadSingle();
-        int ahead = from.ReadByte();
+        int count = from.ReadByte();
+        var gates = new (int Who, int Gate)[count];
+        for (int i = 0; i < count; i++) gates[i] = (from.ReadUInt16(), from.ReadByte());
         if (_race is not { } race || _result || !float.IsFinite(elapsed + countdown + rival)) return;
-        _mateGate = ahead;
+        foreach (var (who, gate) in gates)
+            if (who != _shared?.Seat) _mateGates[who] = gate;
         if (MathF.Abs(elapsed - _elapsed) > 0.3f) _elapsed = elapsed;
         if (MathF.Abs(countdown - _countdown) > 0.3f) _countdown = countdown;
         if (race.Storm && _rival != null && race.RivalSpeed > 0f && rival - _rivalDistance > 2f) AdvanceRival(race, (rival - _rivalDistance) / race.RivalSpeed);
@@ -116,7 +126,7 @@ public partial class TokenGame
         }
         int id = from.ReadInt16();
         bool storm = from.ReadBoolean();
-        byte winner = from.ReadByte();
+        int winner = from.ReadUInt16();
         bool result = from.ReadBoolean();
         int grade = from.ReadByte();
         bool best = from.ReadBoolean();
@@ -135,7 +145,7 @@ public partial class TokenGame
         (_grade, _newBest) = (grade, best);
         if (!result || _result) return;
         _result = true;
-        _champion = winner == 0 ? null : winner == 1;
+        _champion = winner == 0 ? null : winner - 1;
         _hero.RaceLocked = true;
         _hero.ClearInput();
         ClearMarkers();
@@ -186,16 +196,25 @@ public partial class TokenGame
         RunOn(race, dt);
     }
 
-    private (Vector3 Last, Vector3 Here)? MateMoves()
+    private readonly List<(Vector3 Last, Vector3 Here)> _moves = [];
+
+    private List<(Vector3 Last, Vector3 Here)> MateMoves()
     {
-        if (Mate is not { } mate)
+        _moves.Clear();
+        foreach (var mate in _shared?.Mates ?? [])
         {
-            _mateBefore = null;
-            return null;
+            var here = mate.Body.GlobalPosition + Vector3.Up * 0.81f;
+            var last = _mateBefore.TryGetValue(mate.Number, out var before) && before.DistanceSquaredTo(here) <= 400f ? before : here;
+            _mateBefore[mate.Number] = here;
+            _moves.Add((last, here));
         }
-        var here = mate.GlobalPosition + Vector3.Up * 0.81f;
-        var last = _mateBefore is { } before && before.DistanceSquaredTo(here) <= 400f ? before : here;
-        _mateBefore = here;
-        return (last, here);
+        return _moves;
+    }
+
+    private static bool Touched(List<(Vector3 Last, Vector3 Here)> moves, Vector3 at)
+    {
+        foreach (var (last, here) in moves)
+            if (Touches(at, Touch, last, here)) return true;
+        return false;
     }
 }

@@ -339,7 +339,7 @@ public partial class MainMenu : Control
             _city.StoryMode = _visiting ? _tells : StoryWanted;
             _city.FreeRoam = _freeRoam && !_visiting;
             _city.FreshTokens = fresh;
-            if (_visiting) (_city.StartAs, _city.Visiting) = (Player.HeroRole.Gwen.Name, true);
+            if (_visiting) (_city.StartAs, _city.Visiting) = (_duo!.Part.Name, true);
             _city.Resume = _begin;
             _begin = null;
             _city.UseMount(_mount);

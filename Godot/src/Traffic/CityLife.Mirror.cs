@@ -4,6 +4,7 @@ using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -39,6 +40,7 @@ public partial class CityLife
     private readonly Dictionary<int, Track<WalkerGlimpse>> _strolling = [];
     private readonly Dictionary<int, Track<CarGlimpse>> _driving = [];
     private readonly Dictionary<int, ShotLook> _airborne = [];
+    private readonly Dictionary<(int Tag, int Arm), Speaker> _firing = [];
     private readonly List<Streaks> _streaks = [];
     private readonly HashSet<int> _unknown = [];
     public bool Mirrored { get; private set; }
@@ -74,9 +76,11 @@ public partial class CityLife
         _strolling.Clear();
         _driving.Clear();
         _airborne.Clear();
+        foreach (var noise in _firing.Values) if (IsInstanceValid(noise)) noise.QueueFree();
+        _firing.Clear();
         _streaks.Clear();
         _unknown.Clear();
-        _aside = false;
+        _aside = 0;
         Introduce();
     }
 
@@ -228,18 +232,25 @@ public partial class CityLife
                 int arm = from.ReadSByte();
                 string surface = from.ReadString();
                 float loud = from.Small();
-                if (PersonOf(tag) is { } person) FightSound(person.Body, group, at, arm >= 0 && arm < person.Body.Arms.Length ? person.Body.Arms[arm] : null, surface, loud);
+                if (PersonOf(tag) is not { } person) break;
+                var with = arm >= 0 && arm < person.Body.Arms.Length ? person.Body.Arms[arm] : null;
+                bool runs = group == Firing && with is { Automatic: true };
+                if (runs && _firing.Remove((tag, arm), out var noise) && IsInstanceValid(noise)) noise.QueueFree();
+                if (FightSound(person.Body, group, at, with, surface, loud, runs) is { } speaker && runs) _firing[(tag, arm)] = speaker;
                 break;
             }
             case News.Cue:
             {
                 int tag = from.ReadUInt16();
                 string cue = from.ReadString();
-                bool interrupt = from.ReadBoolean();
+                from.ReadBoolean();
                 var voice = tag < WalkerPool ? _bodies.ElementAtOrDefault(tag)?.Voice : PersonOf(tag)?.Body.Mouth;
                 if (voice == null) break;
                 voice.Gain = _gain;
-                if (voice.Say(_voices, cue, interrupt)) Voices++;
+                voice.Silence();
+                if (cue[0] != Cried) voice.Say(_voices, cue);
+                else if (PersonOf(tag)?.Body is { } body) voice.Say(_assets, CriesOf(body), cue[1..], _random, Cuts.In, Tongue.Low);
+                Voices++;
                 break;
             }
             case News.Tracer:
@@ -369,6 +380,13 @@ public partial class CityLife
             }
             view.Sounds?.Advance(car, MathF.Sqrt(Flat(car.Position - _eye)), _gain, dt);
         }
+        foreach (var (key, noise) in _firing.ToArray())
+            if (PersonOf(key.Tag) is { Active: true } person) Carry(noise, person.Body, key.Arm);
+            else
+            {
+                if (IsInstanceValid(noise)) noise.QueueFree();
+                _firing.Remove(key);
+            }
         List<int>? gone = null;
         foreach (var (tag, shot) in _airborne)
         {
@@ -381,6 +399,7 @@ public partial class CityLife
             {
                 if (PersonOf(from.By)?.Body is not { } body || from.Arm >= body.Arms.Length || body.Arms[from.Arm].Missile is not { } what) continue;
                 AddChild(shot.Look = Seen(body, what.Look, body.Arms[from.Arm].Name));
+                Hum(shot.Look, body, body.Arms[from.Arm]);
             }
             shot.Look.GlobalTransform = new Transform3D(new Basis(from.Turn.Slerp(to.Turn, share)), from.At.Lerp(to.At, share));
         }
@@ -400,8 +419,6 @@ public partial class CityLife
         var body = new WalkerModel(_assets, entry, female);
         (body.Root.Name, body.Root.Visible) = ($"Ped{index}{(female ? "F" : "M")}", false);
         AddChild(body.Root);
-        var speakers = female ? VoiceLines.Women : VoiceLines.Men;
-        body.Voice.Speaker = speakers[_random.Next(speakers.Length)];
         old.Root.QueueFree();
         _bodies[index] = body;
         return _walkers[index] = new Walker(this, index, female) { Forwards = known.Forwards };

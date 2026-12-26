@@ -100,6 +100,7 @@ internal sealed class MoveSet
     public string Machine { get; } = "";
     public string Team { get; } = "";
     public string Speaker { get; } = "";
+    public uint[] Respects { get; } = [];
 
     public MoveSet(GameAssets assets, GameEntry pack, AnimationLibrary library, string? owner = null)
     {
@@ -139,6 +140,7 @@ internal sealed class MoveSet
             Mortal = Attack.Part(data, "instant_kill") != 0;
             Habits = Attack.Habits(data, names);
             (Team, Machine, Speaker) = Attack.Belongs(data, names);
+            Respects = [.. Teams.All.Where(t => Attack.Flagged(data, t)).Select(GameAssets.Hash)];
             for (int i = 0; i < Habits.Count; ++i) Habits[i].Attack = Attacks.FirstOrDefault(a => a.Name == Habits[i].Name) ?? Attacks.ElementAtOrDefault(i);
         }
         foreach (var entity in pack.Children.Where(e => e.Type == 4 && (owner == null ? e.Size > 15000 : e.Hash == GameAssets.Hash(owner))))

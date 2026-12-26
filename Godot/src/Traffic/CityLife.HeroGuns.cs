@@ -163,7 +163,7 @@ public partial class CityLife
             GunSound(shot.Gun, "RICOCHET", at);
         }
         var (name, time) = victim != null ? shot.Gun.Struck : shot.Gun.Glance;
-        if (Burst(shot.Home, name, GameSpace.ToGodot(at), wall is { } struck ? -struck.Normal : shot.Way) is { } effect) effect.Left = time;
+        if (Burst(shot.Home, name, GameSpace.ToGodot(at), victim != null ? Skin(at, victim.Position, -shot.Way) : wall?.Normal ?? -shot.Way) is { } effect) effect.Left = time;
         if (shot.Blast > 0f) Bursts(shot, at, victim, wall?.Car);
         return false;
     }

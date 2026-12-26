@@ -129,6 +129,7 @@ internal sealed class SoundBanks
 
     internal Tone About(string name) => Look(name)?.Tone ?? Tone.Plain;
     internal Tone About(uint hash) => _lent.TryGetValue(hash, out var line) ? line.Tone : Look(hash)?.Tone ?? Tone.Plain;
+    internal bool Loops(uint hash) => Look(hash) is { } sample && (sample.Flags & 0x800) != 0;
     internal uint Behind(uint hash) => _samples.ContainsKey(hash) || !_aliases.TryGetValue(hash, out var alias) ? hash : alias.Sample;
 
     public Clip? Open(string name, bool loop = false) => _lent.TryGetValue(GameAssets.Hash(name), out var line) ? new Clip(Task.FromResult<AudioStreamWav?>(line.Wave), line.Tone) : Look(name) is { } sample ? new Clip(Task.Run(() => Decode(sample, loop)), sample.Tone) : null;

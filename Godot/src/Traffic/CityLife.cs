@@ -151,8 +151,6 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             body.Root.Name = $"Ped{i}";
             body.Root.Visible = false;
             AddChild(body.Root);
-            var speakers = female ? VoiceLines.Women : VoiceLines.Men;
-            body.Voice.Speaker = speakers[_random.Next(speakers.Length)];
             _bodies.Add(body);
             _walkers.Add(new Walker(this, i, female));
         }
@@ -219,6 +217,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         _signals.Advance(dt);
         _lamps?.Show(_signals);
         _voices?.Advance(dt);
+        _chatting -= dt;
         _interests.Advance(dt);
         Dread(hero);
         CalmDown(dt);
@@ -244,7 +243,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         if (hero != null) _threats.Add(new(_hero!.Value, GameSpace.ToGodot(hero.Velocity)));
         foreach (var (car, _) in _cars)
             if (car.Active && car.Speed > 0.5f) _threats.Add(new(car.Position, car.Forward * car.Speed));
-        if (_theirs is { } mate) _threats.Add(new(mate, GameSpace.ToGodot(_city.Mate!.Velocity)));
+        foreach (var flank in _flanks) _threats.Add(new(flank.Place, GameSpace.ToGodot(flank.Body.Velocity)));
         if (_peopleOn && _peopleless.Count == 0) Beside(SpawnWalkers);
         AdvanceWalkers(dt);
         Greet(dt, hero);

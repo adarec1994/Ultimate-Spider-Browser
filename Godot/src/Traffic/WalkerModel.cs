@@ -10,7 +10,7 @@ namespace SpiderBrowser.Traffic;
 
 internal sealed class WalkerModel
 {
-    private static readonly string[] Wardrobe =
+    private static readonly string[] Clothes =
         ["ped_m_clothes", "ped_m_pants", "ped_m_heads", "ped_f_coat", "ped_f_pants", "ped_f_head"];
     private static readonly Dictionary<string, float> Strides = new()
     {
@@ -20,8 +20,12 @@ internal sealed class WalkerModel
     private readonly AnimationPlayer _player;
     internal bool Rests { get; set; }
     private float _stride;
+    private readonly GameAssets _assets;
+    private readonly GameEntry _entry;
     private readonly MeshInstance3D _geometry;
-    private readonly Texture2D[][] _outfits;
+    private readonly Wardrobe? _wardrobe;
+    private readonly ArrayMesh[] _shapes = [];
+    private readonly Texture2D[][] _pictures;
     private readonly Dictionary<string, string> _clips;
     private int _serial = -1, _look = -1;
     internal static readonly string[] Clips =
@@ -43,15 +47,10 @@ internal sealed class WalkerModel
         _geometry = body.GetNode<MeshInstance3D>("Geometry");
         Root.AddChild(Voice);
 
-        var outfits = new List<Texture2D[]>();
-        foreach (string name in Wardrobe)
-        {
-            if (assets.Find(entry, 8, GameAssets.Hash(name)) is not { } list) continue;
-            outfits.Add(Encoding.ASCII.GetString(list.ReadPrefix(4096))
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(frame => assets.ResolveTexture(entry, frame)).OfType<Texture2D>().ToArray());
-        }
-        _outfits = [.. outfits];
+        (_assets, _entry) = (assets, entry);
+        _wardrobe = assets.Find(entry, 4, entry.Hash) is { } entity ? Wardrobe.Read(entity.ReadBytes(1 << 20), assets.Mount.HashNames) : null;
+        if (_wardrobe != null) _shapes = [.. _wardrobe.Outfits.Select(o => assets.Shape(entry, o.Parts))];
+        _pictures = [.. Clothes.Select(name => assets.Find(entry, 8, GameAssets.Hash(name))).OfType<GameEntry>().Select(list => Wardrobe.Pictures(assets, list, entry)).Where(p => p.Length > 1)];
         _clips = Pick(library, female);
     }
 
@@ -92,23 +91,24 @@ internal sealed class WalkerModel
     private void Dress(int look)
     {
         _look = look;
-        for (int i = 0; i < _geometry.Mesh.GetSurfaceCount(); ++i)
-        {
-            if (_geometry.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial source ||
-                source.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D current) continue;
-            var choices = Array.Find(_outfits, o => o.Length > 1 && o[0].ResourceName == current.ResourceName);
-            if (choices == null) continue;
-            var material = _geometry.GetSurfaceOverrideMaterial(i) as ShaderMaterial ?? (ShaderMaterial)source.Duplicate();
-            material.SetShaderParameter("diffuse", choices[look % choices.Length]);
-            _geometry.SetSurfaceOverrideMaterial(i, material);
-        }
+        if (_wardrobe is not { } wardrobe) return;
+        var random = new Random(look);
+        var outfit = wardrobe.Outfits[random.Next(wardrobe.Outfits.Count)];
+        int number = Wardrobe.Number(random);
+        Voice.Speaker = wardrobe.Speaker(outfit, number, random) ?? "";
+        Wardrobe.Wear(_assets, _entry, _geometry, _pictures, outfit, number);
     }
 
     public void Show(Walker walker)
     {
         Root.Visible = walker is { Active: true, Swallowed: false };
         _player.Active = walker.Active && !Rests;
-        if (!walker.Active) return;
+        if (!walker.Active)
+        {
+            if (Voice.Busy) Voice.Silence();
+            _look = -1;
+            return;
+        }
         if (_look != walker.Look) Dress(walker.Look);
         if (_serial != walker.ClipSerial)
         {

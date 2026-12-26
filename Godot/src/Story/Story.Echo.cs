@@ -46,7 +46,7 @@ public partial class Story
     {
         if (Create(city, assets) is not { } story) return null;
         (story.Name, story.Echoes, story.Playing) = ("Echo", true, true);
-        story.Lead = new StoryHero(() => city.Partner is { Alive: true } ally ? ally.Body : null) { Name = "HERO" };
+        story.Lead = new StoryHero(() => city.AllyOf(0)?.Body) { Name = "HERO" };
         return story;
     }
 
@@ -63,7 +63,7 @@ public partial class Story
         {
             _masked = masked;
             hero.Visible = !masked;
-            if (_city.Partner is { } ally) ally.Staged = masked;
+            foreach (var ally in _city.Allies) ally.Staged = masked;
             if (!masked)
             {
                 (hero.Frozen, SpiderMan.Deaf) = (false, false);
@@ -91,7 +91,7 @@ public partial class Story
         EndScene(false);
         _film?.End();
         if (_masked && _city.ActiveHero is { } hero) (hero.Visible, hero.Frozen, SpiderMan.Deaf) = (true, false, false);
-        if (_city.Partner is { } ally) ally.Staged = false;
+        foreach (var ally in _city.Allies) ally.Staged = false;
         Hold(false);
         Stopped = false;
         foreach (int id in _echoed.Keys.ToArray()) Lose(id);

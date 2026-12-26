@@ -8,7 +8,6 @@ public partial class Story
 {
     private const float Leap = 3f, Apart = 12f, Beside = 4f, GatherAfter = 0.35f, Strays = 1.5f, OtherRoom = 14f;
     private Vector3 _stood;
-    private float _gather = -1f, _strayed;
     private bool _shown;
 
     private bool Severed(Vector3 mate)
@@ -30,19 +29,24 @@ public partial class Story
         if (!_hero.Valid) return;
         var here = _hero.Place;
         bool leapt = here.DistanceTo(_stood) > Leap, playing = !MayLookDown;
-        if (_missions.Active && (leapt || _shown && !playing)) _gather = GatherAfter;
+        bool gathers = _missions.Active && (leapt || _shown && !playing);
         (_stood, _shown) = (here, playing);
-        if (_city.Mate == null || _city.MateDown || !_missions.Active || Racing)
+        bool free = !_missions.Active || Racing;
+        foreach (var mate in _mates)
         {
-            (_gather, _strayed) = (-1f, 0f);
-            return;
+            if (gathers) mate.Gather = GatherAfter;
+            if (free || !mate.Valid || mate.Mate!.Down)
+            {
+                (mate.Gather, mate.Strayed) = (-1f, 0f);
+                continue;
+            }
+            if (playing) continue;
+            var place = mate.Place;
+            mate.Strayed = Misplaced(place) ? mate.Strayed + step : 0f;
+            bool due = mate.Gather >= 0f && (mate.Gather -= step) < 0f && Severed(place);
+            if (!due && mate.Strayed < Strays) continue;
+            mate.Strayed = -Strays;
+            _city.Out?.AddTo(mate.Number, News.Bring, to => Wire.Point(to, GameSpace.ToGodot(_hero.Place)));
         }
-        if (playing) return;
-        var mate = _mate.Place;
-        _strayed = Misplaced(mate) ? _strayed + step : 0f;
-        bool due = _gather >= 0f && (_gather -= step) < 0f && Severed(mate);
-        if (!due && _strayed < Strays) return;
-        _strayed = -Strays;
-        _city.Out?.Add(News.Bring, to => Wire.Point(to, GameSpace.ToGodot(_hero.Place)));
     }
 }

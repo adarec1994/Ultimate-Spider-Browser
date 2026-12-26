@@ -17,43 +17,58 @@ internal enum News : byte
 internal sealed class Outbox
 {
     private const int Most = 60000;
-    private readonly MemoryStream _to = new();
-    private readonly BinaryWriter _writer;
-    private readonly Queue<byte[]> _full = [];
 
-    public Outbox() => _writer = new BinaryWriter(_to);
-
-    public void Add(News news, Action<BinaryWriter>? tell = null)
+    private sealed class Box
     {
-        long start = _to.Length;
-        _writer.Write((byte)news);
-        _writer.Write((ushort)0);
-        tell?.Invoke(_writer);
-        int length = (int)(_to.Length - start - 3);
-        if (length > ushort.MaxValue)
+        public readonly MemoryStream To = new();
+        public readonly Queue<byte[]> Full = [];
+
+        public void Seal()
         {
-            _to.SetLength(start);
-            _to.Position = start;
-            return;
+            if (To.Length == 0) return;
+            Full.Enqueue(To.ToArray());
+            To.SetLength(0);
+            To.Position = 0;
         }
-        _to.Position = start + 1;
-        _writer.Write((ushort)length);
-        _to.Position = _to.Length;
-        if (_to.Length > Most) Seal();
     }
 
-    private void Seal()
+    private readonly Dictionary<int, Box> _boxes = [];
+    internal int? Only { get; set; }
+
+    public void Open(int number) => _boxes.TryAdd(number, new Box());
+    public void Close(int number) => _boxes.Remove(number);
+
+    public void Add(News news, Action<BinaryWriter>? tell = null) => Put(number => Only is not { } only || only == number, news, tell);
+    public void AddTo(int whom, News news, Action<BinaryWriter>? tell = null) => Put(number => number == whom, news, tell);
+    public void AddBut(int whom, News news, Action<BinaryWriter>? tell = null) => Put(number => number != whom, news, tell);
+
+    private void Put(Func<int, bool> to, News news, Action<BinaryWriter>? tell)
     {
-        if (_to.Length == 0) return;
-        _full.Enqueue(_to.ToArray());
-        _to.SetLength(0);
-        _to.Position = 0;
+        byte[]? body = null;
+        foreach (var (number, box) in _boxes)
+        {
+            if (!to(number)) continue;
+            if (body == null)
+            {
+                var made = new MemoryStream();
+                using var writer = new BinaryWriter(made);
+                tell?.Invoke(writer);
+                writer.Flush();
+                body = made.ToArray();
+                if (body.Length > ushort.MaxValue) return;
+            }
+            box.To.WriteByte((byte)news);
+            box.To.Write(BitConverter.GetBytes((ushort)body.Length));
+            box.To.Write(body);
+            if (box.To.Length > Most) box.Seal();
+        }
     }
 
-    public IEnumerable<byte[]> Take(byte kind, float clock)
+    public IEnumerable<byte[]> Take(int whom, byte kind, float clock)
     {
-        Seal();
-        while (_full.TryDequeue(out var news))
+        if (!_boxes.TryGetValue(whom, out var box)) yield break;
+        box.Seal();
+        while (box.Full.TryDequeue(out var news))
         {
             var message = new byte[news.Length + 5];
             message[0] = kind;

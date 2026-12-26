@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Player;
 using System;
+using System.Linq;
 
 namespace SpiderBrowser.Frontend;
 
@@ -10,7 +11,6 @@ public partial class CombatHud
     private static readonly Color AidBack = new(0.05f, 0.06f, 0.09f, 0.78f), AidFill = new("7ed321"), AidDark = new("3f7d12"), Alarm = new("ff4a3a");
 
     private bool Falls => _city.HeroDown && _city.Paired || _city.MateDown;
-    private string MateName => _city.MateTitle is { Length: > 0 } title ? title.ToUpperInvariant() : _mate?.Role.Title ?? "";
 
     private void DrawAid(Transform2D page)
     {
@@ -18,14 +18,17 @@ public partial class CombatHud
         float share;
         if (_city.HeroDown && _city.Paired)
         {
-            if (_city.MateDown) return;
-            share = _city.Aided;
-            text = share > 0f ? $"{MateName} IS HELPING YOU UP!" : $"YOU'RE DOWN! {MateName} CAN HELP YOU UP";
+            string able = string.Join(" OR ", _city.Others.Where(a => !a.Down).Select(a => a.Title.ToUpperInvariant()));
+            if (able.Length == 0) return;
+            var helper = _city.Helper;
+            share = helper == null ? 0f : _city.Aided;
+            text = helper != null ? $"{helper.Title.ToUpperInvariant()} IS HELPING YOU UP!" : $"YOU'RE DOWN! {able} CAN HELP YOU UP";
         }
-        else if (_city.MayAid || _city.Aiding)
+        else if (_city.Needy is { } fallen)
         {
+            string name = fallen.Title.ToUpperInvariant();
             share = _city.Aid;
-            text = _city.Aiding ? $"HELPING {MateName} UP..." : $"{Binds.Told("HOLD ~circle TO HELP")} {MateName} UP";
+            text = _city.Aiding ? $"HELPING {name} UP..." : $"{Binds.Told("HOLD ~circle TO HELP")} {name} UP";
         }
         else return;
         DrawSetTransformMatrix(page);

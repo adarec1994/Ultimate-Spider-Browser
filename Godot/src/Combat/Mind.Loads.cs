@@ -37,7 +37,7 @@ internal sealed partial class Mind
         {
             if (Mind._load is not { Usable: true } load || Time > Mind.Number("time_out", 10f)) return Word.Failure;
             float speed = Body.Position.DistanceTo(load.Pose.Origin) > Mind.Number("approach_dist", 10f) ? Mind.Number("approach_speed_fast", 3f) : Mind.Number("approach_speed_slow", 1f);
-            return Body.Go(Mind.Grasp(load).Place, speed, Mind.Number("approach_radius", 1.5f), dt, Mind.Number("turn_rate", 5f)) ? Word.Success : Word.Stay;
+            return Body.Go(Mind.Grasp(load).Place, speed, Mind.Number("approach_radius", 1.5f), dt, Mind.Number("turn_rate", 5f), true) ? Word.Success : Word.Stay;
         }
 
         public override void Again() { }

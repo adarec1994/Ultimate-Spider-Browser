@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -98,7 +99,7 @@ public partial class CityLife
         foreach (var person in ride.Seats)
             if (person is { Scripted: false }) person.Remove();
         Withdraw(ride);
-        if (_described.Remove(ride.Tag)) Parts(ride.Tag);
+        if (Unlearn(ride.Tag)) Parts(ride.Tag);
         _cars.Remove(ride);
         ride.View.QueueFree();
     }
@@ -119,9 +120,15 @@ public partial class CityLife
     internal void HurtCar(Ride ride, float damage) => Hurt(ride, (int)MathF.Ceiling(damage), ride.Car.Position);
     internal float HeightOf(Ride ride) => -ride.View.Bounds.Position.Y;
 
-    internal void Speak(CarPerson person, string cue)
+    internal VoiceLines? Lines => _voices;
+
+    internal bool Speak(CarPerson person, string cue, Cuts cuts, int rank) => Talk(person.Body, cue, cuts, rank);
+
+    internal bool Dress(CarPerson person, uint outfit)
     {
-        Talk(person.Body, cue);
+        if (!person.Body.Wear(_assets, outfit)) return false;
+        Unlearn(person.Tag);
+        return true;
     }
 
     internal void Fix(CarPerson? target) => _fixed = target;

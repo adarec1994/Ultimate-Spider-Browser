@@ -71,11 +71,10 @@ public partial class TokenGame
             if (race.Storm)
             {
                 float torch = Math.Clamp(_rivalDistance / Math.Max(1, _rivalLength), 0, 1);
-                float hero = Racer(race, 0);
-                var friend = _shared?.Partner is { Shown: true } ally ? ally.Role : null;
+                float hero = Racer(race);
                 var self = _hero.City?.Role ?? Player.HeroRole.Spider;
                 c.DrawSetTransformMatrix(Transform2D.Identity);
-                bool drawn = _hero.City?.Hud?.DrawRacers(c, page, float.MaxValue, self.Symbiote ? "venom" : "spidey", "torch", hero, torch, self, friend, friend == null ? 0f : Racer(race, 1)) == true;
+                bool drawn = _hero.City?.Hud?.DrawRacers(c, page, float.MaxValue, self.Symbiote ? "venom" : "spidey", "torch", hero, torch, self, Racers(race)) == true;
                 c.DrawSetTransformMatrix(page);
                 if (!drawn)
                 {
@@ -144,7 +143,7 @@ public partial class TokenGame
     {
         bool won = _grade > 0;
         Box(c, new Rect2(158, 140, 324, 180), won ? "i_gradient_completed" : "i_gradient_failed");
-        Label(c, p.Title, won && _champion is { } mate && _shared is { Partner.Shown: true } both ? both.Champion(mate) : p.Text(won ? 675 : 674), 320, 140, 0.83f, 271, Paper);
+        Label(c, p.Title, won && _champion is { } winner && _shared is { PartnerShown: true } both ? both.Champion(winner) : p.Text(won ? 675 : 674), 320, 140, 0.83f, 271, Paper);
         if (!race.Storm && won)
         {
             Picture(c, "i_medal_" + MedalImages[_grade], new Rect2(362, 177, 93, 93));

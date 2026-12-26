@@ -47,7 +47,7 @@ public partial class CityLife
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         return hit.Count == 0 ? null : (GameSpace.ToGodot(hit["position"].AsVector3()), GameSpace.ToGodot(hit["normal"].AsVector3()));
     }
-    Vector3[]? IBrawlWorld.Route(Vector3 from, Vector3 to) => _maps?.Route(from, to);
+    Vector3[]? IBrawlWorld.Route(Vector3 from, Vector3 to) => _maps is { Count: > 0 } maps ? maps.Route(from, to) : [];
     bool IBrawlWorld.Straight(Vector3 from, Vector3 to) => _maps?.Straight(from, to) == true;
     internal float? Walked(Vector3 at, float slack) => _maps?.Under(at, slack)?.Middle.Y;
     private CarPerson? Whose(Brawler who) => _people.Find(p => p.Fight == who);
@@ -78,7 +78,7 @@ public partial class CityLife
     private void AdvanceBrawl()
     {
         Notice();
-        if (_city.ActiveHero?.Senses is { } sense && _people.Exists(p => p.Active && !p.Aside && p.State == Step.Fighting && p.Fight.Warns && !p.Spared.Contains(CarPerson.Hero) &&
+        if (_city.ActiveHero?.Senses is { } sense && _people.Exists(p => p.Active && p.Aside == 0 && p.State == Step.Fighting && p.Fight.Warns && !p.Spared.Contains(CarPerson.Hero) &&
             (p.Quarry == CarPerson.Hero || p.Quarry == null && Teams.Hostile(p.Fight.Team, HeroTeam)))) sense.Warn();
         if (_gang.Count == 0 || _gang.Exists(t => t.Active && !t.Fight.Finished && t.Fight.Stance != Stance.Eaten)) return;
         bool won = _gang.Exists(t => t.Active);
@@ -89,7 +89,7 @@ public partial class CityLife
     public int Brawling => _people.Count(p => p.Active && p.State == Step.Fighting && p.Fight.Standing);
 
     internal CarPerson? LastAttacker { get; private set; }
-    private string HeroTeam => (_aside ? Him is Venom : _city.IsVenom) ? "VENOM" : "SPIDERMAN";
+    private string HeroTeam => (_aside != 0 ? Him is Venom : _city.IsVenom) ? "VENOM" : "SPIDERMAN";
     private Foe? HeroFoe => _hero is { } hero && Him is { Down: var down } player
         ? new Foe(hero, !down, GameSpace.ToGodot(player.Facing), GameSpace.ToGodot(player.Velocity), player.Wall != Vector3.Zero || player.Line == WebLine.Swing,
             player.Wall == Vector3.Zero && !player.Aboard && !player.Grounded, player.Stricken) { Played = true, Blow = player.CurrentAttack, Limp = player.Limp, Unhurt = player.Unhurt, Points = player.HitPoints, Stature = player.RootOffset.Y, Swings = player.Line == WebLine.Swing } : null;
@@ -178,7 +178,7 @@ public partial class CityLife
 
     void IBrawlWorld.Holds(Brawler who, bool held)
     {
-        if (_aside) return;
+        if (_aside != 0) return;
         SpiderMan.Deaf = held;
         if (held) _city.ActiveHero?.Hush();
     }
@@ -258,8 +258,8 @@ public partial class CityLife
             float distance = gap.Length();
             if (distance < 0.9f) push += (distance > 0.01f ? gap / distance : new Vector3(1f, 0f, 0f) * (first ? 1f : -1f)) * (0.9f - distance) * 0.2f;
         }
-        bool aside = _aside;
-        foreach (bool side in Sides)
+        int aside = _aside;
+        foreach (int side in Sides)
         {
             _aside = side;
             if (_hero is not { } hero || me?.Ignores.Contains(CarPerson.Hero) == true || Him is not { Aboard: false, Taken: false } || MathF.Abs(hero.Y - who.Position.Y) >= 1.6f) continue;
@@ -271,10 +271,14 @@ public partial class CityLife
         return push;
     }
 
-    void IBrawlWorld.Says(Brawler who, string cue)
+    void IBrawlWorld.Says(Brawler who, string cue, Cuts cuts, int rank)
     {
-        if (Whose(who) is not { } person || Apart(who.Position) > 2500f) return;
-        Talk(person.Body, cue.ToLowerInvariant() == "thug_tdmg" ? "thug_hit" : cue);
+        if (Whose(who) is { } person && Apart(who.Position) <= Hearing * Hearing) Talk(person.Body, cue, cuts, rank);
+    }
+
+    void IBrawlWorld.Cries(Brawler who, string group, Cuts cuts, int rank)
+    {
+        if (Whose(who) is { } person) Cry(person.Body, group, cuts, rank);
     }
 
     void IBrawlWorld.Daunts(Brawler who, Fright what, float share)
@@ -323,9 +327,11 @@ public partial class CityLife
         if (Whose(who) is { } person) FightSound(person.Body, group, who.Position);
     }
 
-    private Speaker? FightSound(PersonModel body, string group, Vector3 at, Arm? with = null, string surface = "", float loud = 1f)
+    private Speaker? FightSound(PersonModel body, string group, Vector3 at, Arm? with = null, string surface = "", float loud = 1f, bool runs = false)
     {
-        if (Apart(at) > 3000f) return null;
+        var bank = FightBank(body, with);
+        var sound = loud <= 0f ? null : surface != "" ? bank.Foley(group, surface, _random) : runs ? bank.Pick(GameAssets.Hash(group), _random) : bank.Pick(group, _random, false);
+        if (loud > 0f && (sound is not { Tone: var tone } || !runs && tone.Placed && Apart(at) >= tone.Far * tone.Far)) return null;
         Tell(News.Noise, to =>
         {
             to.Write((ushort)body.Tag);
@@ -335,13 +341,16 @@ public partial class CityLife
             to.Write(surface);
             to.Small(loud);
         });
-        string key = with == null ? body.Pack : body.Pack + '/' + with.Name;
-        if (!_fightSounds.TryGetValue(key, out var bank))
-        {
-            _fightSounds[key] = bank = new SoundBank(_assets, "CITY_ARENA", "STREAMS_SFX");
-            foreach (byte[] entity in with == null ? body.Entities() : [with.Item.ReadBytes(1 << 20)]) bank.Read(entity);
-        }
-        return (surface == "" ? bank.Pick(group, _random, false) : bank.Foley(group, surface, _random)) is { } sound ? Emit(sound, at, loud) : null;
+        return sound is { } heard ? Emit(heard, at, loud) : null;
+    }
+
+    private SoundBank FightBank(PersonModel body, Arm? with)
+    {
+        string key = with == null ? $"{body.Pack}/{body.Owner}" : $"{body.Pack}/{body.Owner}/{with.Name}";
+        if (_fightSounds.TryGetValue(key, out var bank)) return bank;
+        _fightSounds[key] = bank = new SoundBank(_assets, "CITY_ARENA", "STREAMS_SFX");
+        foreach (byte[] entity in with == null ? body.Entities() : [with.Item.ReadBytes(1 << 20)]) bank.Read(entity);
+        return bank;
     }
 
     private Speaker Emit((AudioStreamWav Wave, Tone Tone, float Pitch) sound, Vector3 at, float loud = 1f)
@@ -374,7 +383,6 @@ public partial class CityLife
     bool IBrawlWorld.Strikes(Brawler who, Attack attack, HashSet<object> touched)
     {
         if (Whose(who) is not { } person || !attack.Harms) return false;
-        if (person.Body.Muzzle(0) is { } tip) Burst(person.Body, "fx_taserspark", tip);
         if (((IBrawlWorld)this).FoeOf(who) is not { } foe) return false;
         var way = foe.Position - who.Position;
         bool held = who.Clasps || attack.Grips && Him is { Effort: not null };
@@ -435,9 +443,9 @@ public partial class CityLife
         }
         bool Touches(Vector3 at, float girth = Girth) => points.Exists(p => p.DistanceSquaredTo(at) < (attack.Radius + girth) * (attack.Radius + girth));
         bool landed = false;
-        bool aside = _aside;
+        int aside = _aside;
         object prey = Prey(person);
-        foreach (bool side in Sides)
+        foreach (int side in Sides)
         {
             _aside = side;
             if (_hero is not { } hero || touched.Contains(Token) || !Teams.Hostile(who.Team, HeroTeam) || person.Spared.Contains(CarPerson.Hero) ||
@@ -475,7 +483,6 @@ public partial class CityLife
             FightSound(person.Body, "ATTACK_IMPACT", at, surface: surface, loud: Impacts.Loudness(sound.Arg(1)));
         }
         Flash(person.Body.Moves.Impacts, Impacts.Lands, person.Body.Limb(person.Fight.Limb) ?? GameSpace.ToGodot(at));
-        Burst(person.Body, "fx_taserhit", GameSpace.ToGodot(at));
         return true;
     }
 
@@ -491,12 +498,19 @@ public partial class CityLife
 
     private static bool Grazes(Vector3 from, Vector3 way, Vector3 hips, ref float reach)
     {
-        const float Wide = 0.45f, High = 0.5f;
-        var points = Geometry3D.GetClosestPointsBetweenSegments(from, from + way * reach, hips - Vector3.Up * High, hips + Vector3.Up * High);
-        float along = (points[0] - from).Dot(way);
-        if (along < 0f || points[0].DistanceTo(points[1]) > Wide) return false;
-        reach = MathF.Max(0f, along - Wide);
+        var points = Geometry3D.GetClosestPointsBetweenSegments(from, from + way * reach, hips - Vector3.Up * Tall, hips + Vector3.Up * Tall);
+        float along = (points[0] - from).Dot(way), apart = points[0].DistanceTo(points[1]);
+        if (along < 0f || apart > Wide) return false;
+        reach = MathF.Max(0f, along - MathF.Sqrt(Wide * Wide - apart * apart));
         return true;
+    }
+
+    private const float Wide = 0.45f, Tall = 0.5f;
+
+    private static Vector3 Skin(Vector3 at, Vector3 hips, Vector3 otherwise)
+    {
+        var away = at - Geometry3D.GetClosestPointToSegment(at, hips - Vector3.Up * Tall, hips + Vector3.Up * Tall);
+        return away.IsZeroApprox() ? otherwise : away.Normalized();
     }
 
     private GameEffect? Burst(PersonModel body, string name, Vector3 at, Vector3? way = null, float left = 0f)

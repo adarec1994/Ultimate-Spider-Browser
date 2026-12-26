@@ -161,6 +161,7 @@ internal sealed class CarModel
     private static IEnumerable<(string Name, int Id, ArrayMesh Mesh, Transform3D Pose, int Look)> ReadParts(PcmReader pcm, List<Node> nodes, byte[] entity, int detail)
     {
         var drawn = nodes.Where(n => n.Drawn).ToArray();
+        if (drawn.Length > pcm.WorldParts.Count) drawn = [.. drawn.Where(n => !n.Name.Equals("FAKEROOT", StringComparison.OrdinalIgnoreCase))];
         if (drawn.Length != pcm.WorldParts.Count)
             throw new InvalidDataException($"{drawn.Length} drawn parts but {pcm.WorldParts.Count} meshes");
         int[] looks = Looks(pcm, entity);
@@ -355,6 +356,12 @@ internal sealed class CarModel
         if (_cracks.TryGetValue((group, tail), out var found)) return found;
         bool Swings(string name) => IsModular && !tail && (name.StartsWith(group + "_D") || name.StartsWith(group + "_P"));
         return _cracks[(group, tail)] = Cracks(_parts.Values.Where(p => p.Name.StartsWith(group, StringComparison.Ordinal) && !Swings(p.Name)));
+    }
+
+    public ArrayMesh? Cracks(string part)
+    {
+        var key = ($"={part.ToUpperInvariant()}", false);
+        return _cracks.TryGetValue(key, out var found) ? found : _cracks[key] = _parts.TryGetValue(part, out var piece) ? Cracks([piece]) : null;
     }
 
     public (ArrayMesh? Mesh, Vector3 Hinge) DoorCracks(CarStyle style, int seat)

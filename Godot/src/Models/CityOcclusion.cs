@@ -6,7 +6,7 @@ namespace SpiderBrowser.Models;
 
 internal sealed class CityOcclusion(BoxWorld boxes)
 {
-    internal const uint Unseen = 1 << 22;
+    internal const uint Unseen = 1 << 22, UnseenOutside = 1 << 23;
     private const float Reach = 100f, Behind = 20f, Narrow = 0.8f, LeastArea = 16f, LeastShare = 0.01875f, LeastSize = 20f, Touching = 0.01f;
     private const int MostQuads = 399, Kept = 11, Tried = 3, LeastHidden = 1;
 
@@ -115,7 +115,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             if (hidden) ++Hidden;
             if (hidden == thing.Hidden) continue;
             thing.Hidden = hidden;
-            if (GodotObject.IsInstanceValid(thing.Node)) thing.Node.Layers = hidden ? Unseen : thing.Layers;
+            if (GodotObject.IsInstanceValid(thing.Node)) thing.Node.Layers = hidden ? (thing.Layers & CityWorld.Outside) != 0 ? UnseenOutside : Unseen : thing.Layers;
         }
         foreach (var one in _followers)
         {

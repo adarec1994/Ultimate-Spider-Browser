@@ -11,7 +11,7 @@ namespace SpiderBrowser.Traffic;
 internal sealed class SoundBank(GameAssets assets, params string[] banks)
 {
     private readonly SoundTable _table = new(assets, banks);
-    private readonly Dictionary<uint, AudioStreamWav?> _loops = [];
+    private readonly Dictionary<(uint Sample, bool Loops), AudioStreamWav> _turned = [];
 
     public void Read(byte[]? entity)
     {
@@ -22,20 +22,23 @@ internal sealed class SoundBank(GameAssets assets, params string[] banks)
 
     public (AudioStreamWav Wave, Tone Tone, float Pitch)? Pick(string group, Random random, bool loop) => Pick(_table.Find(group), random, loop);
 
+    public (AudioStreamWav Wave, Tone Tone, float Pitch)? Pick(uint group, Random random) => Pick(_table.Find(group), random, null);
+
     public (AudioStreamWav Wave, Tone Tone, float Pitch)? Foley(string type, string surface, Random random) => Pick(_table.Foley(type, surface), random, false);
 
-    private (AudioStreamWav Wave, Tone Tone, float Pitch)? Pick(SoundTable.Group? group, Random random, bool loop)
+    private (AudioStreamWav Wave, Tone Tone, float Pitch)? Pick(SoundTable.Group? group, Random random, bool? loop)
     {
         if (group?.Pick(random.NextSingle()) is not { } choice || _table.Sample(choice.Sample) is not { Wave: { } wave } clip) return null;
-        if (loop)
+        bool loops = loop ?? SoundBanks.Of(assets).Loops(choice.Sample);
+        if (wave.LoopMode != AudioStreamWav.LoopModeEnum.Disabled != loops)
         {
-            if (!_loops.TryGetValue(choice.Sample, out var looped))
+            if (!_turned.TryGetValue((choice.Sample, loops), out var turned))
             {
-                looped = (AudioStreamWav)wave.Duplicate();
-                looped.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
-                _loops[choice.Sample] = looped;
+                turned = (AudioStreamWav)wave.Duplicate();
+                turned.LoopMode = loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
+                _turned[(choice.Sample, loops)] = turned;
             }
-            if (looped != null) wave = looped;
+            wave = turned;
         }
         return (wave, clip.Tone, clip.Tone.Pitch * (1f + (2f * random.NextSingle() - 1f) * choice.Variation));
     }

@@ -72,7 +72,7 @@ internal sealed partial class GameEffect : Node3D
     private sealed class Layer
     {
         public required Texture2D Art;
-        public int Most, Frames, Copies, Burst, Blend;
+        public int Number, Most, Frames, Copies, Burst, Blend;
         public float Start, Lasts, To, PerSecond, Offset, Pace, Lean;
         public bool Turns, Plays, Drifts, Faces, Rides;
         public Vector3 Side, Up;
@@ -120,10 +120,12 @@ internal sealed partial class GameEffect : Node3D
     private bool _hidden;
     private float _rate = 1f, _ahead;
     private Vector3? _last;
+    private EffectNoise? _noise;
 
     public void Restart()
     {
         (_time, _last) = (0f, null);
+        _noise?.Again();
         foreach (var cloud in _clouds)
         {
             cloud.Specks.Clear();
@@ -173,6 +175,7 @@ internal sealed partial class GameEffect : Node3D
             });
             effect._clouds.Add(new Cloud { Layer = layer, Sprites = sprites, Buffer = new float[layer.Most * layer.Copies * 20] });
         }
+        if (number == 0 && (effect._noise = EffectNoise.Of(assets, entity)) is { } noise) effect.AddChild(noise);
         return effect;
     }
 
@@ -244,7 +247,7 @@ internal sealed partial class GameEffect : Node3D
                 if (style > end - StyleSize || I(style) != 7 || assets.ResolveTexture(entity, name) is not { } art) continue;
                 var layer = new Layer
                 {
-                    Art = art, Most = Math.Clamp(I(head), 1, 512), Start = F(head + 4), Lasts = MathF.Min(F(head + 8), Forever),
+                    Art = art, Number = i, Most = Math.Clamp(I(head), 1, 512), Start = F(head + 4), Lasts = MathF.Min(F(head + 8), Forever),
                     Plays = I(style + 12) == 1, Turns = I(style + 16) == 1, Drifts = I(style + 20) == 1,
                     Faces = I(style + 24) != 0, Side = Flip(style + 64), Up = Flip(style + 80),
                     Frames = Math.Clamp(I(style + 28), 1, 16), Blend = I(style + 1328), Lean = F(style + 1340), Rides = I(head + 16) != 0,
@@ -465,6 +468,7 @@ internal sealed partial class GameEffect : Node3D
         cloud.Due += layer.PerSecond * dt;
         int times = (int)cloud.Due, count = times * layer.Burst;
         cloud.Due -= times;
+        if (count > 0 && specks.Count < layer.Most) _noise?.Fired(layer.Number);
         for (int i = 1; i <= count && specks.Count < layer.Most; ++i)
         {
             var speck = new Speck

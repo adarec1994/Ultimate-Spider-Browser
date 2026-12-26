@@ -114,12 +114,17 @@ public partial class Story
     private StoryEntity? Garage(ScriptModule? owner, GameEntry pack, string path, string file, string name)
     {
         if (_city.Life is not { } life || life.Bring(pack, file) is not { } ride) return null;
-        life.Heard -= HearCar;
-        life.Heard += HearCar;
+        Listen(life);
         ride.Told = true;
         var car = new StoryCar { Name = name, File = path, Owner = owner, Ride = ride, Life = life };
         life.Stand(ride, new Vector3(0f, -500f, 0f), Vector3.Back);
         return car;
+    }
+
+    private void Listen(CityLife life)
+    {
+        life.Heard -= HearCar;
+        life.Heard += HearCar;
     }
 
     internal StoryEntity? Park(string name, bool police)

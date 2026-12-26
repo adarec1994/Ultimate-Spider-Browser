@@ -10,23 +10,59 @@ namespace SpiderBrowser.Online;
 
 internal sealed class Duo : IDisposable
 {
-    private const byte Posed = 1, Pictured = 2, Told = 3, Worded = 4;
+    private const byte Posed = 1, Pictured = 2, Told = 3, Worded = 4, Passed = 5, Casts = 6;
     private const double Brisk = 1.0 / 20.0;
-    private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10;
+    private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10, Patience = 1.5;
     private const int MostHeard = 12, Kept = 40;
 
-    private readonly List<Pose> _poses = [];
+    private sealed class Peer(int number)
+    {
+        public readonly int Number = number;
+        public string Name = "";
+        public readonly List<Pose> Poses = [];
+        public readonly HashSet<Pose> Sounded = [];
+        public readonly Queue<(float When, News News, byte[] Body)> News = [];
+        public double Arrived = double.NegativeInfinity, Behind;
+        public Pose? Latest;
+        public bool Invited;
+        public bool Here => Latest is { Here: true };
+
+        public void Take(Pose pose)
+        {
+            double behind = Now - pose.Sent;
+            bool fresh = Poses.Count == 0 || pose.Sent < Poses[^1].Sent || Now - Arrived > 2 || !pose.Here || !Poses[^1].Here;
+            if (fresh)
+            {
+                Poses.Clear();
+                Sounded.Clear();
+                Behind = behind;
+            }
+            else Behind = behind < Behind ? behind : Behind + (behind - Behind) * 0.02;
+            Arrived = Now;
+            Poses.Add(pose);
+            Latest = pose;
+            if (Poses.Count <= Kept) return;
+            Sounded.Remove(Poses[0]);
+            Poses.RemoveAt(0);
+        }
+
+        public void Forget()
+        {
+            Poses.Clear();
+            Sounded.Clear();
+            News.Clear();
+            (Latest, Arrived, Invited) = (null, double.NegativeInfinity, false);
+        }
+    }
+
+    private readonly List<Peer> _peers = [];
     private readonly List<(uint Group, float Volume)> _heard = [];
-    private readonly HashSet<Pose> _sounded = [];
     private readonly double _began = Now;
-    private readonly Queue<(float When, News News, byte[] Body)> _news = [];
     private readonly List<byte[]> _pictures = [];
-    private double _sent, _pictured, _told, _arrived = double.NegativeInfinity, _behind;
-    private int _peer = -1;
+    private double _sent, _pictured, _told, _asked;
     private bool _met;
-    private Pose? _latest;
     private CityWorld? _shared;
-    private byte _sky = byte.MaxValue;
+    private byte _sky = byte.MaxValue, _wished;
     private bool _rains;
     private HeroSounds? _listened;
     private int _opened;
@@ -34,18 +70,22 @@ internal sealed class Duo : IDisposable
     internal Party Party { get; }
     internal event Action<string>? Joined, Left;
     internal ChatLog Chat { get; } = new();
-    internal bool Paired => _peer >= 0;
-    private string _peerName = "";
+    internal bool Paired => _peers.Count > 0;
 
     internal static double Now => Time.GetTicksUsec() / 1e6;
     internal bool Alone => Party.State == OnlineState.Alone;
     internal bool Hosting => Party.State == OnlineState.Hosting;
     internal bool Visiting => Party.State == OnlineState.Joined;
-    internal string Other => _peerName;
+    internal string Other => string.Join(" + ", _peers.Select(p => p.Name));
+    internal HeroRole Part => Visiting && Given is var given and > 0 && given < HeroRole.All.Length && HeroRole.All[given].Guest ? HeroRole.All[given] : HeroRole.Gwen;
+    private byte Given => Party.Members.FirstOrDefault(m => m.Number == Party.You)?.Plays ?? 0;
+    private IEnumerable<Peer> Direct => _peers.Where(p => Hosting || p.Number == 0);
+
+    internal static byte PartOf(HeroRole role) => (byte)Array.IndexOf(HeroRole.All, role);
 
     internal Duo(string name)
     {
-        Party = new Party(() => true) { PlayerName = name };
+        Party = new Party(() => true) { PlayerName = name, Parts = [.. HeroRole.All.Where(r => r.Guest).Select(PartOf)] };
         Party.Hinted += Hinted;
         Party.Said += Said;
     }
@@ -76,61 +116,62 @@ internal sealed class Duo : IDisposable
         _opened = 0;
     }
 
-    private int Peer => Party.State switch
-    {
-        OnlineState.Joined => 0,
-        OnlineState.Hosting => Party.Members.FirstOrDefault(m => m.Number != 0)?.Number ?? -1,
-        _ => -1
-    };
+    private Peer? PeerOf(int number) => _peers.Find(p => p.Number == number);
 
     private void Forget()
     {
         if (GodotObject.IsInstanceValid(_shared)) _shared!.Share(false);
         _shared = null;
-        _poses.Clear();
-        _sounded.Clear();
         _heard.Clear();
-        _news.Clear();
         _pictures.Clear();
-        _latest = null;
-        (_arrived, _met, _sky) = (double.NegativeInfinity, false, byte.MaxValue);
+        foreach (var peer in _peers) peer.Forget();
+        (_met, _sky) = (false, byte.MaxValue);
     }
 
-    private void Hinted(int from, byte[] message)
-    {
-        if (from == _peer && message is [Pictured, ..] && _pictures.Count < 400) _pictures.Add(message);
-        if (from != _peer || message is not [Posed, ..]) return;
-        Pose pose;
-        try { pose = Pose.Read(message); }
-        catch (Exception e) when (e is IOException or FormatException or ArgumentException) { return; }
-        double behind = Now - pose.Sent;
-        bool fresh = _poses.Count == 0 || pose.Sent < _poses[^1].Sent || Now - _arrived > 2 || !pose.Here || !_poses[^1].Here;
-        if (fresh)
-        {
-            _poses.Clear();
-            _sounded.Clear();
-            _behind = behind;
-        }
-        else _behind = behind < _behind ? behind : _behind + (behind - _behind) * 0.02;
-        _arrived = Now;
-        _poses.Add(pose);
-        _latest = pose;
-        if (_poses.Count <= Kept) return;
-        _sounded.Remove(_poses[0]);
-        _poses.RemoveAt(0);
-    }
+    private static byte[] Pass(int from, byte[] message) => [Passed, (byte)from, (byte)(from >> 8), .. message];
 
-    private void Said(int from, byte[] message)
+    private (int From, byte[] Message) Opened(int from, byte[] message) =>
+        Visiting && message is [Passed, var low, var high, _, ..] ? (low | high << 8, message[3..]) : (from, message);
+
+    private void Hinted(int by, byte[] message)
     {
-        if (from == _peer && message is [Worded, ..])
+        if (by == 0 && Visiting && message is [Pictured, ..])
         {
-            Chat.Hear(_peerName, message, Now);
+            if (_pictures.Count < 400) _pictures.Add(message);
             return;
         }
-        if (from != _peer || message is not [Told, _, _, _, _, ..]) return;
-        float when = BitConverter.ToSingle(message, 1);
+        var (from, body) = Opened(by, message);
+        if (body is not [Posed, ..] || PeerOf(from) is not { } peer) return;
+        Pose pose;
+        try { pose = Pose.Read(body); }
+        catch (Exception e) when (e is IOException or FormatException or ArgumentException) { return; }
+        peer.Take(pose);
+        if (!Hosting) return;
+        foreach (var other in _peers)
+            if (other != peer) Party.Hint(other.Number, Pass(from, body));
+    }
+
+    private void Said(int by, byte[] message)
+    {
+        var (from, body) = Opened(by, message);
+        if (PeerOf(from) is not { } peer) return;
+        if (body is [Worded, ..])
+        {
+            Chat.Hear(peer.Name, body, Now);
+            if (!Hosting) return;
+            foreach (var other in _peers)
+                if (other != peer) Party.Say(other.Number, Pass(from, body));
+            return;
+        }
+        if (body is [Casts, var part] && Hosting)
+        {
+            Party.Cast(from, part);
+            return;
+        }
+        if (from != by || body is not [Told, _, _, _, _, ..]) return;
+        float when = BitConverter.ToSingle(body, 1);
         if (!float.IsFinite(when)) return;
-        foreach (var (news, body) in Outbox.Read(message)) _news.Enqueue((when, news, body));
+        foreach (var (news, inside) in Outbox.Read(body)) peer.News.Enqueue((when, news, inside));
     }
 
     private static void Try(Action does)
@@ -145,33 +186,36 @@ internal sealed class Duo : IDisposable
     private void Share(CityWorld city, bool playing, float dt)
     {
         float clock = (float)(Now - _began);
-        double at = Now - _behind - Late;
-        while (_news.TryPeek(out var next) && (Hosting || next.When <= at || next.News == News.Smite))
-        {
-            _news.Dequeue();
-            Try(() =>
+        double at = Now - (PeerOf(0)?.Behind ?? 0) - Late;
+        foreach (var peer in Direct)
+            while (peer.News.TryPeek(out var next) && (Hosting || next.When <= at || next.News == News.Smite))
             {
-                if (next.News == News.Smite) city.Urgent(next.News, next.Body);
-                else city.Learn(next.News, next.Body);
-            });
-        }
+                peer.News.Dequeue();
+                Try(() =>
+                {
+                    if (next.News == News.Smite) city.Urgent(next.News, next.Body);
+                    else city.Learn(peer.Number, next.News, next.Body);
+                });
+            }
         foreach (var picture in _pictures) Try(() => city.Life?.Receive(picture));
         _pictures.Clear();
         if (Visiting) city.Show((float)at, dt);
         else if (Now - _pictured >= (playing ? Brisk : Rest))
         {
             _pictured = Now;
-            city.Depict(new Frames(Pictured, clock, message => Party.Hint(_peer, message)), clock);
+            foreach (var peer in _peers)
+                if (peer.Invited) city.Depict(peer.Number, new Frames(Pictured, clock, message => Party.Hint(peer.Number, message)), clock);
         }
         if (Now - _told < Beat || city.Out == null) return;
         _told = Now;
-        foreach (var message in city.Out.Take(Told, clock)) Party.Say(_peer, message);
+        foreach (var peer in Direct)
+            foreach (var message in city.Out.Take(peer.Number, Told, clock)) Party.Say(peer.Number, message);
     }
 
     internal bool Write(string text, string plays)
     {
-        if (_peer < 0 || Chat.Write(Worded, Party.PlayerName, plays, text, Now) is not { } message) return false;
-        Party.Say(_peer, message);
+        if (_peers.Count == 0 || Chat.Write(Worded, Party.PlayerName, plays, text, Now) is not { } message) return false;
+        foreach (var peer in Direct) Party.Say(peer.Number, message);
         return true;
     }
 
@@ -179,40 +223,81 @@ internal sealed class Duo : IDisposable
     {
         Party.Update(Now);
         Meet(city);
+        if (city != null) city.Hosts = Hosting;
         inside &= city?.Visiting == Visiting;
-        if (_peer < 0 || city is not { Loaded: true })
+        if (_peers.Count == 0 || city is not { Loaded: true })
         {
             Listen(null);
-            city?.FarewellPartner();
+            city?.FarewellPartners();
             city?.Share(false);
+            _shared = null;
+            foreach (var peer in _peers) peer.Invited = false;
             return;
         }
+        (city.Seat, city.OwnTitle) = (Party.You, Party.PlayerName);
+        city.Taken = [.. Party.Members.Where(m => m.Number != Party.You).Select(m => m.Plays)];
+        if (Hosting && city.Role.Guest) city.ChooseHero(HeroRole.Spider);
+        if (Visiting) KeepPart(city);
         Send(city, inside, playing);
-        Show(city, inside, dt);
-        bool together = inside && _latest is { Here: true };
-        if (_shared != city && city.Loaded && together)
+        bool together = false;
+        foreach (var peer in _peers)
         {
-            if (Visiting) _news.Clear();
-            city.Share(true);
-            _shared = city;
+            Show(city, peer, inside, dt);
+            if (!inside || !peer.Here) continue;
+            together = true;
+            if (peer.Invited || Visiting && peer.Number != 0) continue;
+            if (_shared != city)
+            {
+                if (Visiting) peer.News.Clear();
+                city.Share(true);
+                _shared = city;
+            }
+            peer.Invited = true;
+            city.Invite(peer.Number);
         }
         if (_shared != city) return;
-        (city.MateTitle, city.OwnTitle) = (_peerName, Party.PlayerName);
         Combat.Coop.On = together || Combat.Coop.On && inside;
         Share(city, playing, dt);
     }
 
+    private void KeepPart(CityWorld city)
+    {
+        byte plays = PartOf(city.Role), given = Given;
+        if (given == 0 || plays == given)
+        {
+            _wished = 0;
+            return;
+        }
+        if (_wished != plays)
+        {
+            (_wished, _asked) = (plays, Now);
+            Party.Say(0, [Casts, plays]);
+        }
+        else if (Now - _asked > Patience && Part is var part && city.ChooseHero(part)) _wished = 0;
+    }
+
     private void Meet(CityWorld? city)
     {
-        int peer = Peer;
-        if (peer == _peer) return;
-        string before = _peerName;
-        bool had = _peer >= 0;
-        Forget();
-        city?.Unrefuse();
-        (_peer, _peerName) = (peer, peer < 0 ? "" : Party.Members.FirstOrDefault(m => m.Number == peer)?.Name ?? "");
-        if (had) Left?.Invoke(before);
-        if (peer >= 0) Joined?.Invoke(_peerName);
+        var members = Hosting || Visiting ? Party.Members.Where(m => m.Number != Party.You).ToArray() : [];
+        bool had = _peers.Count > 0;
+        foreach (var peer in _peers.Where(p => !Array.Exists(members, m => m.Number == p.Number)).ToArray())
+        {
+            _peers.Remove(peer);
+            city?.Dismiss(peer.Number);
+            Left?.Invoke(peer.Name);
+        }
+        if (had && _peers.Count == 0) Forget();
+        foreach (var member in members)
+        {
+            var peer = PeerOf(member.Number);
+            if (peer == null)
+            {
+                _peers.Add(peer = new Peer(member.Number) { Name = member.Name });
+                city?.Unrefuse(member.Number);
+                Joined?.Invoke(peer.Name);
+            }
+            peer.Name = member.Name;
+        }
     }
 
     private void Listen(HeroSounds? to)
@@ -238,31 +323,33 @@ internal sealed class Duo : IDisposable
         float clock = (float)(Now - _began);
         var pose = inside ? city.Strike(clock, _heard) : new Pose { Sent = clock };
         _heard.Clear();
-        Party.Hint(_peer, pose.Write(Posed));
+        byte[] message = pose.Write(Posed);
+        foreach (var peer in Direct) Party.Hint(peer.Number, message);
     }
 
-    private void Show(CityWorld city, bool inside, float dt)
+    private void Show(CityWorld city, Peer peer, bool inside, float dt)
     {
-        if (_poses.Count == 0 || !_poses[^1].Here || Now - _arrived > Lost)
+        var poses = peer.Poses;
+        if (poses.Count == 0 || !poses[^1].Here || Now - peer.Arrived > Lost)
         {
-            city.Partner?.Hide();
+            city.AllyOf(peer.Number)?.Hide();
             return;
         }
-        var last = _poses[^1];
-        if (!city.Host(last.Role, last.Suit) || !inside || city.Partner is not { } ally) return;
-        if (Visiting) Follow(city, last);
-        double at = Now - _behind - Late;
-        int next = _poses.FindIndex(p => p.Sent >= at);
-        var (from, to) = next switch { -1 => (last, last), 0 => (_poses[0], _poses[0]), _ => (_poses[next - 1], _poses[next]) };
+        var last = poses[^1];
+        if (!city.Host(peer.Number, peer.Name, last.Role, last.Suit) || !inside || city.AllyOf(peer.Number) is not { } ally) return;
+        if (Visiting && peer.Number == 0) Follow(city, last);
+        double at = Now - peer.Behind - Late;
+        int next = poses.FindIndex(p => p.Sent >= at);
+        var (from, to) = next switch { -1 => (last, last), 0 => (poses[0], poses[0]), _ => (poses[next - 1], poses[next]) };
         float span = to.Sent - from.Sent;
-        if (_latest is { Here: true } latest) ally.Know(latest);
+        if (peer.Latest is { Here: true } latest) ally.Know(latest);
         ally.Take(from, to, span > 0f ? (float)Math.Clamp((at - from.Sent) / span, 0, 1) : 1f, dt);
-        foreach (var pose in _poses)
-            if (pose.Sent <= at && pose.Sounds.Count > 0 && _sounded.Add(pose)) ally.Hear(pose);
-        while (_poses.Count > 2 && _poses[1].Sent < at)
+        foreach (var pose in poses)
+            if (pose.Sent <= at && pose.Sounds.Count > 0 && peer.Sounded.Add(pose)) ally.Hear(pose);
+        while (poses.Count > 2 && poses[1].Sent < at)
         {
-            _sounded.Remove(_poses[0]);
-            _poses.RemoveAt(0);
+            peer.Sounded.Remove(poses[0]);
+            poses.RemoveAt(0);
         }
     }
 

@@ -9,7 +9,7 @@ namespace SpiderBrowser.Frontend;
 
 internal sealed partial class ChatBox : CanvasLayer
 {
-    private const float PanelWidth = 300f, PanelHeight = 172f, TabWidth = 78f, TabHeight = 22f, Edge = 12f, LineHeight = 24f, Margin = 8f, OverHints = 158f;
+    private const float PanelWidth = 300f, PanelHeight = 172f, TabWidth = 78f, TabHeight = 22f, Edge = 12f, LineHeight = 24f, Margin = 8f, OverHints = 158f, Crowded = 150f;
     private const float FadeTime = 0.12f, Lingers = 0.4f, ShowsNew = 9f, NewFades = 1.5f, LeastMove = 4f;
     private const int LetterSize = 13, MostNew = 5;
     private const string File = "user://online.cfg";
@@ -27,6 +27,7 @@ internal sealed partial class ChatBox : CanvasLayer
     private Vector2? _held, _spot;
 
     internal static bool Writes { get; private set; }
+    internal bool Crowd { get; set; }
     internal Func<string, bool>? Send { get; set; }
     internal Func<bool, bool>? MayBegin { get; set; }
 
@@ -131,7 +132,7 @@ internal sealed partial class ChatBox : CanvasLayer
         var size = GetViewport().GetVisibleRect().Size;
         float zoom = Math.Max(0.001f, Math.Min(size.X / 640f, size.Y / 480f));
         var room = (size - _panel.Size * zoom).Max(Vector2.Zero);
-        var corner = _spot is { } spot ? room * spot.Clamp(Vector2.Zero, Vector2.One) : new Vector2(Margin * zoom, Math.Max(0f, room.Y - (_playing ? OverHints : Margin) * zoom));
+        var corner = _spot is { } spot ? room * spot.Clamp(Vector2.Zero, Vector2.One) : new Vector2(Margin * zoom, Math.Max(0f, room.Y - (_playing ? Crowd ? Crowded : OverHints : Margin) * zoom));
         if (_held is { } held)
         {
             if (!_moves && _mouse.DistanceTo(_pressed) >= LeastMove)

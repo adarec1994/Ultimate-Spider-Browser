@@ -536,6 +536,7 @@ internal sealed partial class Mind
                 return Word.Webzip;
             }
             bool there = Body.Go(_goal, Speed, Near, dt);
+            if (Body.Astray) return Word.Failure;
             return Time > Stuck && !there && Body.Speed.IsZeroApprox() ? Word.Failure : Word.Stay;
         }
     }

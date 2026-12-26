@@ -41,7 +41,7 @@ internal sealed partial class Mind
         return distance < Number("aware_radius", 40f) ? Vague : Lost;
     }
 
-    private void Say(string cue)
+    public void Say(string cue)
     {
         if (_quiet > 0f) return;
         _quiet = Silence;
@@ -230,7 +230,7 @@ internal sealed partial class Mind
                 var away = (Body.Position - foe.Position) with { Y = 0f };
                 Body.Sidle(Body.Position + (away.IsZeroApprox() ? -Body.Forward : away.Normalized()) * (chain.Near * chain.Near + 1.5f), foe.Position, Stroll, 1f, dt);
             }
-            return Word.Stay;
+            return Body.Astray ? Word.Failure : Word.Stay;
         }
 
         public override void Again() { }
@@ -345,7 +345,7 @@ internal sealed partial class Mind
         public override Word Advance(float dt)
         {
             if (Mind.World.Culprit(Body) is not { } foe) return Word.Failure;
-            return Body.Go(foe.Position + foe.Forward * Brawler.ArrestGap, Stroll, 0.3f, dt) ? Word.Success : Word.Stay;
+            return !Body.Go(foe.Position + foe.Forward * Brawler.ArrestGap, Stroll, 0.3f, dt) ? Word.Stay : Body.Astray ? Word.Failure : Word.Success;
         }
     }
 
@@ -353,7 +353,12 @@ internal sealed partial class Mind
     {
         private bool _done;
 
-        public override void Begin() => _done = Mind.World.Arrests(Body);
+        public override void Begin()
+        {
+            _done = Mind.World.Arrests(Body);
+            if (_done) Mind.Say("SH09_COPARREST");
+        }
+
         public override void Again() { }
         public override Word Advance(float dt) => _done ? Word.Success : Word.Failure;
     }
@@ -368,7 +373,7 @@ internal sealed partial class Mind
         public override Word Advance(float dt)
         {
             if (Mind._spot is not { } spot) return Word.Failure;
-            if (Body.Go(spot, Mind.Runs ? Mind.Number("goto_speed", Stroll) : Stroll, Mind._near, dt)) return Word.Success;
+            if (Body.Go(spot, Mind.Runs ? Mind.Number("goto_speed", Stroll) : Stroll, Mind._near, dt)) return Body.Astray ? Word.Failure : Word.Success;
             _stuck = Body.Position.DistanceTo(_last) < 0.2f * dt ? _stuck + dt : 0f;
             _last = Body.Position;
             return _stuck > 0.5f ? Word.Failure : Word.Stay;

@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Frontend;
 using System;
+using System.Linq;
 
 namespace SpiderBrowser.Models;
 
@@ -44,7 +45,7 @@ public partial class CityWorld
         _musicGain = music;
         _effectsGain = effects;
         Tokens?.SetVolume(effects);
-        foreach (var body in new[] { _hero, Partner is { Alive: true } ally ? ally.Body : null })
+        foreach (var body in Allies.Select(a => a.Body).Prepend(_hero))
         {
             foreach (var folder in new[] { "Web", "Foley" })
             {

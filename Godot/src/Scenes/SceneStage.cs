@@ -205,7 +205,11 @@ internal sealed class SceneStage
         var role = _roles[name] = new Role { Name = name, Actor = actor };
         try
         {
-            if (Living(name) is { } living && (living.Puppet(_assets) ?? (living is StoryHero or StoryPerson ? null : SceneFigure.Spot())) is { } own) (role.Entity, role.Figure) = (living, own);
+            if (Living(name) is { } living && (living.Puppet(_assets) ?? (living is StoryHero or StoryPerson ? null : SceneFigure.Spot())) is { } own)
+            {
+                (role.Entity, role.Figure) = (living, own);
+                if (actor is { Costume: not 0 }) living.Wear(actor.Costume);
+            }
             else if (actor != null && actor.Kind == StreetCar && _story.Park(name, (actor.Look & 2) != 0) is { } car) (role.Entity, role.Figure, role.Made) = (car, SceneFigure.Spot(), true);
             else if (actor != null && _assets.Find(_source, 4, actor.Kind) is { } entity)
             {
@@ -350,7 +354,7 @@ internal sealed class SceneStage
     private void Begin()
     {
         _ready = true;
-        _page = new ScenePage(_assets, _source);
+        _page = new ScenePage(_assets, _source) { Shut = _story.City.Shuts };
         _story.ShowPage(_page);
         _story.Darken(false, 0f);
         Dress();

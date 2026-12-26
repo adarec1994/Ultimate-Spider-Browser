@@ -85,6 +85,8 @@ internal sealed partial class CarView : AnimatableBody3D
         _coats.Clear();
         _hidden.Clear();
         (_picture, _altered) = (null, false);
+        foreach (var layer in _dents.Values) layer.QueueFree();
+        _dents.Clear();
         Wear(_model.RandomStyle(random));
         Sounds?.NewDriver();
     }
@@ -108,6 +110,20 @@ internal sealed partial class CarView : AnimatableBody3D
     {
         _altered |= _picture != picture;
         _picture = picture;
+    }
+
+    private readonly Dictionary<string, MeshInstance3D> _dents = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Dent(string part, int stage)
+    {
+        var material = _model.Stage(stage & 3);
+        if (!_dents.TryGetValue(part, out var layer))
+        {
+            if (material == null || _model.Cracks(part) is not { } mesh) return;
+            layer = _dents[part] = new MeshInstance3D { Name = $"{part}Dent", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _chassis.AddChild(layer);
+        }
+        (layer.MaterialOverride, layer.Visible) = (material, material != null);
     }
 
     private void Settle()

@@ -185,6 +185,14 @@ internal sealed record Attack(uint Category, string Name, string Reaction, strin
         return "";
     }
 
+    public static bool Flagged(byte[] data, string name)
+    {
+        uint hash = GameAssets.Hash(name);
+        for (int at = 8; at <= data.Length - 4; at += 4)
+            if (BitConverter.ToUInt32(data, at) == hash && BitConverter.ToUInt32(data, at - 4) == 1 && BitConverter.ToUInt32(data, at - 8) == 1) return true;
+        return false;
+    }
+
     public static float Number(byte[] data, string name, float fallback)
     {
         uint hash = GameAssets.Hash(name);

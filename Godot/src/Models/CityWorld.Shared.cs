@@ -3,6 +3,7 @@ using SpiderBrowser.Combat;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -13,11 +14,12 @@ public partial class CityWorld
     private const float Recovers = 5f, Along = 25f;
     internal Outbox? Out { get; private set; }
     private bool _sharing;
-    private bool _ready;
-    private int _beats;
+    private readonly HashSet<int> _ready = [];
+    private readonly Dictionary<int, int> _beats = [];
+    private const int Reminds = 60;
     private const float Every = 4f;
     private (byte Swing, float Combat)? _might;
-    private (byte Swing, float Combat)? _toldMight;
+    private readonly Dictionary<int, (byte Swing, float Combat)> _toldMight = [];
     public float CombatLevel => Visiting && _might is { } might ? might.Combat : Story?.Var("gv_combat_level") ?? Every;
     public int SwingSpeed => _hero?.Swing.SpeedLevel ?? 0;
     internal bool WantsTale { get; private set; }
@@ -71,6 +73,8 @@ public partial class CityWorld
         Life?.Introduce();
         Story?.Introduce();
         Tokens?.Share(on ? this : null);
+        _beats.Clear();
+        _toldMight.Clear();
         if (!on && Echo is { } echo)
         {
             echo.EndEcho();
@@ -78,39 +82,79 @@ public partial class CityWorld
             echo.QueueFree();
             Echo = null;
         }
-        (_ready, _might) = (false, null);
-        if (on && Visiting) Out?.Add(News.Ready);
+        _ready.Clear();
+        _might = null;
+        if (!on || !Visiting) return;
+        Out!.Open(0);
+        Out.Add(News.Ready);
     }
 
-    internal void Depict(Frames frames, float clock)
+    internal void Invite(int number)
     {
-        if (Visiting || !_ready || Partner is not { } ally) return;
-        (byte Swing, float Combat) might = ((byte)SwingSpeed, CombatLevel);
-        if (might != _toldMight)
+        if (!Visiting) Out?.Open(number);
+    }
+
+    internal void Dismiss(int number)
+    {
+        Farewell(number);
+        _refused.Remove(number);
+        _ready.Remove(number);
+        _beats.Remove(number);
+        Out?.Close(number);
+        Life?.Introduce(number);
+        Story?.Introduce(number);
+        Tokens?.Introduce(number);
+    }
+
+    internal void Depict(int number, Frames frames, float clock)
+    {
+        if (Visiting || Out == null || AllyOf(number) is not { } ally) return;
+        int beat = _beats[number] = _beats.GetValueOrDefault(number) + 1;
+        if (!_ready.Contains(number))
         {
-            _toldMight = might;
+            if (beat % Reminds == 0) Out.AddTo(number, News.Ready);
+            return;
+        }
+        Out.Only = number;
+        try { Depict(ally, frames, clock, beat); }
+        finally { Out.Only = null; }
+    }
+
+    private void Depict(Ally ally, Frames frames, float clock, int beat)
+    {
+        (byte Swing, float Combat) might = ((byte)SwingSpeed, CombatLevel);
+        if (!_toldMight.TryGetValue(ally.Number, out var told) || told != might)
+        {
+            _toldMight[ally.Number] = might;
             Out?.Add(News.Might, to =>
             {
                 to.Write(might.Swing);
                 to.Write(might.Combat);
             });
         }
-        Life?.Depict(frames, clock);
-        if (++_beats % 2 == 0) Story?.Depict(frames, ally.Latest.Eye);
-        else if (Out is { } news) Tokens?.Depict(frames, news);
+        Life?.Depict(frames, clock, ally);
+        if (beat % 2 == 0) Story?.Depict(frames, ally);
+        else if (Out is { } news) Tokens?.Depict(frames, news, ally.Number);
     }
 
-    internal void Learn(News news, byte[] body)
+    internal void Learn(int who, News news, byte[] body)
     {
         using var from = new BinaryReader(new MemoryStream(body));
         if (news == News.Break)
         {
             var foot = from.Point();
-            _damage?.Fell(foot, from.ReadString());
+            string name = from.ReadString();
+            _damage?.Fell(foot, name);
+            if (!Visiting) Out?.AddBut(who, News.Break, to =>
+            {
+                to.Point(foot);
+                to.Write(name);
+            });
         }
         else if (Visiting)
             switch (news)
             {
+                case News.Ready: Out?.Add(News.Ready); break;
                 case News.Look:
                     string district = from.ReadString();
                     SetLook(district, from.ReadByte());
@@ -124,7 +168,7 @@ public partial class CityWorld
                     break;
                 case News.Aid: Aids(from); break;
                 case News.Duel: Tokens?.LearnDuel(from); break;
-                case News.Crown: Crown(from.ReadBoolean()); break;
+                case News.Crown: Crown(from.ReadUInt16()); break;
                 case News.Bring: Follow(from.Point()); break;
                 case News.Sites or News.Race: Tokens?.Learn(news, from); break;
                 case >= News.Stage and <= News.Hush:
@@ -137,12 +181,13 @@ public partial class CityWorld
             switch (news)
             {
                 case News.Ready:
-                    (_ready, _toldMight) = (true, null);
-                    Life?.Introduce();
-                    Story?.Introduce();
-                    Tokens?.Introduce();
+                    _ready.Add(who);
+                    _toldMight.Remove(who);
+                    Life?.Introduce(who);
+                    Story?.Introduce(who);
+                    Tokens?.Introduce(who);
                     foreach (var (place, variant) in _shown)
-                        Out?.Add(News.Look, to =>
+                        Out?.AddTo(who, News.Look, to =>
                         {
                             to.Write(place);
                             to.Write((byte)variant);
@@ -151,10 +196,10 @@ public partial class CityWorld
                 case News.Press:
                     byte what = from.ReadByte();
                     if (Story != null) Story.Pushed(what);
-                    else if (what == 100 && Mate is { } mate) Tokens?.WallJump(mate.GlobalPosition + mate.RootOffset);
+                    else if (what == 100 && AllyOf(who)?.Body is { } mate) Tokens?.WallJump(mate.GlobalPosition + mate.RootOffset);
                     break;
                 case News.Aid: Aids(from); break;
-                case News.Gate: Reported(from); break;
+                case News.Gate: Reported(who, from); break;
                 case News.Command:
                     string input = from.ReadString();
                     Tokens?.Ordered(input, from.ReadInt16());
@@ -163,7 +208,7 @@ public partial class CityWorld
                     int id = from.ReadUInt16();
                     Story?.Wounded(id, from.Small());
                     break;
-                default: Life?.Obey(news, from); break;
+                default: Life?.Obey(who, news, from); break;
             }
     }
 

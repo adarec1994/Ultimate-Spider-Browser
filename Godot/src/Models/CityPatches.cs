@@ -11,6 +11,8 @@ internal sealed class CityPatches
     private sealed record Strips(string Model, string Material, int Layer, Vector3 Center,
         Vector3[] Points, Vector2[] Uv, Color[] Colors, List<int> Triangles);
     private readonly Dictionary<string, List<Strips>> _districts = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly (string District, Rect2 Area, float Height)[] Gaps =
+        [("DI", new(-340.6f, 1199.6f, 2.6f, 1.5f), 0.2f), ("DI", new(-311.2f, 1199.6f, 1.3f, 1.1f), 0.2f)];
 
     public CityPatches()
     {
@@ -47,6 +49,11 @@ internal sealed class CityPatches
                     Vector3 a = strips.Points[strips.Triangles[i]], b = strips.Points[strips.Triangles[i + 1]], c = strips.Points[strips.Triangles[i + 2]];
                     if ((c - a).Cross(b - a).Normalized().Y > 0.7324f) corners.AddRange([a, b, c]);
                 }
+        foreach (var (_, area, height) in Array.FindAll(Gaps, g => g.District.Equals(district, StringComparison.OrdinalIgnoreCase)))
+        {
+            Vector3 Corner(int x, int y) => new(area.Position.X + area.Size.X * x, height, area.Position.Y + area.Size.Y * y);
+            corners.AddRange([Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 0), Corner(1, 1), Corner(0, 1)]);
+        }
         return corners.ToArray();
     }
 

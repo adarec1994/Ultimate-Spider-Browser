@@ -4,6 +4,7 @@ using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SpiderBrowser.Models;
 
@@ -11,24 +12,30 @@ public partial class CityWorld
 {
     private const float Slight = 1f / 2000f;
     internal bool Visiting { get; set; }
-    internal Ally? Partner { get; private set; }
-    public bool PartnerShown => Partner is { Shown: true };
-    public Vector3 PartnerPlace => Partner is { Alive: true } ally ? ally.Place : Vector3.Zero;
-    public string PartnerName => Partner is { Alive: true } ally ? $"{ally.Role.Name}:{ally.Suit.Pack}" : "";
-    private bool _refused;
-    internal string MateTitle { get; set; } = "";
+    internal bool Hosts { get; set; }
+    internal int Seat { get; set; }
+    internal byte[] Taken { get; set; } = [];
+    private readonly SortedDictionary<int, Ally> _allies = [];
+    private readonly HashSet<int> _refused = [];
+    internal IEnumerable<Ally> Allies => _allies.Values.Where(a => a.Alive);
+    internal IEnumerable<Ally> Others => _allies.Values.Where(a => a.Shown);
+    internal IEnumerable<Ally> Mates => Visiting ? [] : Others;
+    internal Ally? AllyOf(int number) => _allies.GetValueOrDefault(number) is { Alive: true } ally ? ally : null;
+    public bool PartnerShown => Others.Any();
+    public int PartnerCount => Others.Count();
+    public Vector3 PartnerPlace => Allies.FirstOrDefault()?.Place ?? Vector3.Zero;
+    public string PartnerName => string.Join(" ", Allies.Select(a => $"{a.Role.Name}:{a.Suit.Pack}"));
     internal string OwnTitle { get; set; } = "";
-    internal SpiderMan? Mate => !Visiting && Partner is { Shown: true } ally ? ally.Body : null;
-    internal Vector3 MateEye => Partner!.Latest.Eye;
-    internal Vector3 MateLook => Partner!.Latest.Look;
 
-    internal bool BeVisitor()
+    private bool Open(HeroRole role) => Visiting ? role.Guest && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Guest);
+
+    internal bool BeVisitor(HeroRole role)
     {
         if (_hero == null || Story != null) return false;
         if (Tokens?.Racing == true) RaceInput("cancel");
         Visiting = true;
-        (_webhead, _gwenSuit) = (HeroRole.Gwen, HeroCostume.Gwen[0]);
-        return Role == HeroRole.Gwen ? Dress(_gwenSuit) : SwitchHero(HeroRole.Gwen, false);
+        _webhead = role;
+        return Role == role ? Dress(Worn(role)) : SwitchHero(role, false);
     }
 
     internal void DefaultToSpidey(bool beaten)
@@ -62,7 +69,7 @@ public partial class CityWorld
         return pose;
     }
 
-    internal bool Host(byte role, uint suit)
+    internal bool Host(int number, string name, byte role, uint suit)
     {
         if (role >= HeroRole.All.Length || _runtime == null || !Loaded) return false;
         var who = HeroRole.All[role];
@@ -71,41 +78,52 @@ public partial class CityWorld
         if (!who.Available(_runtime)) (who, worn) = (HeroRole.Spider, HeroCostume.Default(false));
         else if (who != HeroRole.Sable && !worn.Available(_runtime))
             worn = Array.Find(who.Suits, s => s.Pack == worn.Pack + "_COSTUME" && s.Available(_runtime)) ?? HeroCostume.Default(who.Symbiote);
-        if (Partner is { Alive: true } now && now.Role == who && now.Suit == worn) return true;
-        if (_refused) return false;
-        FarewellPartner();
-        try { Partner = Ally.Create(this, _runtime, who, worn); }
+        if (AllyOf(number) is { } now && now.Role == who && now.Suit == worn)
+        {
+            now.Name = name;
+            return true;
+        }
+        if (_refused.Contains(number)) return false;
+        Farewell(number);
+        Ally ally;
+        try { ally = _allies[number] = Ally.Create(this, _runtime, who, worn, number, name); }
         catch (Exception e)
         {
-            _refused = true;
+            _refused.Add(number);
             GD.PushWarning($"[Online] Cannot show the other player as {who.Name}: {e.Message}");
             return false;
         }
         if (!Visiting)
-            Partner.Body.Afar!.Struck = (blow, momentum) =>
+            ally.Body.Afar!.Struck = (blow, momentum) =>
             {
                 if (Out == null) return false;
-                Out.Add(News.Smite, to =>
+                Out.AddTo(number, News.Smite, to =>
                 {
                     to.Blow(blow);
                     to.Way(momentum);
                 });
                 return true;
             };
-        _layers.Add((Node3D)Partner.Body);
+        _layers.Add((Node3D)ally.Body);
         SetCityVolume(_musicGain, _effectsGain);
         return true;
     }
 
-    internal void FarewellPartner()
+    private void Farewell(int number)
     {
-        if (Partner is { Alive: true } ally) _layers.Remove((Node3D)ally.Body);
-        Partner?.Leave();
-        Partner = null;
+        if (!_allies.Remove(number, out var ally)) return;
+        if (ally.Alive) _layers.Remove((Node3D)ally.Body);
+        ally.Leave();
+    }
+
+    internal void FarewellPartners()
+    {
+        if (_allies.Count == 0) return;
+        foreach (int number in _allies.Keys.ToArray()) Farewell(number);
         Coop.On = false;
     }
 
-    internal void Unrefuse() => _refused = false;
+    internal void Unrefuse(int number) => _refused.Remove(number);
 
     internal void MeetAt(Vector3 place)
     {

@@ -20,6 +20,7 @@ internal sealed class Link(Action<byte[], IPEndPoint> send, IPEndPoint at, byte[
 
     public IPEndPoint At => at;
     public string Name { get; set; } = "";
+    public byte Plays { get; set; }
     public bool Lost { get; private set; }
 
     public int Number { get; init; }

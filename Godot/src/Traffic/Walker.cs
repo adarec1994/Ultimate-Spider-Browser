@@ -42,12 +42,13 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     public float Stuck { get; private set; }
 
     private bool _reverse;
-    private int _node, _spawns, _frame;
+    private int _node, _frame;
     private float _side, _time, _pace, _haste, _cries;
     private bool _astray, _frozen;
     private Vector3 _target, _flee, _dodge;
     private PointsOfInterest.Point? _seen;
     private Vector3 _throw;
+    public const string Chat = "City";
     public string? Cry { get; set; }
     public Action? Forwards { get; set; }
 
@@ -65,7 +66,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     {
         Active = true;
         Flying = _frozen = _astray = Unheld = false;
-        Look = _spawns++ + Index;
+        Look = world.Random.Next(ushort.MaxValue + 1);
         Health = FullHealth;
         _side = side;
         _seen = null;
@@ -76,6 +77,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         var ahead = Level(_target - Position);
         if (!ahead.IsZeroApprox()) Forward = ahead.Normalized();
         Enter(Mood.Walking);
+        Cry = Chat;
     }
 
     public void Remove()
@@ -159,9 +161,9 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         }
         if (Mood != Mood.Dodging)
         {
-            if (FindDodge() is { } escape)
+            if (FindDodge() is var (away, heading))
             {
-                Dodge(escape);
+                Dodge(away, heading);
                 return;
             }
             Notice();
@@ -199,6 +201,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
                 if (_seen is not { } point)
                 {
                     Settle();
+                    Cry ??= Chat;
                     break;
                 }
                 if (Mood != Mood.Calming) Face(point.Position - Position, dt);
@@ -306,14 +309,15 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         return false;
     }
 
-    private Vector3? FindDodge()
+    private (Vector3 Away, Vector3 Heading)? FindDodge()
     {
         foreach (var threat in world.Threats)
         {
             var from = Position - threat.Position;
             float distance = from.LengthSquared(), speed = threat.Velocity.Length();
-            if (distance >= 49f || speed <= 0.5f || (distance < 0.64f && speed < 2f)) continue;
+            if (distance >= 25f || speed <= 0.5f) continue;
             var heading = threat.Velocity / speed;
+            if (distance < 0.64f && speed < 2f) return (Level(from), heading);
             var own = Forward * Speed;
             float time = 0f, along = 0f;
             Vector3 self = Position;
@@ -324,23 +328,35 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
                 time = Math.Max(0f, along) / speed;
             }
             if (along < 0f) continue;
-            var away = Level(self - (threat.Position + heading * along));
-            if (away.LengthSquared() >= 1f) continue;
-            if (away.LengthSquared() < 1e-4f) away = new Vector3(heading.Z, 0f, -heading.X);
-            return away.Normalized();
+            var passes = threat.Position + heading * along;
+            if (Level(self - passes).LengthSquared() < 1f) return (Level(Position - passes), heading);
         }
         return null;
     }
 
-    private void Dodge(Vector3 escape)
+    private float Aside()
     {
+        if (Lane is not { } lane || lane.Nodes.Length < 2) return 0f;
+        int before = Math.Clamp(_node + (_reverse ? 1 : -1), 0, lane.Nodes.Length - 1), after = before == _node ? before + (before == 0 ? 1 : -1) : _node;
+        var ahead = Level(lane.Node(after) - lane.Node(before));
+        return ahead.IsZeroApprox() ? 0f : Level(Position - _target).Dot(new Vector3(ahead.Z, 0f, -ahead.X).Normalized());
+    }
+
+    private void Dodge(Vector3 away, Vector3 heading)
+    {
+        const float Skew = 0.5f, Room = 0.1f;
         var right = new Vector3(Forward.Z, 0f, -Forward.X);
-        float side = right.Dot(escape), front = Forward.Dot(escape);
-        var way = Math.Abs(side) >= Math.Abs(front) ? right * MathF.Sign(side) : Forward * MathF.Sign(front);
+        var way = Forward * (away.Dot(Forward) > 0f ? 1f : -1f);
+        if (MathF.Abs(Forward.Dot(heading)) > Skew)
+        {
+            bool left = away.Dot(right) < 0f, inner = (Lane?.Start ?? Lane?.End)?.All.Find(l => l.Kind == LaneKind.Pedestrian) == Lane != _reverse;
+            float aside = Aside();
+            if (left ? aside > (inner ? -Room : 0f) : aside < (inner ? 0f : Room)) way = left ? -right : right;
+        }
         if (world.Obstructed(Position, Position + way * 1.2f)) way = -way;
         _dodge = way;
         Cry = "bump";
-        side = right.Dot(way);
+        float side = right.Dot(way);
         Timed(Mood.Dodging, side > 0.5f ? "dodge_right" : side < -0.5f ? "dodge_left"
             : Forward.Dot(way) > 0f ? "dodge_forward" : "dodge_back");
     }
@@ -354,6 +370,8 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         _seen = point;
         if (point != null) React();
         else if (Mood is not (Mood.Walking or Mood.WaitingToCross or Mood.Cowering)) Settle();
+        else return;
+        Cry ??= Chat;
     }
 
     private void React()
@@ -361,6 +379,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         if (_seen is not { } point)
         {
             Settle();
+            Cry ??= Chat;
             return;
         }
         float far = point.Position.DistanceTo(Position), luck = world.Random.NextSingle();

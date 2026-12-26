@@ -16,8 +16,9 @@ internal sealed class WorldIndex
     internal readonly Dictionary<string, PcmReader> Shared = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<uint, (PcmReader Pcm, int Part)> Landmarks = [];
     internal sealed record Look(string District, int Variant);
-    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible, Transform3D Mount, Look? Look, int Reach), List<Transform3D>> Props = [];
-    internal readonly record struct Piece(PcmReader Pcm, int Part, Transform3D Pose, Transform3D Mount, bool Visible, Look? Look);
+    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible, Transform3D Mount, Look? Look, int Reach, bool Room), List<Transform3D>> Props = [];
+    private const string Room = "_INT_";
+    internal readonly record struct Piece(PcmReader Pcm, int Part, Transform3D Pose, Transform3D Mount, bool Visible, Look? Look, int Member);
     internal readonly Dictionary<uint, List<Piece>> Named = [];
     internal readonly List<(uint Name, Transform3D Pose, Look? Look)> Marks = [];
     internal readonly record struct Zone(string Name, Vector3 Centre, Plane[] Sides, bool Told, Look? Look)
@@ -86,7 +87,7 @@ internal sealed class WorldIndex
                     }
                     else if (key == name + "C" || key == name + "R")
                     {
-                        (stem.Contains("_INT_") ? Interiors : Regions).Add((name, reader));
+                        (stem.Contains(Room) ? Interiors : Regions).Add((name, reader));
                         continue;
                     }
                     _global.TryAdd(entry.Hash, reader);
@@ -113,10 +114,10 @@ internal sealed class WorldIndex
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Placement(int pack, uint pcm, int offset, int kind, IntPtr transform, IntPtr mount, int entity, int bytes, int soundTable, int record);
+    private delegate int Placement(int pack, uint pcm, int offset, int kind, IntPtr transform, IntPtr mount, int entity, int bytes, int soundTable, int record, int member);
 
     [DllImport("SpiderWorld", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int usm_placements_v5(uint[] bindings, int count, uint[] files, int fileCount, byte[] data, int length, Placement place);
+    private static extern int usm_placements_v6(uint[] bindings, int count, uint[] files, int fileCount, byte[] data, int length, Placement place);
 
     private static Transform3D ReadPose(ReadOnlySpan<float> m) => GameSpace.ToGodot(new Transform3D(
         new(m[0], m[1], m[2]), new(m[4], m[5], m[6]), new(m[8], m[9], m[10]), new(m[12], m[13], m[14])));
@@ -223,7 +224,7 @@ internal sealed class WorldIndex
         float[] v = new float[16];
         Exception? error = null;
         var data = stream.GetBuffer();
-        int Record(int pack, uint hash, int part, int kind, IntPtr matrix, IntPtr member, int entity, int bytes, int soundTable, int record)
+        int Record(int pack, uint hash, int part, int kind, IntPtr matrix, IntPtr seat, int entity, int bytes, int soundTable, int record, int member)
         {
             try
             {
@@ -235,9 +236,9 @@ internal sealed class WorldIndex
                 var pose = ReadPose(v);
                 if (!pose.IsFinite()) return 1;
                 var mount = Transform3D.Identity;
-                if (member != IntPtr.Zero)
+                if (seat != IntPtr.Zero)
                 {
-                    Marshal.Copy(member, v, 0, 16);
+                    Marshal.Copy(seat, v, 0, 16);
                     mount = ReadPose(v);
                     if (mount.IsEqualApprox(Transform3D.Identity)) mount = Transform3D.Identity;
                 }
@@ -272,9 +273,9 @@ internal sealed class WorldIndex
                 if (record > 0 && kind != 2 && BitConverter.ToUInt32(data, record + 16) is var named and not 0)
                 {
                     if (!Named.TryGetValue(named, out var pieces)) Named[named] = pieces = [];
-                    pieces.Add(new Piece(pcm, part, pose, mount, visible, look));
+                    pieces.Add(new Piece(pcm, part, pose, mount, visible, look, member));
                 }
-                var key = (pcm, part, kind, visible, mount, look, record <= 0 ? 0 : data[record + (kind == 2 ? 16 : 8)] & 0xF);
+                var key = (pcm, part, kind, visible, mount, look, record <= 0 ? 0 : data[record + (kind == 2 ? 16 : 8)] & 0xF, Packs[pack].Contains(Room));
                 if (!Props.TryGetValue(key, out var instances)) Props[key] = instances = [];
                 instances.Add(pose);
                 Counts[kind]++;
@@ -283,7 +284,7 @@ internal sealed class WorldIndex
             catch (Exception e) { error = e; return 0; }
         }
 
-        int count = usm_placements_v5(_bindings.ToArray(), _bindings.Count / 4,
+        int count = usm_placements_v6(_bindings.ToArray(), _bindings.Count / 4,
             files.ToArray(), files.Count / 4, data, blocks, Record);
         if (error != null) throw error;
         if (count != _blocks.Count) throw new InvalidDataException("Could not read city scene placements.");

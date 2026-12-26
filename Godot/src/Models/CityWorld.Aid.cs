@@ -2,7 +2,9 @@ using Godot;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace SpiderBrowser.Models;
 
@@ -10,22 +12,31 @@ public partial class CityWorld
 {
     private const float AidTime = 5f, AidReach = 2.6f, AidRise = 1.8f, Grace = 1.5f, Again = 1f;
     private const byte Woken = 255, Afresh = 254, Lost = 253;
-    private const string BothDown = "BOTH DOWN! RESTARTING...";
+    private const ushort Everyone = ushort.MaxValue;
+    private string AllDown => PartnerCount > 1 ? "EVERYONE IS DOWN! RESTARTING..." : "BOTH DOWN! RESTARTING...";
     private float _aid, _waited, _waking;
     private bool _aiding, _fell;
     private byte _toldAid;
+    private int _whom = -1, _helper = -1;
 
-    internal bool Paired => Out != null && Partner is { Shown: true };
+    internal bool Paired => Out != null && Others.Any();
     internal bool Aiding => _aiding;
     public float Aid => _aid / AidTime;
     public float Aided { get; private set; }
+    internal Ally? Helper => Aided > 0f && AllyOf(_helper) is { Shown: true } ally ? ally : null;
+    internal Ally? Needy { get; private set; }
+    internal IEnumerable<Ally> Downed => Out == null ? [] : Others.Where(a => a.Down);
     public bool HeroDown => _hero?.Down == true;
-    public bool MateDown => Paired && Partner!.Down;
-    public bool MayAid => MateDown && _hero is { Down: false, Stricken: false, RaceLocked: false } hero && Near(hero);
+    public bool MateDown => Downed.Any();
+    public bool MayAid => Needy != null;
 
-    private bool Near(SpiderMan hero)
+    private Ally? Reached() => _hero is { Down: false, Stricken: false, RaceLocked: false } hero
+        ? _aiding ? AllyOf(_whom) is { Shown: true, Down: true } held && Near(hero, held) ? held : null
+        : Downed.Where(a => Near(hero, a)).MinBy(a => a.Place.DistanceSquaredTo(hero.GlobalPosition)) : null;
+
+    private static bool Near(SpiderMan hero, Ally ally)
     {
-        var way = Partner!.Place - (hero.GlobalPosition + hero.RootOffset);
+        var way = ally.Place - (hero.GlobalPosition + hero.RootOffset);
         return MathF.Abs(way.Y) < AidRise && way.Slide(Vector3.Up).Length() < AidReach;
     }
 
@@ -36,6 +47,7 @@ public partial class CityWorld
     private void AdvanceAid(float dt)
     {
         if (_hero is not { } hero) return;
+        Needy = Reached();
         AidOn(hero, dt);
         if (!hero.Down) (_fell, _waited, Aided) = (false, 0f, 0f);
         _waking -= dt;
@@ -45,7 +57,7 @@ public partial class CityWorld
             return;
         }
         bool staged = Story is { MayLookDown: false };
-        if (staged && MateDown && _waking <= 0f && (_fell || !hero.Down)) Wake(Woken);
+        if (staged && MateDown && _waking <= 0f && (_fell || !hero.Down)) WakeAll(Woken);
         if (!_fell) return;
         if (Paired)
         {
@@ -54,7 +66,7 @@ public partial class CityWorld
                 Rise(hero, HalfHealth);
                 return;
             }
-            if (!Partner!.Down)
+            if (Others.Any(a => !a.Down))
             {
                 _waited = 0f;
                 return;
@@ -73,8 +85,9 @@ public partial class CityWorld
         if (_aiding && (!MayAid || !hero.Led || !hero.KeepsHold)) LetBe(hero);
         else if (!_aiding && hero.KeepsHold && Helps(hero))
         {
-            _aiding = true;
-            hero.Kneel(Partner!.Place);
+            if (_whom != Needy!.Number) _aid = 0f;
+            (_aiding, _whom) = (true, Needy.Number);
+            hero.Kneel(Needy.Place);
         }
         if (_aiding)
         {
@@ -84,14 +97,14 @@ public partial class CityWorld
             {
                 LetBe(hero);
                 _aid = 0f;
-                Wake(Woken);
+                Wake(_whom, Woken);
             }
         }
         else _aid = MateDown ? MathF.Max(0f, _aid - dt) : 0f;
         byte share = (byte)(Math.Clamp(Aid, 0f, 1f) * 25f);
         if (share == _toldAid) return;
         _toldAid = share;
-        Out?.Add(News.Aid, to => to.Write((byte)(share * 4)));
+        Tell(_whom, (byte)(share * 4));
     }
 
     private void LetBe(SpiderMan hero)
@@ -100,39 +113,62 @@ public partial class CityWorld
         hero.Unlead();
     }
 
-    private void Wake(byte how)
+    private void Wake(int whom, byte how)
     {
         _waking = Again;
-        Out?.Add(News.Aid, to => to.Write(how));
+        Tell(whom, how);
+    }
+
+    private void WakeAll(byte how)
+    {
+        foreach (var ally in Downed.ToArray()) Wake(ally.Number, how);
+    }
+
+    private void Tell(int whom, byte what, int? by = null)
+    {
+        void Say(BinaryWriter to)
+        {
+            to.Write((ushort)whom);
+            to.Write((ushort)(by ?? Seat));
+            to.Write(what);
+        }
+        if (Visiting || whom == Everyone) Out?.Add(News.Aid, Say);
+        else if (whom >= 0) Out?.AddTo(whom, News.Aid, Say);
     }
 
     internal void Restarting()
     {
-        Hud?.Crown(BothDown, false);
-        Out?.Add(News.Aid, to => to.Write(Lost));
+        Hud?.Crown(AllDown, false);
+        Tell(Everyone, Lost);
     }
 
     internal void WakeMate()
     {
-        if (!Visiting && MateDown) Wake(Afresh);
+        if (!Visiting) WakeAll(Afresh);
     }
 
     private void Aids(BinaryReader from)
     {
+        int whom = from.ReadUInt16(), by = from.ReadUInt16();
         byte what = from.ReadByte();
+        if (!Visiting && whom != Seat)
+        {
+            Tell(whom, what, by);
+            return;
+        }
         if (what == Lost)
         {
-            Hud?.Crown(BothDown, false);
+            Hud?.Crown(AllDown, false);
             return;
         }
         if (what < Lost)
         {
-            Aided = what / 100f;
+            (Aided, _helper) = (what / 100f, by);
             return;
         }
         if (_hero is not { Down: true } hero) return;
         Rise(hero, what == Woken ? HalfHealth : 1f);
-        if (what == Afresh && Partner is { Shown: true } ally && ally.Place.DistanceTo(hero.GlobalPosition) > Along) MeetAt(ally.Place);
+        if (what == Afresh && AllyOf(0) is { Shown: true } ally && ally.Place.DistanceTo(hero.GlobalPosition) > Along) MeetAt(ally.Place);
     }
 
     private void Rise(SpiderMan hero, float share)

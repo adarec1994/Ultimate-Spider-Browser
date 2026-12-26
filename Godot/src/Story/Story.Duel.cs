@@ -3,6 +3,8 @@ using SpiderBrowser.Models;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace SpiderBrowser.Story;
@@ -15,21 +17,23 @@ public partial class Story
     private int _asks;
     private ScriptInstance? _last;
     private Course? _duel;
-    private int _run, _ownGate, _mateGate;
+    private int _run, _ownGate, _winner;
+    private readonly Dictionary<int, int> _mateGates = [];
     private bool _gone, _settled, _mateWon, _conceded;
 
     private bool OnStorm => On("LM_STORM_RACES");
     private bool Racing => OnStorm || On("TRICK_RACE");
     internal bool Duelling => _duel != null;
-    internal (Course Race, int Own, int Mate)? Duel => _duel is { } race ? (race, _ownGate, _mateGate) : null;
-    public int[] Standings() => [_ownGate, _mateGate, _settled ? 1 : 0, _mateWon ? 1 : 0];
+    internal Course? Duel => _duel;
+    internal int GateOf(int number) => number == 0 ? _ownGate : _mateGates.GetValueOrDefault(number);
+    public int[] Standings() => [_ownGate, _mateGates.Values.DefaultIfEmpty(0).First(), _settled ? 1 : 0, _mateWon ? 1 : 0];
 
     private float Shared(int cell) => BitConverter.Int32BitsToSingle(_machine.Shared.Cells[cell]);
     private int[]? RaceCells => _missions.Current?.Module is { } module && module.Statics.TryGetValue(module.File.Global, out var cells) && cells.Length > GateCell ? cells : null;
 
     private void AdvanceDuel()
     {
-        if (!Racing || _city.Mate == null || _city.Tokens is not { } tokens)
+        if (!Racing || !_city.Mates.Any() || _city.Tokens is not { } tokens)
         {
             if (_duel != null) SayDuel(_duel = null);
             return;
@@ -43,7 +47,8 @@ public partial class Story
                 _duel ??= tokens.CourseFrom(place, OnStorm);
                 if (_duel == null) return;
                 _run = (_run + 1) % 250;
-                (_ownGate, _mateGate, _gone, _settled, _mateWon, _conceded) = (0, 0, false, false, false, false);
+                (_ownGate, _winner, _gone, _settled, _mateWon, _conceded) = (0, 0, false, false, false, false);
+                _mateGates.Clear();
                 _asks = 0;
                 SayDuel(_duel);
             }
@@ -58,7 +63,7 @@ public partial class Story
         if (_mateWon && !_conceded) _conceded = Concede();
         if (_settled || !_mateWon && !Won()) return;
         _settled = true;
-        _city.Crown(_mateWon);
+        _city.Crown(_mateWon ? _winner : 0);
     }
 
     private bool Won()
@@ -96,18 +101,23 @@ public partial class Story
         return false;
     }
 
-    internal void MatePassed(int run, int gate)
+    internal void MatePassed(int who, int run, int gate)
     {
         if (_duel == null || run != _run || _settled) return;
-        _mateGate = Math.Clamp(gate, _mateGate, _duel.Gates.Length);
-        if (_mateGate == _duel.Gates.Length) _mateWon = true;
+        int now = _mateGates[who] = Math.Clamp(gate, GateOf(who), _duel.Gates.Length);
+        if (now == _duel.Gates.Length && !_mateWon) (_mateWon, _winner) = (true, who);
     }
 
-    private void SayDuel(Course? race) => _city.Out?.Add(News.Duel, to =>
+    private void SayDuel(Course? race, int? whom = null)
     {
-        to.Write((short)(race?.Id ?? -1));
-        to.Write(race?.Storm == true);
-        to.Write((byte)_run);
-        to.Write(_gone);
-    });
+        void Say(BinaryWriter to)
+        {
+            to.Write((short)(race?.Id ?? -1));
+            to.Write(race?.Storm == true);
+            to.Write((byte)_run);
+            to.Write(_gone);
+        }
+        if (whom is { } one) _city.Out?.AddTo(one, News.Duel, Say);
+        else _city.Out?.Add(News.Duel, Say);
+    }
 }

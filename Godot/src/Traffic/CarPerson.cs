@@ -69,8 +69,8 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     public Action<CityLife.Shot, object?>? WentOff { get; set; }
     public object? Quarry { get; set; }
     public Meal? Meal { get; set; }
-    public static readonly object Hero = new(), Mate = new();
-    public bool Aside { get; set; }
+    public static readonly object Hero = new();
+    public int Aside { get; set; }
     public int Tag { get; set; }
     public Func<Blow, bool>? Forwards { get; set; }
     public Action<Vector3, float>? Ties { get; set; }
@@ -116,7 +116,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     {
         if (!((IMark)this).Around) return false;
         if (Forwards != null) return Forwards(blow);
-        if (blow.ByHero) Aside = false;
+        if (blow.ByHero) Aside = 0;
         return Fight.Suffer(Here(blow), blow.By?.Name ?? "");
     }
     public bool Edible => Active && !InsideCar && !Hidden && !Overlooked && (State is Step.Fighting or Step.OnFoot) && !Fight.Asleep && Fight is { Beaten: false, Tasty: true, Stance: not (Stance.Eaten or Stance.Cuffed) };

@@ -105,7 +105,8 @@ public partial class StoryHud : Control
     {
         if (on && _race.Panel == null) _race.Panel = Panel("race_meter");
         Switch(_race, on, "CHASE_METER_OPEN", "CHASE_METER_CLOSE");
-        if (on) (_heroAt, _bossAt, _mateAt) = (0f, 0f, 0f);
+        if (on) (_heroAt, _bossAt) = (0f, 0f);
+        if (on) _racing.Clear();
     }
 
     internal void SetRunners(int runner, int rival) => (_runner, _rival) = (runner, rival);
@@ -306,9 +307,7 @@ public partial class StoryHud : Control
 
     private void DrawRace(Transform2D page)
     {
-        var mate = _city.Partner is { Shown: true } ally ? ally.Role : null;
-        float own = mate == null ? _heroAt : _city.Visiting ? _mateAt : _ownAt, theirs = _city.Visiting ? _heroAt : _mateAt;
-        _hud.DrawRacers(this, page, _race.Time, _runner == 1 ? "venom" : "spidey", _rival switch { 0 => "spidey", 1 => "torch", _ => "venom" }, own, _bossAt, _city.Role, mate, theirs);
+        _hud.DrawRacers(this, page, _race.Time, _runner == 1 ? "venom" : "spidey", _rival switch { 0 => "spidey", 1 => "torch", _ => "venom" }, _racing.GetValueOrDefault(_city.Seat, _heroAt), _bossAt, _city.Role, [.. _city.Others.Select(a => (a.Role, _racing.GetValueOrDefault(a.Number, a.Number == 0 ? _heroAt : 0f)))]);
     }
 
     private const float MeterDelay = 0.533f;

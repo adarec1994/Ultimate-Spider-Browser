@@ -78,6 +78,7 @@ public partial class CityLife
                 continue;
             }
             trigger.Rest -= dt;
+            Carry(trigger.Noise, trigger.By.Body, trigger.Number);
             _aside = trigger.By.Aside;
             if (trigger.Wait is { } wait)
             {
@@ -88,7 +89,7 @@ public partial class CityLife
             }
             else if (trigger.Runs && trigger.Rest <= 0f) Pull(trigger.By, trigger.Attack, trigger.Gun, trigger.Number);
         }
-        _aside = false;
+        _aside = 0;
         for (int i = _beams.Count - 1; i >= 0; --i)
         {
             _beams[i] = _beams[i] with { Left = _beams[i].Left - dt };
@@ -97,13 +98,20 @@ public partial class CityLife
             _beams.RemoveAt(i);
         }
         for (int i = _bullets.Count - 1; i >= 0; --i)
-            if (Travels(_bullets[i], dt)) _aside = false;
+            if (Travels(_bullets[i], dt)) _aside = 0;
             else
             {
-                _aside = false;
+                _aside = 0;
                 _bullets[i].Line?.QueueFree();
                 _bullets.RemoveAt(i);
             }
+    }
+
+    private const string Firing = "FIRE";
+
+    private static void Carry(Speaker? noise, PersonModel body, int arm)
+    {
+        if (noise != null && IsInstanceValid(noise) && body.Muzzle(arm) is { } muzzle) noise.GlobalPosition = muzzle;
     }
 
     private bool Shoot(Trigger trigger)
@@ -152,35 +160,37 @@ public partial class CityLife
             if (gun.Automatic || gun.Pellets == 1 || struck.Wall || !struck.Hero && struck.Victim == null) landed |= Lands(gunman, gun, attack, stray, struck);
             else _volley.Add((struck, stray));
         }
-        foreach (var volley in _volley.GroupBy(s => (s.Hit.Victim, s.Hit.Hero && s.Hit.Aside))) landed |= Lands(gunman, gun, attack, volley.Last().Way, [.. volley.Select(v => v.Hit)]);
+        foreach (var volley in _volley.GroupBy(s => (s.Hit.Victim, s.Hit.Hero ? s.Hit.Aside : 0))) landed |= Lands(gunman, gun, attack, volley.Last().Way, [.. volley.Select(v => v.Hit)]);
         return landed;
     }
 
     private readonly List<(Hit Hit, Vector3 Way)> _volley = [];
 
-    private readonly record struct Hit(Vector3 At, Vector3 Normal, bool Hero, CarPerson? Victim, bool Wall, bool Aside);
+    private readonly record struct Hit(Vector3 At, Vector3 Normal, bool Hero, CarPerson? Victim, bool Wall, int Aside);
 
     private Hit Meets(CarPerson gunman, Vector3 from, Vector3 way, float reach)
     {
         var wall = Blocked(from, from + way * reach, gunman.InsideCar ? gunman.Ride?.View : null);
         if (wall is { } there) reach = (there.Point - from).Dot(way);
         CarPerson? hit = null;
+        Vector3? body = null;
         bool hero = false;
-        bool aside = _aside, struck = _aside;
+        int aside = _aside, struck = _aside;
         if (Meant(gunman) == null)
-            foreach (bool side in Sides)
+            foreach (int side in Sides)
             {
                 _aside = side;
-                if (Teams.Hostile(gunman.Fight.Team, HeroTeam) && _hero is { } him && Him is { Down: false } && Grazes(from, way, him, ref reach)) (hero, struck) = (true, side);
+                if (Teams.Hostile(gunman.Fight.Team, HeroTeam) && _hero is { } him && Him is { Down: false } && Grazes(from, way, him, ref reach)) (hero, struck, body) = (true, side, him);
             }
         _aside = aside;
         foreach (var other in _people)
         {
             if (other == gunman || !other.Active || other.State != Step.Fighting || other.Hidden || other.Fight.Asleep || !other.Fight.Standing ||
                 !Teams.Hostile(gunman.Fight.Team, other.Fight.Team) || !Grazes(from, way, other.Position, ref reach)) continue;
-            (hit, hero) = (other, false);
+            (hit, hero, body) = (other, false, other.Position);
         }
-        return new Hit(from + way * reach, hero || hit != null || wall == null ? -way : wall.Value.Normal, hero, hit, wall != null && !hero && hit == null, struck);
+        var at = from + way * reach;
+        return new Hit(at, body is { } hips ? Skin(at, hips, -way) : wall?.Normal ?? -way, hero, hit, wall != null && body == null, struck);
     }
 
     private bool Lands(CarPerson gunman, Arm gun, Attack attack, Vector3 way, params Hit[] hits)
@@ -237,7 +247,7 @@ public partial class CityLife
     private void Begins(Trigger trigger, Vector3 muzzle, Vector3 barrel)
     {
         var (gunman, gun) = (trigger.By, trigger.Gun);
-        trigger.Noise = FightSound(gunman.Body, "FIRE", muzzle, gun);
+        trigger.Noise = FightSound(gunman.Body, Firing, muzzle, gun, runs: gun.Automatic);
         Shows?.Invoke(gunman, gun, GunMoment.Fires, null, muzzle, barrel);
         if (Burst(gunman.Body, gun.Flash.Name, GameSpace.ToGodot(muzzle), barrel, gun.Automatic ? 0.6f : gun.Flash.Time) is not { } flash) return;
         if (gunman.Body.Holding(gun) is { } model)
@@ -255,6 +265,7 @@ public partial class CityLife
         trigger.Runs = false;
         if (trigger.Flash is { } flash && IsInstanceValid(flash)) flash.QueueFree();
         if (trigger.Noise is { } noise && IsInstanceValid(noise)) noise.Stop();
+        FightSound(trigger.By.Body, Firing, trigger.By.Position, trigger.Gun, loud: 0f);
         (trigger.Flash, trigger.Noise) = (null, null);
         Shows?.Invoke(trigger.By, trigger.Gun, GunMoment.Stops, null, Vector3.Zero, Vector3.Zero);
     }
@@ -263,6 +274,6 @@ public partial class CityLife
     {
         Shows?.Invoke(gunman, gun, moment, victim, at, way);
         var (name, time) = moment == GunMoment.Glances ? gun.Glance : gun.Struck;
-        if (Burst(gunman.Body, name, GameSpace.ToGodot(at), -way, time) is { } effect) effect.Left = time;
+        if (Burst(gunman.Body, name, GameSpace.ToGodot(at), way, time) is { } effect) effect.Left = time;
     }
 }

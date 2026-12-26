@@ -31,7 +31,7 @@ internal sealed partial class SpiderSense : BoneAttachment3D
     internal void Warn(float seconds = Moment)
     {
         if (seconds <= _left) return;
-        if (!Tingles) Begins?.Invoke();
+        if (!Tingles && !EffectNoise.Has(_assets, _spray)) Begins?.Invoke();
         _left = seconds;
     }
 

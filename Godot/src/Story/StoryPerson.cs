@@ -88,7 +88,9 @@ internal sealed class StoryPerson : StoryEntity
     public override Vector3 Vector(string name) => name.Equals("VELOCITY", StringComparison.OrdinalIgnoreCase) ? Fight.Speed : base.Vector(name);
     public override SceneFigure? Puppet(GameAssets assets) => Valid && Person.Body.Bones is { } bones ? SceneFigure.Over(assets, Person.Body.Model, bones) : null;
     public override void Stage(Vector3 place, Vector3 ahead) => Person.Put(place, ahead);
-    public override void Shout(string cue) => Life.Speak(Person, cue);
+    public override Tongue Tongue => Person.Body.Mouth.Tongue;
+    public override bool Gab(string cue, Cuts cuts, int rank) => Life.Speak(Person, cue, cuts, rank);
+    public override bool Wear(uint outfit) => Life.Dress(Person, outfit);
     public override Node3D Hook => Person.Body.Root;
 
     public StoryEntity? Carrier { get; private set; }

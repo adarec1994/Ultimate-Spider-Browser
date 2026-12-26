@@ -236,6 +236,7 @@ public partial class Story
     {
         SetVar("gv_token_collected", 1f, index);
         SetVar("gv_token_tally", Var("gv_token_tally", type) + 1f, type);
+        Changed();
         Tell("on_token_pickup(entity,num,num,num,str)", 0, I(type), I(Var("gv_token_tally", type)), I(total), _machine.TextId(name));
     }
 

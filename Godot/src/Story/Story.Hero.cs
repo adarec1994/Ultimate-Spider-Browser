@@ -157,8 +157,8 @@ public partial class Story
             foreach (var (name, value) in saved.Facts) _facts[name] = value;
             Played = saved.Played;
         }
-        else if (Roams) OpenTheCity();
-        _opened = Played;
+        if (Roams) OpenTheCity();
+        (_opened, _unkept) = (Played, -1f);
         _missions.Clear();
         _city.SwingLevel = (int)Fact("SWING_SPEED");
         if (Playing) Wake();
@@ -194,6 +194,7 @@ public partial class Story
 
     private void Wake()
     {
+        if (_city.Life is { } life) Listen(life);
         if (_arena == null && Pack(Arena) is { } pack) _arena = Load(pack, Arena);
     }
 }

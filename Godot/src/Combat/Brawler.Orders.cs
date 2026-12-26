@@ -248,11 +248,21 @@ internal sealed partial class Brawler
         return Position != before;
     }
 
-    public bool Go(Vector3 goal, float speed, float near, float dt, float turn = 0f)
+    public bool Astray { get; private set; }
+
+    private bool Halts()
+    {
+        _speed = Vector3.Zero;
+        Wait();
+        return true;
+    }
+
+    public bool Go(Vector3 goal, float speed, float near, float dt, float turn = 0f, bool loose = false)
     {
         goal = Leashed(goal);
         var way = Flies ? goal - Position : Level(goal - Position);
         float distance = way.Length();
+        Astray = false;
         if (distance <= near)
         {
             _speed = Vector3.Zero;
@@ -265,10 +275,11 @@ internal sealed partial class Brawler
             Hover(goal, MathF.Min(speed, distance * 2f), dt);
             return false;
         }
+        if (Via(goal, near, dt, loose) is not { } corner) return Astray = Halts();
         var run = Pace(ref speed);
         Play(run, true);
         var before = Position;
-        way = Past(goal, near, dt);
+        way = Past(corner, goal, near, dt);
         if (turn > 0f)
         {
             Steer(way, turn * dt);
@@ -283,17 +294,21 @@ internal sealed partial class Brawler
     private Vector3 _bound, _left, _stood;
     private int _corner, _glance;
     private float _stuck;
+    private bool _nowhere;
 
-    private Vector3 Via(Vector3 goal, float near, float dt)
+    private Vector3? Via(Vector3 goal, float near, float dt, bool loose = true)
     {
         const float Turned = 0.5f, Strayed = 1f, Lost = 0.5f;
         const int Glances = 6;
         (_stood, _stuck) = Position.DistanceTo(_stood) > dt ? (Position, 0f) : (_stood, _stuck + dt);
         if (_route == null || goal.DistanceTo(_bound) > near || Position.DistanceTo(_left) > Strayed || _stuck > Lost)
-            (_route, _bound, _corner, _stuck) = (world.Route(Position, goal) ?? [], goal, 0, 0f);
+        {
+            var route = world.Route(Position, goal);
+            (_route, _bound, _corner, _stuck, _nowhere) = (route ?? [], goal, 0, 0f, route == null);
+        }
         else if (_corner < _route.Length - 1 && (_detour.Taken || Level(_route[_corner] - Position).Length() < Turned || ++_glance % Glances == 0 && world.Straight(Position, _route[_corner + 1]))) ++_corner;
         _left = Position;
-        return _corner < _route.Length - 1 ? _route[_corner] : goal;
+        return _nowhere && !loose ? null : _corner < _route.Length - 1 ? _route[_corner] : goal;
     }
 
     public float Girth { get; set; } = Detour.Slim;
@@ -303,10 +318,9 @@ internal sealed partial class Brawler
     private Vector3 _way, _goes;
     private float _heeds;
 
-    private Vector3 Past(Vector3 goal, float near, float dt)
+    private Vector3 Past(Vector3 corner, Vector3 goal, float near, float dt)
     {
         const float Close = 10f, Far = 50f, Often = 1f / 30f, Seldom = 1f / 6f;
-        var corner = Via(goal, near, dt);
         return Heed(corner, corner == goal, near, dt, Mathf.Lerp(Often, Seldom, MathF.Sqrt(Math.Clamp((Level(corner - Position).LengthSquared() - Close) / (Far - Close), 0f, 1f))));
     }
 
@@ -348,17 +362,14 @@ internal sealed partial class Brawler
 
     public bool Sidle(Vector3 goal, Vector3 eye, float speed, float near, float dt)
     {
-        var way = Level(Leashed(goal) - Position);
+        goal = Leashed(goal);
+        var way = Level(goal - Position);
         float distance = way.Length();
-        if (distance <= near || Rooted)
-        {
-            _speed = Vector3.Zero;
-            Wait();
-            return true;
-        }
+        Astray = false;
+        if (distance <= near || Rooted) return Halts();
         Face(eye, dt);
-        var corner = Via(Leashed(goal), near, dt);
-        way = Heed(corner, corner == Leashed(goal), near, dt, 0f);
+        if (Via(goal, near, dt, false) is not { } corner) return Astray = Halts();
+        way = Heed(corner, corner == goal, near, dt, 0f);
         int side = (int)MathF.Round(MathF.Atan2(way.X * -Forward.Z + way.Z * Forward.X, way.Dot(Forward)) * 4f / MathF.PI) & 7;
         if (side == 0 || moves.State(Sides[side]) is not { Path: not null } sideways) sideways = Pace(ref speed);
         if (!(Loops && _clock < 0.5f && Array.Exists(Sides, s => s.Equals(Move?.State, StringComparison.OrdinalIgnoreCase)))) Play(sideways, true);

@@ -4,6 +4,7 @@ using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
 using SpiderBrowser.Online;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,25 +19,68 @@ public partial class CityLife
     private const int Farewells = 8;
 
     private readonly GameEntry?[] _pedestrians = new GameEntry?[2];
-    private readonly HashSet<int> _described = [];
-    private readonly Dictionary<(byte Kind, int Tag), int> _present = [];
-    private int _round;
+    private const int Faraway = 65000;
+
+    private sealed class Telling
+    {
+        public readonly HashSet<int> Described = [];
+        public readonly Dictionary<(byte Kind, int Tag), int> Present = [];
+        public int Round;
+    }
+
+    private readonly Dictionary<int, Telling> _tellings = [];
+    private Telling _telling = new();
+    private HashSet<int> _described => _telling.Described;
+    private Dictionary<(byte Kind, int Tag), int> _present => _telling.Present;
+    private int _round => _telling.Round;
+
+    private bool Unlearn(int tag)
+    {
+        bool known = false;
+        foreach (var telling in _tellings.Values) known |= telling.Described.Remove(tag);
+        return known;
+    }
 
     private void Tell(News news, Action<BinaryWriter> tell)
     {
         if (!Mirrored || news is News.Hit or News.Hang or News.Walker or News.Car or News.Flash) _city.Out?.Add(news, tell);
     }
 
-    private void Talk(PersonModel body, string cue)
+    private const char Cried = '@';
+    private readonly Dictionary<string, SoundTable> _cries = [];
+
+    private bool Talk(PersonModel body, string cue, Cuts cuts = Cuts.In, int rank = Tongue.Low)
     {
+        body.Mouth.Gain = _gain;
+        return body.Mouth.Say(_voices, cue, cuts, rank, () => Quote(body.Tag, cue));
+    }
+
+    private bool Cry(PersonModel body, string group, Cuts cuts, int rank)
+    {
+        body.Mouth.Gain = _gain;
+        return body.Mouth.Say(_assets, CriesOf(body), group, _random, cuts, rank, () => Quote(body.Tag, Cried + group));
+    }
+
+    private SoundTable CriesOf(PersonModel body)
+    {
+        string key = $"{body.Pack}/{body.Owner}";
+        if (_cries.TryGetValue(key, out var table)) return table;
+        _cries[key] = table = new SoundTable(_assets, []);
+        foreach (byte[] entity in body.Entities())
+            try { table.Read(entity); }
+            catch (InvalidDataException e) { GD.PushWarning($"[Traffic] {key}: {e.Message}"); }
+        return table;
+    }
+
+    private void Quote(int tag, string cue)
+    {
+        Voices++;
         Tell(News.Cue, to =>
         {
-            to.Write((ushort)body.Tag);
+            to.Write((ushort)tag);
             to.Write(cue);
             to.Write(true);
         });
-        body.Mouth.Gain = _gain;
-        if (body.Mouth.Say(_voices, cue, true)) Voices++;
     }
 
     private void Trace(CarPerson gunman, int arm, Vector3 from, Vector3 to) => Tell(News.Tracer, w =>
@@ -49,15 +93,21 @@ public partial class CityLife
 
     internal void Introduce()
     {
-        _described.Clear();
-        _present.Clear();
-        _round = 0;
+        _tellings.Clear();
+        _telling = new();
     }
 
-    internal void Depict(Frames frames, float clock)
+    internal void Introduce(int number)
     {
-        if (Mirrored || _city.Partner is not { } ally) return;
-        _round++;
+        if (_tellings.Remove(number, out var old) && old == _telling) _telling = new();
+    }
+
+    internal void Depict(Frames frames, float clock, Ally ally)
+    {
+        if (Mirrored) return;
+        if (!_tellings.TryGetValue(ally.Number, out var telling)) _tellings[ally.Number] = telling = new();
+        _telling = telling;
+        _telling.Round++;
         var eye = ally.Latest.Eye;
         bool Seen(Vector3 at) => at.DistanceSquaredTo(eye) < Seeable * Seeable || at.DistanceSquaredTo(ally.Place) < Seeable * Seeable;
         foreach (var person in _people)
@@ -65,7 +115,7 @@ public partial class CityLife
             if (!person.Active || !person.Scripted && !Seen(person.Body.Root.GlobalPosition)) continue;
             if (_described.Add(person.Tag)) Describe(person);
             var to = Present(frames, APerson, person.Tag);
-            person.Body.Glimpse(person, clock).Write(to);
+            person.Body.Glimpse(person, clock, ally.Number).Write(to);
         }
         foreach (var shot in _shots)
         {
@@ -180,9 +230,9 @@ public partial class CityLife
         to.Write(person.Fight.Team);
     });
 
-    internal void Obey(News news, BinaryReader from)
+    internal void Obey(int who, News news, BinaryReader from)
     {
-        if (Mirrored || _city.Mate is not { } mate) return;
+        if (Mirrored || _city.AllyOf(who) is not { Body: { } mate }) return;
         switch (news)
         {
             case News.Hit:
@@ -190,12 +240,12 @@ public partial class CityLife
                 int tag = from.ReadUInt16();
                 var blow = from.Blow(mate.Find);
                 if (_people.Find(p => p.Tag == tag) is not { Active: true } person) break;
-                _aside = true;
+                _aside = who;
                 blow = blow with { Amount = Math.Clamp(blow.Amount, 0f, 1000f), Count = -blow.Count };
                 if (person.State == Step.Fighting) ((IMark)person).Struck(blow);
                 else person.Hit(blow with { Way = GameSpace.ToGodot(blow.Way), Spot = blow.Spot is { } spot ? GameSpace.ToGodot(spot) : null }, blow.By?.Name ?? "");
-                person.Aside = true;
-                _aside = false;
+                person.Aside = who;
+                _aside = 0;
                 LookDangerous(mate);
                 break;
             }
@@ -219,17 +269,26 @@ public partial class CityLife
                 if (_cars.Find(r => r.Tag == tag) is { Car.Active: true } ride) Hurt(ride, damage, at, shot);
                 break;
             }
-            case News.Flash: ShowFlash(from); break;
+            case News.Flash: ShowFlash(from, who); break;
         }
     }
 
-    private void ShowFlash(BinaryReader from)
+    private void ShowFlash(BinaryReader from, int who = 0)
     {
         int tag = from.ReadUInt16();
         uint when = from.ReadUInt32();
         var at = from.Point();
-        var impacts = tag == 0 ? _city.Partner?.Body.Impacts : _people.Find(p => p.Tag == tag)?.Body.Moves.Impacts;
-        if (tag == 0 && _city.Partner is { Shown: true, Body: { Volts: { } volts } body }) volts.Show(body, when, at);
+        if (tag == 0) tag = Faraway + who;
+        if (who != 0 && !Mirrored) _city.Out?.AddBut(who, News.Flash, to =>
+        {
+            to.Write((ushort)tag);
+            to.Write(when);
+            to.Point(at);
+        });
+        var ally = tag >= Faraway ? _city.AllyOf(tag - Faraway) : null;
+        if (tag >= Faraway && ally is not { Shown: true }) return;
+        var impacts = ally != null ? ally.Body.Impacts : _people.Find(p => p.Tag == tag)?.Body.Moves.Impacts;
+        if (ally?.Body is { Volts: { } volts } body) volts.Show(body, when, at);
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

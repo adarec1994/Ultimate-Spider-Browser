@@ -14,11 +14,11 @@ internal sealed partial class PersonModel
     private int _mirrored = -1;
     private Dictionary<uint, string>? _named;
 
-    public int Seed { get; }
+    public int Seed { get; private set; }
     public string Owner { get; }
     public int Tag { get; set; }
 
-    public PersonGlimpse Glimpse(CarPerson person, float when)
+    public PersonGlimpse Glimpse(CarPerson person, float when, int seat)
     {
         var fight = person.Fight;
         bool fights = person.State == Step.Fighting || person.Guns;
@@ -32,7 +32,7 @@ internal sealed partial class PersonModel
         if (_webs is { Visible: true }) looks |= Looks.Webbed;
         if (fights) looks |= Looks.Fights;
         if (Array.Exists(_held, w => w is { Visible: true })) looks |= Looks.Armed;
-        if (person.Aside && fight.Warns) looks |= Looks.Warns;
+        if (person.Aside == seat && fight.Warns) looks |= Looks.Warns;
         if (person.Marked) looks |= Looks.Marked;
         if (person.Hidden) looks |= Looks.Hidden;
         if (fight.Done) looks |= Looks.Tied;
