@@ -81,7 +81,8 @@ public partial class SpiderMan
             Pads.Shake(strength, strength, MathF.Min(1f, damage / 20f + 0.1f));
             EmitSignal(SignalName.Hurt, damage);
         }
-        if (!felt) Gives(blow, off);
+        if (Riding && !Health.Gone && damage > 0f) _jolt = (blow.Way, off);
+        else if (!felt) Gives(blow, off);
         if (Health.Gone && _plight is not (Plight.Reeling or Plight.Thrown or Plight.Held)) Collapse(blow.Way, momentum);
         return true;
     }
@@ -293,7 +294,7 @@ public partial class SpiderMan
         doll.Pose();
         if (Drowned())
         {
-            Respawn();
+            GoesUnder();
             return;
         }
         float height = Ray(hips, hips + Vector3.Down * 20f) is { } ground ? hips.Y - ground.Position.Y : float.PositiveInfinity;

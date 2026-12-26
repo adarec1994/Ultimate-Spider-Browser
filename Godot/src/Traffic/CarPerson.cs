@@ -28,6 +28,7 @@ internal sealed class Ride(TrafficCar car, CarView view)
     public CarCombat? Combat;
     public IMark? Target;
     public bool Told;
+    public bool Scripted;
     public Transform3D? Loose;
     public CityLife.Flight? Flight;
     public int Tag;
@@ -92,6 +93,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
 
     private bool Fights => Scripted || Body.Role is Cast.Thug or Cast.Cop && Body.Moves.Attacks.Length > 0;
     Vector3 IMark.Place => GameSpace.ToGodot(Position);
+    Vector3 IMark.Chest => Body.Bones is { } bones && bones.FindBone("spine1") is >= 0 and var spine ? bones.GlobalTransform * bones.GetBoneGlobalPose(spine).Origin : GameSpace.ToGodot(Position);
     Vector3 IMark.Ahead => GameSpace.ToGodot(Forward);
     bool IMark.Around => Active && State == Step.Fighting && !Fight.Finished && !Fight.Asleep && !Hidden && Fight.Stance is not (Stance.Eaten or Stance.Cuffed);
     bool IMark.Standing => ((IMark)this).Around && Fight.Standing;
@@ -146,7 +148,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
 
     private void Come()
     {
-        if (!Active) (Lives, Told) = (Lives + 1, false);
+        if (!Active) (Lives, Told, Hidden) = (Lives + 1, false, false);
         Active = true;
     }
 

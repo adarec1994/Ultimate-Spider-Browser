@@ -26,10 +26,9 @@ public partial class SpiderMan
             else if (signal.Is("FX_SMALL") || signal.Is("FX_BIG")) lands = signal.Actor;
             else if (signal.Is("ATTACK_BEGIN")) _limbs[signal.Actor] = null;
             else if (signal.Is("ATTACK_END")) _still.Add(signal.Actor);
-            else if (signal.Is("WEB_START")) Webbing = true;
-            else if (signal.Is("WEB_END")) Webbing = false;
+            else if (signal.Is("WEB_START")) Casts(move, signal.Actor);
+            else if (signal.Is("WEB_END")) _web.LetGo(signal.Actor);
         }
-        if (Webbing && move.Mark is { } mark && (mark.Around || move.Slung)) _web.Shoot(this, mark.Place);
         bool struck = lands != null && move.Attack.Harms && move.Attack.Cue.Wants != MoveTree.Nobody && !move.Slung && Land(move, lands);
         Sweep(move);
         return struck;
@@ -65,7 +64,7 @@ public partial class SpiderMan
 
     private static string? Tentacle(string limb) => SymbioteChain.Names.FirstOrDefault(n => n.Equals(limb.Split('_')[0], StringComparison.OrdinalIgnoreCase));
 
-    private Vector3? Tip(string limb)
+    internal Vector3? Tip(string limb)
     {
         string[] parts = limb.Split('_');
         string? chain = Tentacle(limb);

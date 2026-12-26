@@ -12,7 +12,7 @@ internal readonly record struct Subject(Transform3D Pose, Vector3 Body, Gait Gai
 internal sealed class HeroCamera(SpiderMan body)
 {
     internal const float Wide = 90f, Near = 0.1f;
-    private const float MinReach = 2.25f, MaxReach = 8f, Seen = 99f, Clearance = 0.25f, Short = 0.1f;
+    private const float MinReach = 2.25f, MaxReach = 8f, Seen = 99f, Clearance = 0.25f, Short = 0.1f, Dry = -2f;
     private static readonly Vector3 Y = Vector3.Up;
 
     private struct Frame
@@ -84,6 +84,7 @@ internal sealed class HeroCamera(SpiderMan body)
     private (Vector3 At, float Radius)? _extra;
     private float _sluggish, _slow, _medium, _fast, _pronto;
 
+    internal bool Underwater { get; set; }
     internal bool Fights { get; set; } = true;
     internal bool MayFight { get; set; } = true;
     internal bool AlwaysRelative { get; private set; }
@@ -273,6 +274,7 @@ internal sealed class HeroCamera(SpiderMan body)
         BlendPlace(ref frame, ref target, look, prey, foes, dt);
         var place = frame.At;
         bool held = _skipPlace <= 0 && Rebound(old, ref place, BoxWorld.SeeThrough);
+        if (Underwater) place.Y = MathF.Max(place.Y, Dry);
         uint solid = held && old.DistanceSquaredTo(target.At) > (target.Max + 1f) * (target.Max + 1f) ? BoxWorld.Camera | BoxWorld.SeeThrough : BoxWorld.Camera;
         Rebound(target.At, ref place, solid);
         if (body.Touching(GameSpace.ToGodot(place), Clearance, BoxWorld.Camera | BoxWorld.SeeThrough) is var (point, normal))

@@ -48,11 +48,13 @@ internal sealed partial class PcmReader
                 depthBias = Bias(56, 1f);
                 blend = Field(44);
                 break;
-            case "smshiny":
+            case "smshiny" or "usmshinymorphable":
+                cullBack = Field(116) != 2;
                 blend = Field(104);
                 fade = true;
                 break;
-            case "usshinyinterior":
+            case "usshinyinterior" or "usmshinymorphableinterior":
+                cullBack = Field(48) != 2;
                 blend = Field(36);
                 break;
             case "usbuildingsimple":
@@ -65,6 +67,7 @@ internal sealed partial class PcmReader
                 cullBack = true;
                 break;
             case "usperson" or "uspersonsolid" or "uspersonmorphable" or "uspersonmorphable_nickfurye":
+                cullBack = true;
                 blend = Field(76);
                 reference = 0;
                 break;

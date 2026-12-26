@@ -64,7 +64,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     public void Spawn(Lane lane, Vector3 position, int segment, bool reverse, float side)
     {
         Active = true;
-        Flying = _frozen = _astray = false;
+        Flying = _frozen = _astray = Unheld = false;
         Look = _spawns++ + Index;
         Health = FullHealth;
         _side = side;
@@ -150,6 +150,8 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         if (!Active || Mood == Mood.Fed) return;
         if (Mood == Mood.Down)
         {
+            _drop = Unheld ? _drop + 9.8f * dt : 0f;
+            Position += Vector3.Down * (_drop * dt);
             if (_throw.IsZeroApprox()) return;
             if (!world.Obstructed(Position, Position + _throw.Normalized() * 0.5f)) Position += _throw * dt;
             _throw = _throw.MoveToward(Vector3.Zero, 12f * dt);
@@ -532,6 +534,8 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     }
 
     public bool Flying { get; private set; }
+    public bool Unheld { get; set; }
+    private float _drop;
 
     public bool Fly(float dt)
     {

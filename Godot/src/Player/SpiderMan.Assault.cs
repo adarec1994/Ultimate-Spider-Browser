@@ -187,7 +187,7 @@ public partial class SpiderMan
         if (state == null || !Motion.Has(state)) state = Kinds.FirstOrDefault(k => k.Value == attack.Category && Motion.Has(k.Key)).Key;
         if (state == null) return false;
 
-        bool webbing = _assault != null && Webbing, free = _assault == null;
+        bool free = _assault == null;
         if (free)
         {
             (_drift, _treads, _lift) = (IsOnFloor() ? Vector3.Zero : Velocity, IsOnFloor(), 0f);
@@ -211,7 +211,6 @@ public partial class SpiderMan
         Starts(attack);
         _limbs.Clear();
         City?.BeginPropAttack();
-        Webbing = webbing && attack.Name.Contains("Web", StringComparison.OrdinalIgnoreCase);
         JumpBuffer = 0f;
         Enter(move, state);
         return true;
@@ -489,7 +488,6 @@ public partial class SpiderMan
         if (_assault is not { } move) return;
         _assault = null;
         Ends(move.Attack);
-        Webbing = false;
         _limbs.Clear();
         if (Action == move.State) ActionTime = 0f;
         _peak = GlobalPosition.Y;

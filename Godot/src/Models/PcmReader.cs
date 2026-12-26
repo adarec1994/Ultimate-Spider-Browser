@@ -290,7 +290,7 @@ internal sealed partial class PcmReader
             result.SetShaderParameter("ink", windows);
         }
         if (world) _assets.Materials.PrepareWeather(result, _assets, _entry, tints, diffuse, windowName, timed);
-        else if (texture != null)
+        if (texture != null && (!world || model.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase)))
         {
             FilmReel.Note(result, "diffuse", _assets.Film(_entry, diffuse));
             if (person?.Ink != null) FilmReel.Note(result, "ink", _assets.Film(_entry, Name(Int(at + 32))));

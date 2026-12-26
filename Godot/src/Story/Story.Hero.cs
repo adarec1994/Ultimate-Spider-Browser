@@ -109,6 +109,14 @@ public partial class Story
 
     internal void WallJumped() => _machine.Raise("entity::TRICK_WALL_JUMP", _hero);
 
+    private const string WebTouched = "entity::COLLIDED_WITH_SWING_WEB";
+
+    private void FeelWeb()
+    {
+        if (_hero.Player is not { Swinging: true } hero || !_entities.Exists(e => _machine.Watched(WebTouched, e))) return;
+        if (hero.WebMeets(BoxWorld.Made) is Node met && _entities.Find(e => e.Valid && e.Body!.IsAncestorOf(met)) is { } thing) _machine.Raise(WebTouched, thing);
+    }
+
     private void Revive()
     {
         if (_hero.Player is not { } hero) return;
@@ -116,9 +124,7 @@ public partial class Story
         hero.Tuning.Restore();
         if (hero.Down) hero.SetHitPoints(hero.MostHitPoints);
         _city.WakeMate();
-        var place = hero.GlobalPosition;
-        hero.Respawn();
-        hero.GlobalPosition = place;
+        hero.Revive();
         hero.Frozen = frozen;
         SpiderMan.Deaf = false;
     }

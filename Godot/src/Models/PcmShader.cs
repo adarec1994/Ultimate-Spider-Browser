@@ -30,7 +30,7 @@ internal sealed partial class PcmShader
 
     private const string Source = """
         shader_type spatial;
-        render_mode unshaded, cull_disabled, BLENDING;
+        render_mode unshaded, CULL_MODE, BLENDING;
         uniform sampler2D diffuse : hint_default_white, repeat_enable, filter_linear_mipmap;
         uniform sampler2D ink : hint_default_black, repeat_disable;
         uniform bool has_texture;
@@ -132,7 +132,7 @@ internal sealed partial class PcmShader
 
     private Shader Program(int blend, bool sky = false, bool city = false, bool cullBack = false)
     {
-        int key = city ? (cullBack ? 300 : 200) + blend : sky ? 100 + blend : blend;
+        int key = (city ? 200 : sky ? 100 : 0) + (cullBack ? 1000 : 0) + blend;
         if (_programs.TryGetValue(key, out var shader)) return shader;
         string mode = blend switch
         {
@@ -152,10 +152,10 @@ internal sealed partial class PcmShader
         }
         shader = new Shader
         {
-            Code = (city ? CitySource.Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled").Replace("SURFACE_UNIFORMS", SurfaceMaps.Uniforms)
+            Code = (city ? CitySource.Replace("SURFACE_UNIFORMS", SurfaceMaps.Uniforms)
                 .Replace("SURFACE_FRAGMENT", SurfaceMaps.Fragment).Replace("SURFACE_LIGHT", SurfaceMaps.Light).Replace("SURFACE_SLICE", SurfaceMaps.Single)
                 .Replace(SurfaceMaps.Unlit, SurfaceMaps.TakesOcclusion ? "" : SurfaceMaps.Unlit) : Source)
-                .Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha)
+                .Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled").Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha)
         };
         return _programs[key] = shader;
     }
@@ -240,7 +240,7 @@ internal sealed partial class PcmShader
         int blend = water || debug ? 2 : pass?.Blend ?? 0;
 
         bool city = world && !sky && !water && !debug && person == null;
-        var result = new ShaderMaterial { ResourceName = name, Shader = Program(blend, sky, city, pass?.CullBack ?? false) };
+        var result = new ShaderMaterial { ResourceName = name, Shader = Program(blend, sky, city, !sky && !water && !debug && pass?.CullBack == true) };
         if (pass is { } state)
         {
             if (!world)

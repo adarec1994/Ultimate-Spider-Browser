@@ -92,6 +92,11 @@ internal sealed class StoryCar : StoryEntity
 
     public void Throw(Vector3 speed, float gravity, float stray) => Life.Toss(Ride, speed, stray, gravity);
 
+    protected override Node3D? Part(string name) => Valid ? Ride.View.Spot(name) : null;
+    public override void Film(int? picture)
+    {
+        if (Valid) Ride.View.Picture(picture);
+    }
     public override void Attach(StoryEntity? parent, Node3D world, bool stay) { }
     public override Scenes.SceneFigure? Puppet(GameAssets assets) => Scenes.SceneFigure.Spot();
 
@@ -148,11 +153,14 @@ public partial class Story
     private void HearCar(string signal, Ride? ride)
     {
         var car = CarOf(ride);
-        if (signal is "A_CAR_HAS_EXPLODED" or "CAR_COMBAT_ENGAGED" or "CAR_COMBAT_DISENGAGED") _machine.Raise(signal, null);
+        if (signal is "CAR_COMBAT_ENGAGED" or "CAR_COMBAT_DISENGAGED") return;
+        if (signal != "A_CAR_HAS_EXPLODED")
+        {
+            if (car != null) _machine.Raise("entity::" + signal, car);
+            return;
+        }
+        _machine.Raise(signal, null);
         if (car == null) return;
-        _machine.Raise("entity::" + signal, car);
-        _machine.Raise(signal, car);
-        if (signal != "DESTROYED") return;
         if (car.Kept) car.Wreck = car.Pose;
         else car.Destroy();
     }

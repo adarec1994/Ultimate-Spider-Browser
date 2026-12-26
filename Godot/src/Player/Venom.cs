@@ -29,12 +29,14 @@ public partial class Venom : SpiderMan
         ActionTime = 0f;
     }
 
-    public override void Respawn()
+    protected override (float Back, float Down) Clinging => (0.5f, 1f);
+
+    private protected override void Renew()
     {
         _superFlight = _fromWall = false;
         StopFeeding();
         StopHeaving();
-        base.Respawn();
+        base.Renew();
     }
 
     private float WallSignal() => Motion.ActionTimes("InstantSuperWallJumpLaunch") is [var time, ..] ? time : 0.1f;

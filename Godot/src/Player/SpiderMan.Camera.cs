@@ -49,7 +49,7 @@ public partial class SpiderMan
         get
         {
             if (Manner is { } manner) return manner;
-            if (Wall != Vector3.Zero) return Gait.Wall;
+            if (Wall != Vector3.Zero) return _washed ? Gait.Water : Gait.Wall;
             if (Line == WebLine.Swing) return Gait.Swing;
             if (Line == WebLine.Zip) return Gait.Zip;
             if (Mounted || IsOnFloor() && !Leaping) return Gait.Foot;

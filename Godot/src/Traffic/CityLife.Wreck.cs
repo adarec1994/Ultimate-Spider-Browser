@@ -50,7 +50,6 @@ public partial class CityLife
         Tell(News.Explode, to => to.Write((ushort)ride.Tag));
         var (car, view) = ride;
         var pose = view.GlobalTransform;
-        Raise("DESTROYED", ride, car.Position);
         Raise("A_CAR_HAS_EXPLODED", ride, car.Position);
         ReportDanger(pose.Origin);
 

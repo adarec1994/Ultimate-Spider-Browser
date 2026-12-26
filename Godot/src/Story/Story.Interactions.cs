@@ -292,8 +292,11 @@ public partial class Story
             string path = c.Text();
             if (board == null || InteractOf(c.Thread.Instance.Module, path) is not { } file) return;
             var what = new Interaction { Id = id, Kind = kind, File = file };
-            if (board.Owner is StoryCar { Valid: true } car && path.EndsWith("carcombat.interact", StringComparison.OrdinalIgnoreCase))
+            if (board.Owner is StoryCar { Valid: true } car && kind == Interaction.Attach)
+            {
                 what.Deck = car.Ride.Combat ??= new Traffic.CarCombat { Enabled = false };
+                (what.Deck.Open, what.Deck.Reach) = (true, at => what is { Enabled: true, Button: Interaction.Itself } && what.Reaches(car, at));
+            }
             board.Interactions.RemoveAll(i => i.Id == id);
             board.Interactions.Add(what);
         });

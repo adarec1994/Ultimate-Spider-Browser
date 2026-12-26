@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Combat;
 using System;
 using System.Collections.Generic;
 
@@ -88,8 +89,48 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
 
     void IHeroWeb.Signals(SpiderMan body, List<ClipSignal> signals) { }
 
-    private Vector3? _shot;
-    void IHeroWeb.Shoot(SpiderMan body, Vector3 target) => _shot = target;
+    private sealed class Shot(string limb, IMark? mark, Vector3 end)
+    {
+        internal readonly string Limb = limb;
+        internal readonly IMark? Mark = mark;
+        internal Vector3 End = end;
+        internal float Age;
+        internal bool Loose;
+    }
+
+    private const float Flight = 0.133f;
+    private readonly List<Shot> _shots = [];
+    public int Shots => _shots.Count;
+
+    void IHeroWeb.Shoot(string limb, IMark? mark, Vector3 end)
+    {
+        _shots.RemoveAll(s => s.Limb == limb);
+        if (_shots.Count < 2) _shots.Add(new Shot(limb, mark, end));
+    }
+
+    void IHeroWeb.LetGo(string limb)
+    {
+        if (_shots.Find(s => s.Limb == limb) is { Loose: false } shot) (shot.Loose, shot.Age) = (true, 0f);
+    }
+
+    private void Fly(SpiderMan body, float dt)
+    {
+        for (int i = _shots.Count - 1; i >= 0; i--)
+        {
+            var shot = _shots[i];
+            shot.Age += dt;
+            float share = shot.Age / Flight;
+            if (shot.Mark is { } mark) shot.End = mark.Chest;
+            if (shot.Loose && share >= 1f || body.Tip(shot.Limb) is not { } hand)
+            {
+                _shots.RemoveAt(i);
+                continue;
+            }
+            var reached = hand.Lerp(shot.End, MathF.Min(share, 1f));
+            Ribbon(shot.Loose ? [reached, shot.End] : [hand, reached], float.PositiveInfinity);
+            if (!shot.Loose && body.Assaulting == "") (shot.Loose, shot.Age) = (true, 0f);
+        }
+    }
 
     void IHeroWeb.Fire(SpiderMan body)
     {
@@ -107,6 +148,7 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
         HideSplat();
         Points = [];
         _released.Clear();
+        _shots.Clear();
         _strip.ClearSurfaces();
         Hide();
     }
@@ -265,21 +307,13 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
 
     void IHeroWeb.UpdateStrand(SpiderMan body, Vector3 hand, float dt)
     {
-        var shot = _shot;
-        _shot = null;
-        if (body.Line == WebLine.None && _released.Count == 0 && !Visible && shot == null) return;
+        if (body.Line == WebLine.None && _released.Count == 0 && !Visible && _shots.Count == 0) return;
         _strip.ClearSurfaces();
         _eye = (GetViewport().GetCamera3D() ?? body.Camera).GlobalPosition;
         Fall(dt);
-        Visible = body.Line != WebLine.None || _released.Count > 0 || shot != null;
-        if (body.Line == WebLine.None)
-        {
-            if (shot is { } victim)
-                foreach (string palm in new[] { "l_hand", "r_hand" })
-                    if (body.Rig.FindBone(palm) is >= 0 and var bone)
-                        Ribbon([body.Rig.ToGlobal(body.Rig.GetBoneGlobalPose(bone) * Grip), victim], float.PositiveInfinity);
-            return;
-        }
+        Fly(body, dt);
+        Visible = body.Line != WebLine.None || _released.Count > 0 || _shots.Count > 0;
+        if (body.Line == WebLine.None) return;
         var end = body.Anchor;
         if (body.Line == WebLine.Zip)
         {
@@ -290,7 +324,7 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
                     Points = [];
                     HideSplat();
                 }
-                Visible = _released.Count > 0;
+                Visible = _released.Count > 0 || _shots.Count > 0;
                 return;
             }
             if (_progress == 0f)

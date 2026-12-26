@@ -64,6 +64,9 @@ internal sealed class CarCombat
     private readonly GunCrew[] _crews = [new() { Zone = 0 }, new() { Zone = 1 }, new() { Zone = 2 }];
     public bool Enabled { get; set; } = true;
     public bool Open { get; set; }
+    public const float Pause = 1f;
+    public Func<Vector3, bool>? Reach { get; set; }
+    public float Rest { get; set; }
     public bool Fought => Enabled || Open;
     public int Zone { get; private set; } = -1;
     public bool Sensed => Zone >= 0 && _crews[Zone].Sensed;
@@ -78,13 +81,13 @@ internal sealed class CarCombat
         return _crews[0].HitPoints + _crews[1].HitPoints + _crews[2].HitPoints;
     }
 
+    public bool Reaches(TrafficCar car, Vector3 hero, float roof, bool told) => Rest <= 0f && (told ? Reach?.Invoke(hero) == true : InReach(car, hero, roof));
+
     public static bool InReach(TrafficCar car, Vector3 hero, float roof)
     {
         var to = hero - car.Position;
         return to.Y >= 1f && to.Y <= MathF.Max(3f, roof + 1.3f) && MathF.Abs(to.Dot(new Vector3(car.Forward.Z, 0f, -car.Forward.X))) <= 2f && MathF.Abs(to.Dot(car.Forward)) <= 3f;
     }
-
-    public static bool NearBonnet(TrafficCar car, Vector3 hero) => (hero - car.Position).Dot(car.Forward) > 0.5f * (Spots[0].Z + Spots[1].Z);
 
     public void Advance(TrafficCar car, Vector3 hero, float dt, float lean, Random random, ICarCombatEvents events)
     {

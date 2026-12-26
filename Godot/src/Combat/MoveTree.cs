@@ -7,6 +7,7 @@ namespace SpiderBrowser.Combat;
 internal interface IMark
 {
     Vector3 Place { get; }
+    Vector3 Chest => Place;
     Vector3 Ahead { get; }
     bool Around { get; }
     bool Standing { get; }

@@ -424,8 +424,8 @@ internal sealed class Missions
                         for (int k = 0; k < 3; ++k) cells[to + k] = BitConverter.SingleToInt32Bits(point[k]);
                         if (kind == 0x8003) break;
                         var (sin, cos) = MathF.SinCos(Number(from + 12));
-                        var way = mission.Pose.Basis * new Vector3(sin, 0f, cos);
-                        cells[to + 3] = BitConverter.SingleToInt32Bits(MathF.Atan2(way.X, way.Z));
+                        var way = mission.Pose.Basis * new Vector3(-sin, 0f, cos);
+                        cells[to + 3] = BitConverter.SingleToInt32Bits(-MathF.Atan2(way.X, way.Z));
                         break;
                     default:
                         for (int k = 0; k < Size(kind); ++k) cells[to + k] = Int(from + 4 * k);

@@ -22,10 +22,12 @@ public partial class Story
         if (_city.Life is not { } life || _assets.Find(Inside(pack), 4, GameAssets.Hash(file)) is not { } entity || HomeOf(entity) is not { } home) return null;
         if (path.StartsWith("vehicles", StringComparison.OrdinalIgnoreCase))
         {
-            var car = Garage(owner, home, path, file, name);
-            if (car != null)
+            if (Garage(owner, home, path, file, name) is StoryCar car)
             {
                 Label(car, entity);
+                if (!car.Ride.View.Model.High || ScriptOf(entity) is not { } own || Role(owner, home, own) is not { } part) return car;
+                car.Own = _machine.Make(part, "ENX_MASTER_OBJECT", _machine.IdOf(car));
+                car.Ride.Scripted = true;
                 return car;
             }
         }
@@ -206,16 +208,7 @@ public partial class Story
         Shaken(person, signal);
         if (signal == "AI_GET_OUT_OF_CAR_FINISHED") person.Person.Overlooked = false;
         if (signal == "DAMAGED" && _plays.Find(p => p.Doer == person && p.Part == Part.Straining) is { } play) Decide(play, false);
-        switch (signal)
-        {
-            case "AI_GET_IN_CAR_FINISHED" or "AI_GET_OUT_OF_CAR_FINISHED" or "going_to_steal_car":
-                _machine.Raise(signal, person);
-                _machine.Raise("entity::" + signal, person);
-                break;
-            default:
-                _machine.Raise("entity::" + signal, person);
-                break;
-        }
+        _machine.Raise(signal is "AI_GET_IN_CAR_FINISHED" or "AI_GET_OUT_OF_CAR_FINISHED" or "going_to_steal_car" ? signal : "entity::" + signal, person);
     }
 
     private void Asks(StoryPerson person, string function, object[] with)
@@ -319,7 +312,7 @@ public partial class Story
         On("reset_ai()", (e, _) =>
         {
             if (e == _hero) Revive();
-            else if (e is StoryPerson person) Run(person, person.Person.Body.Moves.Machine);
+            else if (e is StoryPerson person && _entities.Contains(person)) Run(person, person.Person.Body.Moves.Machine);
         });
         void Change(string name, Action<StoryPerson, ScriptCall> action) => _library.Wait("entity." + name, c =>
         {

@@ -149,6 +149,8 @@ public partial class Story : Node3D
             Buttons();
             _missions.Advance(step);
             AdvanceCars();
+            FeelWeb();
+            Soak();
         }
         _turns++;
         _machine.Advance(step);
@@ -334,6 +336,7 @@ public partial class Story : Node3D
         if (thing.Own is not { } own) return;
         thing.Own = null;
         _machine.Dismiss(own);
+        foreach (var child in _entities.Where(e => e.Parent == thing && e.Owner == own.Module).ToArray()) child.Destroy();
         Leave(own.Module);
     }
 

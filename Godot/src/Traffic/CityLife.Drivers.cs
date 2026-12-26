@@ -15,6 +15,7 @@ public partial class CityLife
     private const float Leaving = 60f;
     private readonly List<CarPerson> _people = [];
     public int ActiveDrivers => _people.Count(p => p.Active);
+    internal IEnumerable<CarPerson> Afoot => _people.Where(p => p is { Active: true, InsideCar: false, Hidden: false });
     public bool Chasing => _cars.Exists(r => r.Car is { Active: true, Driver: Driver.Pursuer or Driver.Getaway });
     private readonly List<TrafficCar> _racers = [];
     bool ITrafficWorld.Chasing => _racers.Count > 0;

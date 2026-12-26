@@ -440,8 +440,8 @@ public partial class Story
         foreach (string nothing in new[] { "ifl_damage_lock(num)", "set_hires_shadow(num)", "set_ignore_limbo(num)",
             "compute_sector()", "disable_fading()", "set_variant(string_hash)" }) add("entity." + nothing, _ => { });
         On("set_crawlable(num)", (e, c) => Slick(e, !c.Flag()));
-        On("ifl_lock(num)", (e, c) => { if (e.Body is { } body) FilmReel.Set(body, c.Whole()); });
-        On("ifl_play()", (e, _) => { if (e.Body is { } body) FilmReel.Set(body, null); });
+        On("ifl_lock(num)", (e, c) => e.Film(c.Whole()));
+        On("ifl_play()", (e, _) => e.Film(null));
         On("set_member_hidden(num)", (e, c) => e.Visible = !c.Flag());
         Ask("was_occluded_last_frame()", e => e != null && _hero.Valid && Blocked(Camera()?.Place ?? _hero.Place, e.Place) ? 1f : 0f);
 

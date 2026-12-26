@@ -340,6 +340,7 @@ public partial class CityWorld : Node3D
         var collisionShapes = new Dictionary<GameEntry, ConcavePolygonShape3D?>();
         finished = 0;
         KeepNames(world, roots);
+        KnowWater(world, assets);
         foreach (var ((pcm, part, kind, visible, mount, look, reach), poses) in world.Props)
         {
             ++finished;

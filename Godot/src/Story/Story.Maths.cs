@@ -14,7 +14,7 @@ public partial class Story
         add("float_random(num)", c => c.Return((float)_random.NextDouble() * c.Number()));
         add("sin(num)", c => c.Return(MathF.Sin(c.Number())));
         add("cos(num)", c => c.Return(MathF.Cos(c.Number())));
-        add("greater_than_or_equal_rounded(num,num)", c => c.Return(MathF.Round(c.Number(), 2) >= MathF.Round(c.Number(), 2)));
+        add("greater_than_or_equal_rounded(num,num)", c => c.Return((int)(c.Number() * 100f) >= (int)(c.Number() * 100f)));
         add("has_substring(str,str)", c => c.Return(c.Text().Contains(c.Text(), StringComparison.OrdinalIgnoreCase)));
 
         add("vector3d.vector3d(num,num,num)", c => c.Return(c.Point()));
@@ -67,7 +67,7 @@ public partial class Story
         {
             c.Point();
             var (sin, cos) = MathF.SinCos(c.Number());
-            c.Return(new Vector3(sin, 0f, cos));
+            c.Return(new Vector3(-sin, 0f, cos));
         });
 
         add("string_hash.string_hash(str)", c => c.Return(HashOf(c.Text())));

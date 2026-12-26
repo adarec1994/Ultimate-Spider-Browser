@@ -57,6 +57,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     public int ParkedCars => _cars.Count(c => c.Car.Parked);
     public int ActiveCars => _cars.Count(c => c.Car.Active);
     public int ActiveWalkers => _walkers.Count(w => w.Active);
+    internal IEnumerable<Walker> Strolling => _walkers.Where(w => w.Active);
 
     public Godot.Collections.Array<Godot.Collections.Dictionary> Snapshot()
     {
@@ -425,7 +426,9 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
 
     private void Stand(Walker walker, bool snap)
     {
-        if (Floor(walker.Position) is not { } ground) return;
+        var floor = Floor(walker.Position);
+        walker.Unheld = floor == null && _city.BuildCollision;
+        if (floor is not { } ground) return;
         float height = ground + (walker.Female ? 0.95f : 1.08f);
         var position = walker.Position;
         if (!snap && height - position.Y > 2f) return;

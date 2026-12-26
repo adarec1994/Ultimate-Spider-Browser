@@ -192,7 +192,7 @@ public partial class CityLife
             if (person.Active && person.Body.Role == Cast.Cop && person.State == Step.Fighting) person.Dismissed = person.Fight.Grateful = true;
     }
 
-    private Ride? _arena, _tried;
+    private Ride? _arena;
     private int _zone = -1, _lessons;
     private bool _landShown, _attackShown, _dodgeShown;
     private sealed class Deck(CityLife life, Ride ride) : ICarDeck
@@ -201,6 +201,7 @@ public partial class CityLife
         public bool Usable => ride.Car is { Active: true, Disabled: false } && ride.Combat is { Fought: true };
         public Rid Body => ride.View.GetRid();
         public Vector3 Velocity => GameSpace.ToGodot(ride.Car.Forward * ride.Car.Speed);
+        public Saddle Saddle => ride.View.Model.High ? Saddle.High : Saddle.Car;
         public Transform3D Spot(bool bonnet) => ride.View.Perch(bonnet);
         public void Pound(float damage) => life.Hurt(ride, (int)damage, ride.Car.Position);
     }
@@ -255,25 +256,50 @@ public partial class CityLife
             local.Y > ride.View.Bounds.GetCenter().Y - 0.3f && local.Y < box.End.Y + 1.2f;
     }
 
+    private Ride? _held;
+    private bool _settled;
+
+    private void HoldOn(SpiderMan? hero)
+    {
+        if (_held is not { } ride) return;
+        if (hero is not { Mounted: true })
+        {
+            _held = null;
+            if (ride.Combat is { } left) left.Rest = CarCombat.Pause;
+            Raise("ATTACH_POST_INTERACT_PHASE", ride, ride.Car.Position);
+        }
+        else if (!_settled && hero.Settled)
+        {
+            _settled = true;
+            Raise("ATTACH_INTERACT_PHASE", ride, ride.Car.Position);
+        }
+    }
+
     private void AdvanceCombat(float dt, SpiderMan? hero)
     {
         Ride? stage = null;
+        HoldOn(hero);
         if (hero != null && !hero.IsQueuedForDeletion() && _hero is { } at)
         {
-            if (hero.Mounted) stage = _arena;
-            else if (_tried is { } last && (!last.Car.Active || !CarCombat.InReach(last.Car, at, last.View.Bounds.End.Y))) _tried = null;
+            if (hero.Riding) stage = _arena;
             foreach (var ride in _cars)
             {
-                if (stage != null || ride.Combat is not { Fought: true } || ride.Car is not { Active: true, Disabled: false }) continue;
+                if (ride.Combat is not { } combat) continue;
+                combat.Rest = MathF.Max(0f, combat.Rest - dt);
+                if (stage != null || !combat.Fought || ride.Car is not { Active: true, Disabled: false }) continue;
                 if (!ride.Told && !_landShown && _lessons < 4 && Flat(ride.Car.Position - at) < LandHint * LandHint)
                 {
                     _landShown = true;
                     Teach(614);
                 }
-                if (hero.CanMount && ride != _tried && CarCombat.InReach(ride.Car, at, ride.View.Bounds.End.Y))
+                if (hero.CanMount && combat.Reaches(ride.Car, at, ride.View.Bounds.End.Y, ride.Told))
                 {
-                    _tried = stage = ride;
-                    hero.Mount(new Deck(this, ride), CarCombat.NearBonnet(ride.Car, at));
+                    stage = ride;
+                    var here = GameSpace.ToGodot(at);
+                    hero.Mount(new Deck(this, ride), ride.View.Perch(true).Origin.DistanceSquaredTo(here) < ride.View.Perch(false).Origin.DistanceSquaredTo(here));
+                    (_held, _settled) = (ride, false);
+                    Raise("ATTACH_PRE_ANIMS_PHASE", ride, ride.Car.Position);
+                    Raise("ATTACH_PRE_INTERACT_PHASE", ride, ride.Car.Position);
                 }
                 else if (hero is Venom && Aboard(ride, hero.GlobalPosition)) stage = ride;
             }

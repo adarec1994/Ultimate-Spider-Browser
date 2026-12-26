@@ -80,15 +80,20 @@ public partial class SpiderMan
         (Wall, Facing) = (n, Laid(ahead, n));
         Velocity = _lag = _push = Vector3.Zero;
         (_wallTime, _slack, _strayed, _wallLaunch, ActionTime, _nextFly) = (0f, 0f, 0f, 0f, 0f, "");
-        _corner = new(Bend.None, n, surface.Position, 0f);
-        string? state = Logic.First(Transit, from, Grips);
-        _corner = null;
-        Clasp(state != null && Motion.Has(state) ? state : "Air_To_Crawl");
-        _heldFor = 0f;
+        Grasp(from, n, surface.Position);
         Settle(ref at, Anyhow);
         (GlobalPosition, _moved, _firm, _cut) = (at - RootOffset, Vector3.Zero, true, true);
         if (runs) (_course, _courseUp) = (Facing, Wall);
         Sounds?.Foley("ATTACH_TO_WALL", surface.Surface(), 1f);
+    }
+
+    private void Grasp(uint from, Vector3 n, Vector3 point)
+    {
+        _corner = new(Bend.None, n, point, 0f);
+        string? state = Logic.First(Transit, from, Grips);
+        _corner = null;
+        Clasp(state != null && Motion.Has(state) ? state : "Air_To_Crawl");
+        _heldFor = 0f;
     }
 
     private static Vector3 Laid(Vector3 ahead, Vector3 up)
@@ -189,7 +194,8 @@ public partial class SpiderMan
                 Falls();
                 return;
             }
-            if ((_slack < Lingers || Ways.GetValueOrDefault(WallState) == Sprint) && _moved.LengthSquared() > 1e-6f && Corner(ref at) is { } corner) Round(corner);
+            _washed &= _wallTime <= 1f;
+            if ((_washed || (_slack < Lingers || Ways.GetValueOrDefault(WallState) == Sprint) && _moved.LengthSquared() > 1e-6f) && Corner(ref at) is { } corner) Round(corner);
             else Crawls(ref at, way, dt);
         }
         if (Wall != Vector3.Zero) Velocity = (at - Middle) / dt;
@@ -284,7 +290,7 @@ public partial class SpiderMan
     private protected void LeaveWall()
     {
         if (MathF.Abs(Wall.Y) > 0.2f && Rig != null) Unwedge(Wall);
-        (Wall, WallState, _corner, _moved, _firm) = (Vector3.Zero, "", null, Vector3.Zero, false);
+        (Wall, WallState, _corner, _moved, _firm, _washed) = (Vector3.Zero, "", null, Vector3.Zero, false, false);
         _peak = GlobalPosition.Y;
     }
 

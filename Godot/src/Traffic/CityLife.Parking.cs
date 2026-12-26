@@ -60,7 +60,7 @@ public partial class CityLife
     {
         if (ride.Car.Parked) _taken.Remove(ride.Car.Target);
         ride.Combat = null;
-        ride.Told = false;
+        ride.Told = ride.Scripted = false;
         End(ride);
         ride.Loose = null;
         ride.Car.Remove();

@@ -86,7 +86,7 @@ internal sealed partial class Waterfront : Node3D
         return made;
     }
 
-    private static Color Water(CityWorld.SkyType sky) => sky switch
+    internal static Color Water(CityWorld.SkyType sky) => sky switch
     {
         CityWorld.SkyType.Night => new Color(0.55f, 0.7f, 0.55f),
         CityWorld.SkyType.Rainy => new Color(0.5f, 0.6f, 0.6f),

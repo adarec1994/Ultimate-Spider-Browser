@@ -118,10 +118,12 @@ public partial class CityLife
             if (!shot) view.Sounds?.Shot("imp_from_throw", _gain);
             return;
         }
+        bool blows = !ride.Occupied;
+        Raise("DESTROYED", ride, at);
         Raise("TRAFFIC_CAR_KILLED", ride, at);
         Knock(car.Position, 5f);
-        if (ride.Occupied) view.Ignite(Effect("fx_fire_1m"), _random);
-        else Explode(ride);
+        if (blows) Explode(ride);
+        else if (!ride.Scripted && view.Model.Embers != null) view.Ignite(Effect("fx_fire_1m"), _random);
     }
 
     void ITrafficWorld.Discard(TrafficCar car)

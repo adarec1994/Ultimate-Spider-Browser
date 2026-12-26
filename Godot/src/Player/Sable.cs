@@ -32,10 +32,19 @@ public partial class Sable : SpiderMan
         (_grabbing, _trigger) = (null, -1f);
     }
 
-    public override void Respawn()
+    private protected override void Renew()
     {
         Forget();
-        base.Respawn();
+        base.Renew();
+    }
+
+    private protected override void ClimbOut(Transform3D mark)
+    {
+        var ahead = -mark.Basis.Z.Slide(Up).Normalized();
+        Revive();
+        GlobalPosition = (Quay(mark)?.Ledge ?? mark.Origin + ahead * Beside) + Up * 0.02f;
+        Turned(ahead);
+        ResetPhysicsInterpolation();
     }
 
     protected override void Interrupted() => Forget();

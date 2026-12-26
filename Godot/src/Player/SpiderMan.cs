@@ -214,6 +214,12 @@ public partial class SpiderMan : CharacterBody3D
             hit["collider"].AsGodotObject(), hit["face_index"].AsInt32(), hit["shape"].AsInt32());
     }
 
+    internal GodotObject? WebMeets(uint mask)
+    {
+        var origin = GlobalPosition + RootOffset;
+        return Ray(origin, Swing.Pivot.Lerp(origin, 0.001f), mask)?.Collider;
+    }
+
     public bool CanExitSwing() => Swing.Elapsed + 0.000001f >= Tuning.Get("web_swing_timer", 0.2f);
 
     protected void Release()
@@ -263,8 +269,29 @@ public partial class SpiderMan : CharacterBody3D
         ResetPhysicsInterpolation();
     }
 
-    public virtual void Respawn()
+    public void Respawn()
     {
+        Renew();
+        Facing = Vector3.Forward;
+        GlobalPosition = Spawn;
+        Yaw = 0f;
+        _peak = Spawn.Y;
+        Visual.Transform = new Transform3D(Basis.Identity, RootOffset);
+        ResetPhysicsInterpolation();
+    }
+
+    internal void Revive()
+    {
+        Renew();
+        var ahead = Facing.Slide(Up);
+        Facing = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward.Rotated(Up, Yaw);
+        Visual.Transform = new Transform3D(Basis.LookingAt(Facing, Up), RootOffset);
+        ResetPhysicsInterpolation();
+    }
+
+    private protected virtual void Renew()
+    {
+        if (_under > 0f) (_under, Visible, Underwater) = (0f, true, false);
         ClearInput();
         Release();
         Air.Begin();
@@ -277,15 +304,9 @@ public partial class SpiderMan : CharacterBody3D
         Action = _nextFly = "";
         LeaveWall();
         _ride = null;
-        Facing = Vector3.Forward;
-        GlobalPosition = Spawn;
-        Yaw = 0f;
-        _peak = Spawn.Y;
         Velocity = Vector3.Zero;
-        Visual.Transform = new Transform3D(Basis.Identity, RootOffset);
         Recover();
         Desist();
-        ResetPhysicsInterpolation();
     }
 
     public void PlayOnce(string state) => PlayOnce(state, float.PositiveInfinity);
@@ -921,7 +942,7 @@ public partial class SpiderMan : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (RaceLocked || Frozen || Pace < 0.01f)
+        if (RaceLocked || Frozen || Pace < 0.01f || Dives(dt))
         {
             CameraStep(dt);
             return;
@@ -1024,13 +1045,6 @@ public partial class SpiderMan : CharacterBody3D
         else if (Line == WebLine.None && Wall == Vector3.Zero && !IsOnFloor()) Velocity = AirControl.Drag(this, Velocity, dt);
     }
 
-    private bool Drowned()
-    {
-        var here = GlobalPosition;
-        if (City?.Encloses(here) == true) return false;
-        return here.Y < -25f || City != null && here.Y <= City.WaterLevel && City.HasOceanAt(here) && Ray(here + Chest, here + Up * 22f) == null;
-    }
-
     private void Travel(float dt, Vector2 move, bool walk, bool grounded)
     {
         float speed = Velocity.Length(), impact = Velocity.Y;
@@ -1059,7 +1073,7 @@ public partial class SpiderMan : CharacterBody3D
         if (Line == WebLine.Zip) ZipFinish();
         if (Drowned())
         {
-            Respawn();
+            GoesUnder();
             grounded = true;
         }
         bool exiting = ActionTime > 0f && Action.StartsWith("JumpFromSwing");

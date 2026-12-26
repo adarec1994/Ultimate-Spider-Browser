@@ -1,5 +1,6 @@
 using Godot;
 using SpiderBrowser.Combat;
+using SpiderBrowser.Models;
 using System;
 
 namespace SpiderBrowser.Player;
@@ -16,35 +17,38 @@ internal interface ICarDeck
     bool Guarded => false;
 }
 
-internal sealed record Saddle(string Alight, string Cling, string Pound, string Leap, float Blow, float Spring)
+internal sealed record Saddle(string Alight, string Cling, string Pound, string Leap, float Blow, string Climb = "", string Descend = "")
 {
-    public static readonly Saddle Car = new("usmjmp2carcombat", "usmcarcombatidl", "usmcarcombatattack", "usmcarcombatjmp", 0f, 6.5f);
-    public static readonly Saddle Rhino = new("usmjmp2rhinocombat", "usmrhinocombatidl", "usmrhinocombatattack", "usmrhinocombatdismountinpla", 5f, 12f);
+    public static readonly Saddle Car = new("usmjmp2carcombat", "usmcarcombatidl", "usmcarcombatattack", "usmcarcombatjmp", 0f, "usmcara_combathood2top", "usmcara_combattop2hood");
+    public static readonly Saddle High = Car with { Climb = "usmcarb_combathood2top", Descend = "usmcarb_combattop2hood" };
+    public static readonly Saddle Rhino = new("usmjmp2rhinocombat", "usmrhinocombatidl", "usmrhinocombatattack", "usmrhinocombatdismountinpla", 5f);
 }
 
 public partial class SpiderMan
 {
-    private const string LeanLeft = "usmcarcombatdodgel", LeanRight = "usmcarcombatdodger", ToRoof = "usmcara_combathood2top", ToBonnet = "usmcara_combattop2hood";
-    private const float BonnetPound = 20f, RoofPound = 10f;
-    internal static readonly string[] CarCombatClips = [Saddle.Car.Alight, Saddle.Car.Cling, Saddle.Car.Pound, Saddle.Car.Leap, LeanLeft, LeanRight, ToRoof, ToBonnet,
-        Saddle.Rhino.Alight, Saddle.Rhino.Cling, Saddle.Rhino.Pound, Saddle.Rhino.Leap];
+    private const string LeanLeft = "usmcarcombatdodgel", LeanRight = "usmcarcombatdodger", ThrownOff = "Car_Combat_Damage_Physics";
+    private const float BonnetPound = 20f, RoofPound = 10f, LeapUp = 12f, Tilt = 0.8f;
+    private const uint Vehicles = 4;
+    internal static readonly string[] CarCombatClips = [Saddle.Car.Alight, Saddle.Car.Cling, Saddle.Car.Pound, Saddle.Car.Leap, LeanLeft, LeanRight,
+        Saddle.Car.Climb, Saddle.Car.Descend, Saddle.High.Climb, Saddle.High.Descend, Saddle.Rhino.Alight, Saddle.Rhino.Cling, Saddle.Rhino.Pound, Saddle.Rhino.Leap];
 
     private ICarDeck? _deck;
-    private bool _bonnet, _leaned, _pounded;
+    private bool _bonnet, _pounded;
     private string _stance = "";
     private float _stanceTime;
-    private Transform3D _boarding;
+    private (Vector3 Way, PhysicsBody3D? Off)? _jolt;
 
     public bool Mounted => _deck != null;
+    internal bool Riding => _deck is { } deck && _stance != deck.Saddle.Leap;
     public bool OnBonnet => Mounted && _bonnet;
+    internal bool Settled => _deck is { } deck && _stance != deck.Saddle.Alight;
     internal bool CanMount => Motion.Has(Saddle.Car.Cling) && !Mounted && !Stricken && !Down && _assault == null && Line == WebLine.None && Wall == Vector3.Zero && !RaceLocked;
 
     internal void Mount(ICarDeck deck, bool bonnet)
     {
         if (!CanMount) return;
         Detach();
-        (_deck, _bonnet, _leaned) = (deck, bonnet, true);
-        _boarding = new Transform3D(Visual.GlobalBasis.Orthonormalized(), Visual.GlobalPosition);
+        (_deck, _bonnet, _jolt) = (deck, bonnet, null);
         Perform(deck.Saddle.Alight);
     }
 
@@ -77,75 +81,98 @@ public partial class SpiderMan
         PlayOnce("JumpToFly");
     }
 
-    private void LeaveCar(Vector3 momentum)
+    private void SpringOff()
     {
-        float spring = _deck?.Saddle.Spring ?? 0f;
+        var hips = Rig.FindBone("pelvis") is >= 0 and var pelvis ? Rig.ToGlobal(Rig.GetBoneGlobalPose(pelvis).Origin) : Visual.GlobalPosition;
+        Perform(_deck!.Saddle.Leap);
+        Facing = GameSpace.ToGodot(Vector3.Back);
+        Visual.Transform = new Transform3D(Basis.LookingAt(Facing, Up), RootOffset);
+        GlobalPosition = hips - RootOffset;
+        Velocity = Up * LeapUp;
+    }
+
+    private void Soar(float dt)
+    {
+        Velocity += Vector3.Down * (9.8f * Tuning.Get("physics_gravity_normal", 3.75f) * dt);
+        uint solid = CollisionMask;
+        CollisionMask = solid & ~Vehicles;
+        MoveAndSlide();
+        CollisionMask = solid;
+        _peak = MathF.Max(_peak, GlobalPosition.Y);
+        Motion.Step(_stance, dt);
+        FireSignals();
+    }
+
+    private void LeaveCar()
+    {
+        var speed = Velocity;
         Dismount();
         Air.Begin();
         Coyote = 0f;
-        Velocity = momentum + Up * spring;
+        Velocity = speed;
         _peak = GlobalPosition.Y;
-        PlayOnce("JumpToFly");
+        if (!IsOnFloor()) PlayOnce("JumpToFly");
     }
 
     private bool MountStep(Vector2 move, float dt)
     {
         if (_deck is not { } deck) return false;
         var saddle = deck.Saddle;
-        bool car = saddle == Saddle.Car;
+        bool car = saddle.Climb != "";
         _stanceTime += dt;
-        float length = MathF.Max(0.01f, Motion.Duration(_stance)), share = Math.Clamp(_stanceTime / length, 0f, 1f);
-        bool over = _stanceTime >= length, free = _stance == saddle.Cling;
-        if (!deck.Usable && _stance != saddle.Leap) Perform(saddle.Leap);
-        else if (_stance == saddle.Leap && over)
+        float length = MathF.Max(0.01f, Motion.Duration(_stance));
+        bool over = _stanceTime >= length, moves = car && (_stance == saddle.Climb || _stance == saddle.Descend);
+        if (_stance == saddle.Leap)
         {
-            LeaveCar(deck.Velocity);
-            return false;
-        }
-        else if (_stance == saddle.Pound)
-        {
-            if (!_pounded && Motion.Times(saddle.Pound, "attack_times") is var hits && _stanceTime >= (hits.Length > 0 ? hits[0] : 0.3f))
+            if (over)
             {
-                _pounded = true;
-                deck.Pound(!car ? saddle.Blow : _bonnet ? BonnetPound : RoofPound);
+                LeaveCar();
+                return false;
             }
-            if (Motion.Times(saddle.Pound, "chain_times") is var chains && _stanceTime >= (chains.Length > 0 ? chains[0] : length)) free = true;
+            Soar(dt);
+            return true;
         }
-        if (over && _stance is ToRoof or ToBonnet) _bonnet = _stance == ToBonnet;
-        if (over || free)
+        if (_stance == saddle.Pound && !_pounded && Motion.Times(saddle.Pound, "attack_times") is var hits && _stanceTime >= (hits.Length > 0 ? hits[0] : 0.3f))
         {
-            bool sideways = MathF.Abs(move.X) > 0.8f, along = MathF.Abs(move.Y) > 0.8f, fresh = !_leaned;
-            _leaned = sideways || along;
-            if (JumpBuffer > 0f) Perform(saddle.Leap);
-            else if ((_pressed & (MoveTree.Punch | MoveTree.Kick)) != 0)
+            _pounded = true;
+            deck.Pound(!car ? saddle.Blow : _bonnet ? BonnetPound : RoofPound);
+        }
+        if (over && moves) _bonnet = _stance == saddle.Descend;
+        if (over || _stance == saddle.Cling || !moves && Motion.Times(_stance, "chain_times") is [var chain, ..] && _stanceTime >= chain)
+        {
+            var pressed = deck.Guarded ? 0 : _pressed & (MoveTree.Punch | MoveTree.Kick);
+            string next = over ? saddle.Cling : "";
+            if (!deck.Usable || _jolt == null && JumpBuffer > 0f)
             {
-                if (!deck.Guarded) Perform(saddle.Pound);
+                JumpBuffer = 0f;
+                SpringOff();
+                return true;
             }
-            else if (car && sideways && fresh) Perform(move.X < 0f != _bonnet ? LeanLeft : LeanRight);
-            else if (car && along && fresh && move.Y > 0f == _bonnet) Perform(_bonnet ? ToRoof : ToBonnet);
-            else if (over) Perform(saddle.Cling);
+            if (_jolt is { } jolt)
+            {
+                _jolt = null;
+                React(ThrownOff, jolt.Way, jolt.Off);
+                return false;
+            }
+            if (pressed != 0) next = saddle.Pound;
+            else if (car && MathF.Abs(move.Y) > Tilt)
+            {
+                if (move.Y > 0f == _bonnet) next = _bonnet ? saddle.Climb : saddle.Descend;
+            }
+            else if (car && MathF.Abs(move.X) > Tilt) next = move.X < 0f != _bonnet ? LeanLeft : LeanRight;
+            if (next != "") Perform(next);
         }
         JumpBuffer = 0f;
         Controls.Zip = Controls.Pending = Controls.ThrowWeb = false;
 
         var frame = deck.Spot(_bonnet);
-        share = Math.Clamp(_stanceTime / MathF.Max(0.01f, Motion.Duration(_stance)), 0f, 1f);
-        switch (_stance)
+        if (car && (_stance == saddle.Climb || _stance == saddle.Descend) && Motion.Path(_stance) is { } path && !path.Travel.IsZeroApprox())
         {
-            case var alights when alights == saddle.Alight:
-                frame = _boarding.InterpolateWith(frame, MathF.Min(1f, share * 2f));
-                break;
-            case ToRoof or ToBonnet:
-                var there = deck.Spot(!_bonnet);
-                if (Motion.Path(_stance) is not { } path || path.Travel.IsZeroApprox()) break;
-                var (place, turn) = path.At(_stanceTime);
-                float along = place.Dot(path.Travel) / path.Travel.LengthSquared();
-                var basis = (frame.Basis * new Basis(Vector3.Up, -turn)).GetRotationQuaternion().Slerp(there.Basis.GetRotationQuaternion(), share);
-                frame = new Transform3D(new Basis(basis), frame.Origin.Lerp(there.Origin, along) + Up * (place.Y - path.Travel.Y * along));
-                break;
-            case var leaps when leaps == saddle.Leap && car:
-                frame.Origin += Up * (saddle.Spring * _stanceTime);
-                break;
+            var there = deck.Spot(!_bonnet);
+            var (place, turn) = path.At(_stanceTime);
+            float share = Math.Clamp(_stanceTime / MathF.Max(0.01f, Motion.Duration(_stance)), 0f, 1f), along = place.Dot(path.Travel) / path.Travel.LengthSquared();
+            var basis = (frame.Basis * new Basis(Vector3.Up, -turn)).GetRotationQuaternion().Slerp(there.Basis.GetRotationQuaternion(), share);
+            frame = new Transform3D(new Basis(basis), frame.Origin.Lerp(there.Origin, along) + Up * (place.Y - path.Travel.Y * along));
         }
         GlobalPosition = frame.Origin - RootOffset;
         Velocity = deck.Velocity;

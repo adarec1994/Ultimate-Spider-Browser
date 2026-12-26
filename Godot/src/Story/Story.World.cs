@@ -74,7 +74,7 @@ public partial class Story
         add("is_point_under_water(vector3d)", c =>
         {
             var at = GameSpace.ToGodot(c.Point());
-            c.Return(at.Y < _city.WaterLevel && _city.HasOceanAt(at));
+            c.Return(_city.IsWater(at));
         });
 
         wait("push_pack(str)", c =>
@@ -121,7 +121,7 @@ public partial class Story
             bool frozen = c.Flag();
             if (_hero.Player is { } player) player.Frozen = frozen;
         });
-        add("exit_water(entity)", _ => _hero.Player?.Respawn());
+        add("exit_water(entity)", _ => _hero.Player?.LeaveWater());
         add("turn_on_hero_health(num,entity)", c => _city.ShowHealth(c.Whole()));
         add("turn_off_hero_health()", _ => _city.ShowHealth(-1));
         add("spiderman_is_on_ground()", c => c.Return(_hero.Player?.IsOnFloor() == true));
@@ -151,7 +151,11 @@ public partial class Story
             bool on = c.Flag();
             if (_hero.Player is { } player) player.FacesFoes = on;
         });
-        add("spiderman_camera_set_hero_underwater(num)", c => c.Number());
+        add("spiderman_camera_set_hero_underwater(num)", c =>
+        {
+            bool on = c.Flag();
+            if (_hero.Player is { } player) player.Underwater = on;
+        });
         add("spiderman_camera_set_fixedstatic(vector3d,vector3d)", c =>
         {
             Vector3 from = GameSpace.ToGodot(c.Point()), at = GameSpace.ToGodot(c.Point());
@@ -189,7 +193,7 @@ public partial class Story
         {
             var pose = _missions.Current?.Pose ?? Transform3D.Identity;
             c.Return(pose.Origin);
-            c.Return(MathF.Atan2(pose.Basis.Z.X, pose.Basis.Z.Z));
+            c.Return(-MathF.Atan2(pose.Basis.Z.X, pose.Basis.Z.Z));
         });
         add("set_mission_key_pos_facing(vector3d,vector3d)", c =>
         {

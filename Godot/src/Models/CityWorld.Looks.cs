@@ -32,6 +32,7 @@ public partial class CityWorld
         _first.Clear();
         _lost.Clear();
         (_index, _loose) = (null, null);
+        ForgetWater();
         ForgetBaked();
     }
 

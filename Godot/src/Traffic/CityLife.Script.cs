@@ -237,7 +237,6 @@ public partial class CityLife
             case 9: c.Recyclable = on; break;
             case 10: c.SetNoseDamage((int)value); break;
             case 11: c.SetTailDamage((int)value); break;
-            case 12: ride.View.Restyle(_random); break;
         }
     }
 

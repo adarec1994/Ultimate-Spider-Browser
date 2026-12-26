@@ -162,6 +162,11 @@ internal class StoryEntity
         }
     }
 
+    public virtual void Film(int? picture)
+    {
+        if (Body is { } body) FilmReel.Set(body, picture);
+    }
+
     public virtual bool Visible
     {
         get => Valid && Body!.Visible;
@@ -342,6 +347,22 @@ internal sealed class StoryMember : StoryEntity
 {
     public required StoryEntity Whole { get; init; }
     public override bool Valid => base.Valid && Whole.Valid;
+
+    public override bool Visible
+    {
+        get => Whole is StoryCar { Valid: true } car ? car.Visible && !car.Ride.View.Hidden(Name) : base.Visible;
+        set
+        {
+            if (Whole is StoryCar { Valid: true } car) car.Ride.View.Hide(Name, !value);
+            else base.Visible = value;
+        }
+    }
+
+    public override void Film(int? picture)
+    {
+        if (Whole is StoryCar car) car.Film(picture);
+        else base.Film(picture);
+    }
 
     public override void Paint(Vector3? tint, float? alpha)
     {

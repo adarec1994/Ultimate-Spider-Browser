@@ -63,6 +63,17 @@ internal sealed partial class CarView : AnimatableBody3D
         }
     }
 
+    private readonly Dictionary<string, Node3D> _spots = new(StringComparer.OrdinalIgnoreCase);
+
+    public Node3D? Spot(string part)
+    {
+        if (_spots.TryGetValue(part, out var known)) return known;
+        if (_model.Place(part) is not { } pose) return null;
+        var spot = new Node3D { Name = $"At_{part}", Transform = pose };
+        _chassis.AddChild(spot);
+        return _spots[part] = spot;
+    }
+
     public void Fit(CarSounds sounds)
     {
         Sounds = sounds;
@@ -71,16 +82,48 @@ internal sealed partial class CarView : AnimatableBody3D
 
     public void Restyle(Random random)
     {
+        _coats.Clear();
+        _hidden.Clear();
+        (_picture, _altered) = (null, false);
         Wear(_model.RandomStyle(random));
         Sounds?.NewDriver();
     }
 
     private readonly Dictionary<string, Color> _coats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
+    private int? _picture;
+    private bool _altered;
 
     public void Coat(string part, Color colour)
     {
         _coats[part] = colour;
-        _body.Mesh = _model.Body(_style, _coats);
+        _altered = true;
+    }
+
+    public bool Hidden(string part) => _hidden.Contains(part);
+
+    public void Hide(string part, bool hidden) => _altered |= hidden ? _hidden.Add(part) : _hidden.Remove(part);
+
+    public void Picture(int? picture)
+    {
+        _altered |= _picture != picture;
+        _picture = picture;
+    }
+
+    private void Settle()
+    {
+        _altered = false;
+        Wear(_hidden.Count > 0 && _model.Shown(_hidden, _picture == 1) is { } style ? style : _style);
+    }
+
+    private void Dress(Mesh? mesh)
+    {
+        _body.Mesh = mesh;
+        for (int i = 0; i < _body.GetSurfaceOverrideMaterialCount(); ++i) _body.SetSurfaceOverrideMaterial(i, null);
+        foreach (var film in _body.GetChildren()) film.Free();
+        if (_picture is not { } picture) return;
+        FilmReel.Attach(_body, false);
+        FilmReel.Set(_body, picture);
     }
 
     public void Wear(CarStyle style)
@@ -88,7 +131,7 @@ internal sealed partial class CarView : AnimatableBody3D
         _style = style;
         ShutDoors();
         PutOut();
-        _body.Mesh = _model.Body(style, _coats);
+        Dress(_model.Body(style, _coats));
         for (int i = 0; i < 2; ++i)
         {
             _cracks[i].Mesh = _model.Cracks(style, i == 1);
@@ -105,7 +148,7 @@ internal sealed partial class CarView : AnimatableBody3D
     {
         Opening?.Invoke(seat, entering);
         if (seat > 1 || _model.Swings == null || _model.Split(_style) is not { Shell: { } shell, Leaves: { Length: 2 } leaves }) return;
-        _body.Mesh = shell;
+        Dress(shell);
         for (int i = 0; i < 2; ++i) (_doors[i].Mesh, _doors[i].Position, _doors[i].Visible) = (leaves[i].Mesh, leaves[i].Hinge, true);
         _swings[seat] = (entering ? Entering[seat] : Leaving[seat], 0f);
     }
@@ -132,14 +175,14 @@ internal sealed partial class CarView : AnimatableBody3D
         }
         if (moving) return;
         ShutDoors();
-        _body.Mesh = _model.Body(_style, _coats);
+        Dress(_model.Body(_style, _coats));
     }
 
     public void Ignite(GameEffect? fire, Random random)
     {
-        if (fire == null || _fire != null) return;
+        if (fire == null || _fire != null || _model.Embers is not { } strewn) return;
         _fire = fire;
-        fire.Position = _model.FirePlace + new Vector3(random.NextSingle() - 0.5f, 0f, random.NextSingle() - 0.5f);
+        fire.Position = _model.FirePlace + new Vector3(random.NextSingle() - 0.5f, 0f, random.NextSingle() - 0.5f) * strewn;
         AddChild(fire);
     }
 
@@ -180,6 +223,7 @@ internal sealed partial class CarView : AnimatableBody3D
 
     public void Show(TrafficCar car, float dt, bool night)
     {
+        if (_altered) Settle();
         if (Visible != car.Active)
         {
             Visible = car.Active;

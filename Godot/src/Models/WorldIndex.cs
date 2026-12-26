@@ -20,6 +20,15 @@ internal sealed class WorldIndex
     internal readonly record struct Piece(PcmReader Pcm, int Part, Transform3D Pose, Transform3D Mount, bool Visible, Look? Look);
     internal readonly Dictionary<uint, List<Piece>> Named = [];
     internal readonly List<(uint Name, Transform3D Pose, Look? Look)> Marks = [];
+    internal readonly record struct Zone(string Name, Vector3 Centre, Plane[] Sides, bool Told, Look? Look)
+    {
+        internal bool Holds(Vector3 at)
+        {
+            foreach (var side in Sides) if (side.DistanceTo(at - Centre) > 0f) return false;
+            return true;
+        }
+    }
+    internal readonly List<Zone> Zones = [];
     internal readonly record struct DamageSource(int Id, float Health, float Modifier, uint Debris, uint Sound, uint Flags = 0, uint Script = 0, Debris.Burst Burst = default);
     internal readonly Dictionary<(string Model, Transform3D Pose, Look? Look), DamageSource> Damage = [];
     internal GameEntry? LowLods;
@@ -31,6 +40,7 @@ internal sealed class WorldIndex
     private readonly List<uint> _bindings = [];
     private readonly List<(int Pack, GameEntry Scene)> _blocks = [], _files = [];
     private readonly HashSet<uint> _scripts = [];
+    private readonly HashSet<int> _told = [];
     internal IEnumerable<GameEntry> Scenes => _blocks.Select(b => b.Scene);
     internal IEnumerable<string> SceneOwners => _blocks.Select(b => Packs[b.Pack]);
     internal IEnumerable<bool> FirstLooks => _blocks.Select(b => _looks[b.Pack] is not { Variant: > 0 });
@@ -59,6 +69,7 @@ internal sealed class WorldIndex
                     if (entry.Type == 4) _files.Add((pack, entry));
                     if (entry.Type == 40 && stem == Arena) LowLods = entry;
                     if (entry.Type == 15 && stem == Arena) _scripts.Add(entry.Hash);
+                    if (entry.Type == 15) _told.Add(pack);
                     if (entry.Type != 21) continue;
                     string key = Path.GetFileNameWithoutExtension(entry.Name).ToUpperInvariant();
                     var reader = new PcmReader(entry, assets, true);
@@ -155,6 +166,35 @@ internal sealed class WorldIndex
         }
     }
 
+    private void IndexZones(int pack, byte[] data, bool told)
+    {
+        const int boxes = 6, size = 168;
+        float Real(int at) => BitConverter.ToSingle(data, at);
+        string Name(int at)
+        {
+            int end = Array.IndexOf<byte>(data, 0, at, 32);
+            if (end < at + 2) return "";
+            for (int i = at; i < end; ++i) if (!char.IsAsciiLetterOrDigit((char)data[i]) && data[i] != '_') return "";
+            return System.Text.Encoding.ASCII.GetString(data, at, end - at);
+        }
+        for (int p = 0; p <= data.Length - 8 - size; p += 4)
+        {
+            if (BitConverter.ToInt32(data, p) != boxes) continue;
+            int count = BitConverter.ToInt32(data, p + 4);
+            if (count is < 1 or > 63 || p + 8 + count * size > data.Length) continue;
+            var found = new List<Zone>();
+            for (int at = p + 8; found.Count < count && Name(at) is { Length: > 0 } name; at += size)
+            {
+                var sides = Enumerable.Range(0, 6).Select(i => new Plane(Real(at + 36 + i * 16), Real(at + 40 + i * 16), Real(at + 44 + i * 16), Real(at + 48 + i * 16))).ToArray();
+                if (Array.Exists(sides, s => MathF.Abs(s.Normal.LengthSquared() - 1f) > 0.01f)) break;
+                found.Add(new Zone(name, new(Real(at + 156), Real(at + 160), Real(at + 164)), sides, told, _looks[pack]));
+            }
+            if (found.Count < count) continue;
+            Zones.AddRange(found);
+            p += 4 + count * size;
+        }
+    }
+
     internal void Resolve()
     {
         var hidden = new HashSet<(int Pack, uint Mesh, Transform3D Pose)>();
@@ -165,6 +205,7 @@ internal sealed class WorldIndex
             byte[] bytes = entry.ReadBytes(32 * 1024 * 1024);
             IndexColliders(pack, bytes, hidden);
             IndexMarks(pack, bytes);
+            IndexZones(pack, bytes, _told.Contains(pack));
             writer.Write(pack);
             writer.Write(bytes.Length);
             writer.Write(bytes);

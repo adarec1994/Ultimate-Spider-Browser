@@ -51,6 +51,8 @@ internal sealed class CarModel
     public Transform3D Roof { get; }
     public Transform3D Bonnet { get; }
     public Vector3 FirePlace { get; }
+    public float? Embers { get; }
+    public bool High { get; }
     public Combat.Handle? Handle { get; }
     public Vector3 PoliceGear { get; }
 
@@ -69,6 +71,17 @@ internal sealed class CarModel
             GD.PushWarning($"[Traffic] {name}: {e.Message}");
             return null;
         }
+    }
+
+    private readonly Dictionary<string, Transform3D> _places = new(StringComparer.OrdinalIgnoreCase);
+    public Transform3D? Place(string part) => _places.TryGetValue(part, out var pose) ? pose : null;
+
+    private static bool Runs(byte[] entity, string script)
+    {
+        uint name = GameAssets.Hash(script);
+        for (int at = 0; at <= entity.Length - 8; at += 4)
+            if (BitConverter.ToUInt32(entity, at) == name && BitConverter.ToUInt32(entity, at + 4) == 15) return true;
+        return false;
     }
 
     private CarModel(GameAssets assets, PcmReader pcm, byte[] entity, string name, int detail)
@@ -97,7 +110,11 @@ internal sealed class CarModel
         if (IsModular) Swings = DoorClips.Load(assets, pcm.Entry);
         Roof = Find("roof", new Vector3(0f, 0.89f, 0.9f));
         Bonnet = Find("hood", new Vector3(0f, 0.19f, -1.72f));
-        FirePlace = nodes.FirstOrDefault(n => n.Name.Equals("hood", StringComparison.OrdinalIgnoreCase)) is { Name: not null } hood ? hood.Own.Origin : new Vector3(0f, -0.7f, -2.62f);
+        foreach (var node in nodes) _places.TryAdd(node.Name, node.Pose);
+        High = Runs(entity, "car_combat_hummer");
+        Embers = High ? 0f : Runs(entity, "vcl_modcar") ? 1f : null;
+        FirePlace = High ? Bonnet.Origin
+            : nodes.FirstOrDefault(n => n.Name.Equals("hood", StringComparison.OrdinalIgnoreCase)) is { Name: not null } hood ? hood.Own.Origin : new Vector3(0f, -0.7f, -2.62f);
         PoliceGear = Find("police_gear", new Vector3(0f, 0.16f, -0.97f)).Origin;
         if (assets.Find(pcm.Entry, 8, GameAssets.Hash("vcl_damage")) is { } list)
         {
@@ -272,6 +289,13 @@ internal sealed class CarModel
 
     public CarStyle RandomStyle(Random random) =>
         IsModular || _made ? new(random.Next(3), random.Next(3), random.Next(Paints.Length)) : default;
+
+    public CarStyle? Shown(IReadOnlySet<string> hidden, bool marked)
+    {
+        if (!IsModular && !_made) return null;
+        int First(string[] parts) => Math.Max(0, Array.FindIndex(parts, p => !hidden.Contains(p)));
+        return new(First(IsModular ? Noses : SuvNoses), First(IsModular ? Tails : SuvTails), 0, IsModular && marked && !hidden.Contains("POLICE_GEAR"));
+    }
 
     private readonly Dictionary<CarStyle, (ArrayMesh? Shell, (ArrayMesh? Mesh, Vector3 Hinge)[] Leaves)> _split = [];
 

@@ -51,11 +51,7 @@ public partial class WebZip : RefCounted
         if (candidate is not { } hit || hit.Position.Y < -10000f) return null;
         var n = hit.Normal;
         if (n.IsZeroApprox() || (Crawling && !body.Holds(hit.Position, n))) return null;
-        if (!Crawling && hit.Position.Y <= -3f && n.Y <= 0.732421875f)
-        {
-            var above = hit.Position + n * 0.025f;
-            if (body.City?.HasOceanAt(above) == true && body.Ray(above, above + Up * 22f) == null) return null;
-        }
+        if (!Crawling && n.Y <= 0.732421875f && body.City?.IsWater(hit.Position) == true) return null;
         var tangent = n.Cross(MathF.Abs(n.Y) > 0.99f ? Vector3.Right : Up).Normalized();
         var center = hit.Position + n * 0.025f;
         if (TangentOffset(body, center, tangent) is not { } across) return null;
