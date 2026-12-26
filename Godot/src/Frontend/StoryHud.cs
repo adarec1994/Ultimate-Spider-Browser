@@ -34,7 +34,7 @@ public partial class StoryHud : Control
     private Story.Story _story = null!;
     private CombatHud _hud = null!;
     private GameAssets _assets = null!;
-    private MenuFont? _body, _title;
+    private MenuFont? _body, _title, _digits;
     private readonly Dictionary<string, HudPanel?> _panels = [];
     private static readonly string[] Bars = [.. Enumerable.Range(1, 6).Reverse().Select(i => $"FT_bar_slow_0{i}"), "FT_bar_center", .. Enumerable.Range(1, 6).Select(i => $"FT_bar_fast_0{i}")];
     private readonly Sheet _clock = new(), _race = new(), _chase = new(), _boss = new(), _guest = new(), _map = new();
@@ -51,8 +51,6 @@ public partial class StoryHud : Control
     public bool Ticking { get; set; }
     public bool Rising { get; set; }
     public bool ClockShown => _clock.On;
-    public float Score { get; set; }
-    public bool ScoreShown { get; set; }
     public bool MapShown { get => _map.On; set => Switch(_map, value, "FE_MINIMAP_IN", "FE_MINIMAP_OUT"); }
     public bool Announcing => _go < float.MaxValue;
 
@@ -69,7 +67,7 @@ public partial class StoryHud : Control
     {
         (MouseFilter, ProcessMode) = (MouseFilterEnum.Ignore, ProcessModeEnum.Always);
         TextureFilter = TextureFilterEnum.Linear;
-        (_body, _title) = (_hud.Body, _hud.Title);
+        (_body, _title, _digits) = (_hud.Body, _hud.Title, _hud.Digits);
         _clock.Panel = Panel("TIMER");
         _map.Panel = Panel("mini_map_frame");
         _hoods = Neighborhoods.Load(_assets);
@@ -99,8 +97,8 @@ public partial class StoryHud : Control
 
     internal void ShowClock(bool on)
     {
+        if (on && !_clock.On) _clock.Time = 0f;
         Switch(_clock, on, "FE_TIMER_START", "FE_TIMER_STOP");
-        if (on) _clock.Time = 0f;
     }
 
     internal void ShowRace(bool on)
@@ -183,7 +181,7 @@ public partial class StoryHud : Control
 
     internal void Clear()
     {
-        foreach (var sheet in new[] { _clock, _race, _chase, _boss, _guest, _map }) (sheet.On, sheet.Time) = (false, 0f);
+        foreach (var sheet in new[] { _clock, _race, _chase, _boss, _guest, _map, _pursuit, _tally }) (sheet.On, sheet.Time) = (false, 0f);
         if (Announcing || _medal >= 0) _hud.LetGo();
         (_go, _medal, _alarmAge) = (float.MaxValue, -1, 0f);
         (Ticking, Rising, Clock, ScoreShown) = (false, false, 0f, false);
@@ -202,7 +200,8 @@ public partial class StoryHud : Control
         if (Ticking && !still) Clock = Math.Clamp(Clock + (Rising ? dt : -dt), 0f, 3599.9f);
         if (_boss.On && _bossOf is null or { Gone: true }) _boss.On = false;
         if (_guest.On && _guestOf is null or { Gone: true }) _guest.On = false;
-        foreach (var sheet in new[] { _clock, _race, _chase, _boss, _guest, _map }) sheet.Step(dt);
+        foreach (var sheet in new[] { _clock, _race, _chase, _boss, _guest, _map, _pursuit, _tally }) sheet.Step(dt);
+        Count(dt);
         TrackRace();
         if (_story.Alarms.Count > 0) _alarmAge += dt;
         QueueRedraw();
@@ -258,7 +257,7 @@ public partial class StoryHud : Control
         if (_guest.Shown) DrawGauge(page, _guest, _guestOf, _guestIcon, "HG_TP_gauge_use");
         if (_clock.Shown) DrawClock(page);
         DrawAlarms(page);
-        if (ScoreShown) Text(_title, page, $"{(int)Score}", new Vector2(320f, 60f), 1f, Colors.White);
+        DrawPursuit(page);
         if (Announcing && Panel("RACE_ANNOUNCER") is { } announcer)
         {
             announcer.Draw(this, page, 0, _go);
@@ -287,7 +286,7 @@ public partial class StoryHud : Control
     {
         if (font == null || text == "") return;
         DrawSetTransformMatrix(page);
-        font.Write(this, text, new Vector2(at.X, at.Y - 12f * scale), scale, color, true);
+        font.Write(this, text, new Vector2(at.X, at.Y - 0.5f * font.Tall * scale), scale, color, true);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
@@ -299,10 +298,9 @@ public partial class StoryHud : Control
             string digit = name switch
             {
                 "timer_01" => $"{tenths / 600}", "timer_02" => ":", "timer_03" => $"{tenths % 600 / 100}",
-                "timer_04" => $"{tenths % 100 / 10}", "timer_05" => ".", _ => $"{tenths % 10}"
+                "timer_04" => $"{tenths % 100 / 10}", "timer_05" => ";", _ => $"{tenths % 10}"
             };
-            Text(_title, page, digit, at, 1.1f * scale.X, new Color(Colors.Black, alpha));
-            Text(_title, page, digit, at, scale.X, new Color(CombatHud.LinkColor, alpha));
+            Text(_digits, page, digit, at, scale.X, Colors.White);
         });
     }
 

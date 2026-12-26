@@ -186,7 +186,7 @@ public partial class Story
         Hud?.Clear();
         _screen?.Clear();
         _bare = false;
-        (_boxLook, _textLook, _heat) = (0, 0, 0);
+        (_boxLook, _textLook, Heat) = (0, 0, 0);
         EndCredits();
     }
 

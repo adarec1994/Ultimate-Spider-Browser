@@ -48,7 +48,8 @@ public partial class SpiderMan
         float amount = Weighs?.Invoke(move.Attack, _flair, Level) ?? move.Attack.Damage + _flair;
         if (!Takes(move.Attack, struck, amount)) struck.Struck(Blow(move, struck, amount));
         Ring(move, struck.Surface);
-        if ((int)move.Attack.Style is < 4 or 13) City?.Life?.Flash(Impacts, Models.Impacts.Lands, at);
+        if (Bodily(move.Attack)) City?.Life?.Flash(Impacts, Models.Impacts.Lands, at);
+        Shocks(move.Attack, at);
         return true;
     }
 

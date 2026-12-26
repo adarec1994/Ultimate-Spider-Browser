@@ -91,7 +91,7 @@ public partial class TokenGame
         if (Duelling && !_go && (_waits -= dt) <= 0f) Release();
         if (Duelling && !_go || _gate >= race.Gates.Length || !Passed(race.Gates[_gate], last, here, _hero)) return;
         _jumped = false;
-        Burst(here, Guest ? WebPink : GateColor(race.Gates[_gate].Kind));
+        Burst(here, Look?.Flare ?? GateColor(race.Gates[_gate].Kind));
         if (_checkpoint.Stream != null) _checkpoint.Play();
         _shared?.Report(Duelling ? _duel : _races % 250, ++_gate);
         if (_gate < race.Gates.Length) ShowGate();

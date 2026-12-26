@@ -229,7 +229,7 @@ public partial class Story
         to.Write((byte)boxLook);
         to.Write(Hud?.Dims == true);
         to.Write(_bare);
-        to.Write((byte)Math.Clamp(_heat, 0, 255));
+        to.Write((byte)Math.Clamp(Heat, 0, 255));
         to.Write((byte)_alarms.Count);
         to.Write(Credits != null);
         to.Write(_screen != null);

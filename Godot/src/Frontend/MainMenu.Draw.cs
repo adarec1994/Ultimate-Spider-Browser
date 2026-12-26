@@ -153,18 +153,18 @@ public partial class MainMenu
 
     private void FillPause()
     {
-        bool venom = _city?.IsVenom == true, gwen = _city?.Role == Player.HeroRole.Gwen, sable = _city?.Role == Player.HeroRole.Sable;
+        var guest = _city?.Role is { Guest: true } role ? Models.GuestFigure.Art(role.Figure, "pause") : null;
+        bool venom = _city?.IsVenom == true, sable = _city?.Role == Player.HeroRole.Sable;
         _pause.Star(sable ? _portrait.Bust : null, sable ? _portrait.Figure : null);
         if (Tale != null)
         {
-            _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true, gwen);
+            _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true, guest);
             bool asks = _ask != Ask.None && !Boxed;
             _pause.Ask(asks ? _panel.Text(_ask == Ask.LeaveMission ? 267 : 270) : null, _panel.Text(255), _panel.Text(254), _askSecond);
             return;
         }
-        string hint = _city?.CanSwitchHero == true ? "F2 / X  CHARACTER     " : "";
-        if (_city?.Tokens != null) hint += "U / Y  TOKENS     ";
-        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, SpiderBrowser.Player.Binds.Hint(hint + "ESC  RESUME"), venom, false, gwen);
+        string hint = _city?.Tokens != null ? "U / Y  TOKENS     " : "";
+        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, SpiderBrowser.Player.Binds.Hint(hint + "ESC  RESUME"), venom, false, guest);
         _pause.Ask(null, "", "", false);
     }
 

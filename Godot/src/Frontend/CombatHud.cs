@@ -25,6 +25,7 @@ public partial class CombatHud : Control
     internal GameAssets Assets => _assets;
     internal MenuFont? Body => _body;
     internal MenuFont? Title => _title;
+    internal MenuFont? Digits { get; private set; }
     private Texture2D? _frame;
     private byte[] _strings = [];
     private HudPanel? _gauge;
@@ -77,7 +78,7 @@ public partial class CombatHud : Control
             var entry = _assets.Resources.FirstOrDefault(e => e.Type == 17 && e.Hash == GameAssets.Hash(name));
             return entry == null || _assets.ResolveTexture(entry, name) == null ? null : new MenuFont(_assets, entry, name);
         }
-        (_body, _title) = (Font("I_UPUPANDAWAY"), Font("DAMNNOISYKIDS"));
+        (_body, _title, Digits) = (Font("I_UPUPANDAWAY"), Font("DAMNNOISYKIDS"), Font("BADABOOM"));
         _strings = _assets.Resources.FirstOrDefault(e => e.Type == 48 && e.Hash == GameAssets.Hash("GLOBALTEXT_ENGLISH_PS2"))?.ReadBytes(1 << 20) ?? [];
         ReadAnew();
         if (_assets.TryGet("game://packs/back_panel.dat", out var frame))

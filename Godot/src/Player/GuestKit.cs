@@ -1,0 +1,24 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace SpiderBrowser.Player;
+
+internal sealed record WebLook(string Glass, string Rim, string Thread, string Storm, string Emblem, float Bolts = 0f)
+{
+    internal Color Flare => new(Rim);
+}
+
+internal sealed record GuestKit(string Prefix, string Home)
+{
+    internal required string[] Punches { get; init; }
+    internal required string[] Kicks { get; init; }
+    internal required Dictionary<string, string> Dives { get; init; }
+    internal required Dictionary<string, (string Lines, float Gain)> Cast { get; init; }
+    internal required Color Tint { get; init; }
+    internal required WebLook Bubble { get; init; }
+    internal bool Shocks { get; init; }
+
+    internal string Moves => Home + "/moves.res";
+    internal string Voice => Home + "/voice.res";
+    internal string Clip(string name) => $"{Prefix}_{name}";
+}

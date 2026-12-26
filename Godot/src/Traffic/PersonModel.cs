@@ -17,7 +17,7 @@ internal sealed partial class PersonModel
     public const string ArrestClip = "gmu_ctarrestbk", ArrestedClip = "gss_arrestbk";
     private const string GangClips = "CITY_CARA_ANIM_PACK;CITY_CARB_ANIM_PACK;CITY_COVER_PACK;CITY_THIN_COP:" + ArrestedClip;
     private const string CopClips = "CITY_CARA_COP_ANIM_PACK;CITY_COVER_COP_PACK";
-    private const string CivilClips = "CITY_CARA_GMUM_ANIM_PACK;CITY_CARA_GMUW_ANIM_PACK;ROAD_RAGE_GMUM_ANIM_PACK;ROAD_RAGE_GMUW_ANIM_PACK";
+    private const string CivilClips = "CITY_CARA_GMUM_ANIM_PACK;CITY_CARA_GMUW_ANIM_PACK;ROAD_RAGE_GMUM_ANIM_PACK;ROAD_RAGE_GMUW_ANIM_PACK;MEDICAL_GMUM_ANIM_PACK;MEDICAL_GMUW_ANIM_PACK";
     private static readonly (Cast Role, string Pack, string Clips, string Voice)[] Bodies =
     [
         (Cast.Thug, "CITY_SKINHEAD_THUG", GangClips, "SL1"),

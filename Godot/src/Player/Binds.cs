@@ -168,7 +168,7 @@ internal static class Binds
 
     internal static Knob? Caught(InputEvent input, bool pad) => input switch
     {
-        InputEventKey { Pressed: true, Echo: false } key when !pad => Code(key) is Key.None or Key.Escape or Key.Meta or Key.F2 or Key.Print ? null : Knob.Of(Code(key)),
+        InputEventKey { Pressed: true, Echo: false } key when !pad => Code(key) is Key.None or Key.Escape or Key.Meta or Key.Print ? null : Knob.Of(Code(key)),
         InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right or MouseButton.Middle or MouseButton.Xbutton1 or MouseButton.Xbutton2 } click when !pad => Knob.Of(click.ButtonIndex),
         InputEventJoypadButton { Pressed: true, ButtonIndex: not (JoyButton.Start or JoyButton.Guide) } button when pad => Knob.Of(button.ButtonIndex),
         InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight, AxisValue: > 0.6f } pull when pad => Knob.Of(pull.Axis),
@@ -269,7 +269,7 @@ internal static class Binds
 
     private static readonly (Regex Words, Sign[] Signs, string Key)[] Hints =
     [
-        (new(@"\bF2 / X\b"), [Sign.West], "F2"), (new(@"\bU / Y\b"), [Sign.North], "U"), (new(@"\bQ / X\b"), [Sign.West], "Q"), (new(@"\bE / Y\b"), [Sign.North], "E"),
+        (new(@"\bU / Y\b"), [Sign.North], "U"), (new(@"\bQ / X\b"), [Sign.West], "Q"), (new(@"\bE / Y\b"), [Sign.North], "E"),
         (new(@"\bENTER( / A)?\b"), [Sign.South], "ENTER"), (new(@"\bESC( / B)?\b"), [Sign.East], "ESC"), (new(@"\bDEL\b"), [Sign.West], "DEL"),
         (new(@"\bUP / DOWN\b"), [Sign.Up, Sign.Down], "UP / DOWN"), (new(@"\bLEFT / RIGHT\b"), [Sign.Left, Sign.Right], "LEFT / RIGHT")
     ];

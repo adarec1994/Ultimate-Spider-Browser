@@ -26,7 +26,7 @@ internal static class HeroFigure
             figure.Free();
             throw;
         }
-        var clip = role == HeroRole.Gwen ? GD.Load<AnimationLibrary>(GwenData.Moves).GetAnimation(GwenData.Idle) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
+        var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
         if (clip == null) return figure;
         clip.LoopMode = Animation.LoopModeEnum.Linear;
         var library = new AnimationLibrary();

@@ -478,6 +478,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             to.Write(when);
             to.Point(at);
         });
+        if (impacts != null && _city.ActiveHero is { Volts: { } volts } hero && impacts == hero.Impacts) volts.Show(hero, when, at);
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

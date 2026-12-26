@@ -13,7 +13,7 @@ public partial class CombatHud
     private static readonly Color Rim = Color.Color8(0xA8, 0xA8, 0xA8);
     private readonly Dictionary<HeroRole, Texture2D?> _badges = [];
 
-    internal static Color Tint(HeroRole role) => role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Guest ? Color.Color8(0xF0, 0x7A, 0xB8) : Color.Color8(0x7C, 0xC4, 0xF0);
+    internal static Color Tint(HeroRole role) => role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
 
     internal Texture2D? Badge(HeroRole role)
     {

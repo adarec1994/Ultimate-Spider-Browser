@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://src/Player/SpiderMan.tscn" id="1_base"]
+
+[node name="MilesMorales" instance=ExtResource("1_base")]

@@ -341,7 +341,7 @@ public partial class Story
             Hud?.Fade(dark, 0.4f);
         }
         _bare = from.ReadBoolean();
-        _heat = from.ReadByte();
+        Heat = from.ReadByte();
         from.ReadByte();
         from.ReadBoolean();
         if (from.ReadBoolean()) StoryHud.ReadBoard(_screen, from);

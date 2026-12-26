@@ -425,7 +425,7 @@ public partial class TokenGame : Node3D
         }
         if (!Passed(race.Gates[_gate], last, here, _hero)) return;
         _jumped = false;
-        Burst(here, Guest ? WebPink : GateColor(race.Gates[_gate].Kind));
+        Burst(here, Look?.Flare ?? GateColor(race.Gates[_gate].Kind));
         if (_checkpoint.Stream != null) _checkpoint.Play();
         if (++_gate == race.Gates.Length)
         {

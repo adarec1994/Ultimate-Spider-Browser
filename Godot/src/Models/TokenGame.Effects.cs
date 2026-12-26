@@ -99,7 +99,7 @@ public partial class TokenGame
                 ring.Position = -(ring.Basis * box.GetCenter());
                 _marker.AddChild(ring);
             }
-            if (Guest) WebHoop(_marker, g.Radius);
+            if (Look != null) WebHoop(_marker, g.Radius);
             return;
         }
         if (g.Kind == GateKind.Platform)
@@ -119,9 +119,9 @@ public partial class TokenGame
         }
 
         var tint = _race.Storm ? new Color("ff392e") : GateColor(g.Kind);
-        if (Guest)
+        if (Look is { } look)
         {
-            WebBubble(_marker, g.Radius, _race.Storm ? WebTeal : tint);
+            WebBubble(_marker, g.Radius, _race.Storm ? new Color(look.Storm) : tint);
             return;
         }
         var bubble = Model("FX_TMSPHERE", out var bounds) as MeshInstance3D;

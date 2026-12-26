@@ -111,6 +111,7 @@ internal sealed partial class GameEffect : Node3D
 
     public bool Emitting { get; set; } = true;
     public Color Tint { get; set; } = Colors.White;
+    public Color Wash { set { foreach (var layer in GetChildren().OfType<MultiMeshInstance3D>()) ((ShaderMaterial)layer.MaterialOverride).SetShaderParameter("wash", value); } }
     public int Specks { get; private set; }
     public bool Kept { get; set; }
     public float Left { get; set; } = float.PositiveInfinity;
@@ -186,6 +187,7 @@ internal sealed partial class GameEffect : Node3D
                 uniform sampler2D art : repeat_disable, filter_linear_mipmap;
                 uniform float frames = 1.0;
                 uniform bool faces = true;
+                uniform vec4 wash = vec4(0.0);
                 void vertex() {
                     UV.x = (UV.x + INSTANCE_CUSTOM.x) / frames;
                     vec2 at = VERTEX.xy + INSTANCE_CUSTOM.yz;
@@ -195,6 +197,12 @@ internal sealed partial class GameEffect : Node3D
                 }
                 void fragment() {
                     vec4 paint = texture(art, UV) * COLOR;
+                    if (wash.a > 0.0) {
+                        float bright = max(paint.r, max(paint.g, paint.b)), pale = min(paint.r, min(paint.g, paint.b));
+                        float lit = clamp(0.55 * bright + 0.3 * paint.g + 0.5 * pale, 0.0, 1.0);
+                        vec3 ramp = lit < 0.45 ? wash.rgb * vec3(lit / 0.45, pow(lit / 0.45, 1.6), pow(lit / 0.45, 2.0)) : mix(wash.rgb, vec3(1.0, 1.0, 0.82), (lit - 0.45) / 0.55);
+                        paint.rgb = mix(paint.rgb, ramp, wash.a);
+                    }
                     vec3 c = clamp(paint.rgb, 0.0, 1.0);
                     ALBEDO = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
                     ALPHA = COVER;

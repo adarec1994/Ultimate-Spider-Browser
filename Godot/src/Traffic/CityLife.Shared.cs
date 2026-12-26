@@ -229,6 +229,7 @@ public partial class CityLife
         uint when = from.ReadUInt32();
         var at = from.Point();
         var impacts = tag == 0 ? _city.Partner?.Body.Impacts : _people.Find(p => p.Tag == tag)?.Body.Moves.Impacts;
+        if (tag == 0 && _city.Partner is { Shown: true, Body: { Volts: { } volts } body }) volts.Show(body, when, at);
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

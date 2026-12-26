@@ -183,8 +183,8 @@ public partial class Story
             float score = c.Number();
             if (_screen != null) _screen.Score = score;
         });
-        add("show_hotpursuit_indicator(num)", c => _heat = c.Flag() ? Math.Max(1, _heat) : 0);
-        add("raise_hotpursuit_indicator_level()", _ => _heat = Math.Min(6, _heat + 1));
+        add("show_hotpursuit_indicator(num)", c => Heat = c.Flag() ? Math.Max(1, Heat) : 0);
+        add("raise_hotpursuit_indicator_level()", _ => Heat = Heat > 0 ? Math.Min(MostHeat + 1, Heat + 1) : 0);
         wait("bring_up_race_announcer()", c =>
         {
             if (!c.First) return _screen?.Announcing != true;
@@ -261,7 +261,8 @@ public partial class Story
         AddScenes();
     }
 
-    private int _heat;
+    private const int MostHeat = 6;
+    internal int Heat { get; private set; }
     internal CreditsRoll? Credits { get; private set; }
     private StorySound? _anthem;
 

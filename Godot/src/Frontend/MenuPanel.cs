@@ -251,6 +251,7 @@ internal sealed class MenuFont
     private readonly Texture2D _atlas;
     private readonly Dictionary<char, Glyph> _glyphs = [];
     private readonly float _tall = 24f;
+    internal float Tall => _tall;
 
     internal MenuFont(GameAssets assets, GameEntry metrics, string name)
     {

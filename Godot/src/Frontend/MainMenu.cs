@@ -617,13 +617,6 @@ public partial class MainMenu : Control
                 e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start }) return;
             PauseCity();
         }
-        else if (_screen == Screen.Pause && Tale == null && _city?.CanSwitchHero == true &&
-                 (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.F2 } ||
-                  e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X }))
-        {
-            Sound("FE_MM_ACCEPT");
-            OpenCharacters();
-        }
         else if (_screen == Screen.Pause && Tale == null && _city?.Tokens != null &&
                  (e is InputEventKey { Pressed: true, PhysicalKeycode: Key.U } ||
                   e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Y }))

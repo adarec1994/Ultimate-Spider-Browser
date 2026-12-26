@@ -41,13 +41,15 @@ public partial class PauseMenu : Page
 
     private const string Other = "other";
 
-    public void Show(string header, string[] choices, bool[] closed, int picked, string bar, bool venom, bool barred, bool gwen = false)
+    public void Show(string header, string[] choices, bool[] closed, int picked, string bar, bool venom, bool barred, Texture2D? guest = null)
     {
         (_count, _barred) = (choices.Length, barred);
         Say(GetNode<Label>("Header"), header);
-        GetNode<Control>("SplashBack04").Visible = !venom && !gwen;
+        GetNode<Control>("SplashBack04").Visible = !venom && guest == null;
         GetNode<Control>("SplashBackVenom").Visible = venom;
-        GetNode<Control>("SplashBackGwen").Visible = gwen;
+        var stand = GetNode<TextureRect>("SplashBackGwen");
+        stand.Visible = guest != null;
+        if (guest != null) stand.Texture = guest;
         bool last = barred && picked == choices.Length;
         for (int i = 0; i < _rows.Length; ++i)
         {

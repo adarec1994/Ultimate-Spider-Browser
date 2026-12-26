@@ -32,6 +32,10 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "GWEN_STACY", "") { Figure = "res://characters/spider_gwen/gwen_stacy.res", Title = "GWEN STACY" },
         new(0, "GWENOM", "") { Figure = "res://characters/spider_gwen/gwenom.res", Title = "GWENOM", Webs = Charcoal }
     ];
+    internal static readonly HeroCostume[] Miles =
+    [
+        new(0, "MILES_MORALES", "") { Figure = "res://characters/miles_morales/miles_morales.res", Title = "MILES MORALES" }
+    ];
 
     internal string Figure { get; init; } = "";
     internal string Title { get; init; } = "";
