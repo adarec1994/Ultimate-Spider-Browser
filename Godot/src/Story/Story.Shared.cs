@@ -55,12 +55,12 @@ public partial class Story
     };
 
     private int _turns;
-    private bool Lends => (_turns & 1) == 1 && !Echoes && _mate is { Valid: true };
+    private bool Lends => (_turns & 1) == 1 && !Echoes && !Racing && _mate is { Valid: true };
 
     private float Reach(Vector3 left, Vector3 right)
     {
         float apart = left.DistanceTo(right);
-        if (Echoes || _mate is not { Valid: true }) return apart;
+        if (Echoes || Racing || _mate is not { Valid: true }) return apart;
         Vector3 hero = _hero.Place, mate = _mate.Place;
         if (Same(left)) return MathF.Min(apart, Swapped(left).DistanceTo(right));
         return Same(right) ? MathF.Min(apart, Swapped(right).DistanceTo(left)) : apart;
@@ -74,6 +74,7 @@ public partial class Story
         _told.Clear();
         _heardOf.Clear();
         (_toldStage, _toldBoard, _toldScene, _toldFilm) = ([], [], null, null);
+        if (_duel != null) SayDuel(_duel);
     }
 
     private static byte[] Bytes(Action<BinaryWriter> write)
@@ -266,7 +267,7 @@ public partial class Story
     internal void Pushed(byte what)
     {
         if (!Playing || Hud?.Asking == true || _stage is { Over: false }) return;
-        if (what < Pad.Length) _machine.Raise(Pad[what].Event, _controller);
+        if (what < SharedButtons) _machine.Raise($"script_controller::{Pad[what].Name}_PRESSED", _controller);
         else WallJumped();
     }
 }

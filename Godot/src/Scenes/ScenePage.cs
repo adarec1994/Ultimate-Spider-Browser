@@ -200,7 +200,7 @@ internal sealed partial class ScenePage : Control
         var centre = (taken.GetCenter() - picture.GetCenter()) / picture.Size * 2f * half * near;
         window.Eye.SetFrustum(taken.Size.Y / picture.Size.Y * 2f * half.Y * near, centre, near, 10000f);
         window.Eye.GlobalTransform = stand;
-        uint mask = ((flags & 4) != 0 ? Sky : 0) | ((flags & 8) != 0 ? World : 0);
+        uint mask = ((flags & 4) != 0 ? Sky : 0) | ((flags & 8) != 0 ? World | Models.CityOcclusion.Unseen : 0);
         for (int group = 0; group < 5; ++group) if ((flags & 0x10 << group) != 0) mask |= Layer(group);
         window.Eye.CullMask = mask | Figures.Mark(keys, frame, width);
         window.View.TransparentBg = (flags & 12) != 12;

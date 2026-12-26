@@ -139,6 +139,7 @@ public partial class CityWorld : Node3D
         Story = null;
         _ocean = null;
         ForgetLooks();
+        ForgetOcclusion();
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
@@ -193,6 +194,7 @@ public partial class CityWorld : Node3D
                 Life = null;
                 Story = null;
                 ForgetLooks();
+                ForgetOcclusion();
                 _coast?.Dispose();
                 _coast = null;
                 _audioStarted = false;
@@ -269,6 +271,7 @@ public partial class CityWorld : Node3D
         _ocean = world.Shared["OCEANMESH"];
         AddGeometry(sea, _ocean, "Ocean", 0);
         _sea = sea.GetChild<MeshInstance3D>(0).Mesh.SurfaceGetMaterial(0) as ShaderMaterial;
+        ReflectSea();
         if (_sea != null && _sea.HasMeta("water_level"))
             WaterLevel = _sea.GetMeta("water_level").AsSingle();
         if (_sea != null && _sea.GetShaderParameter("coast").AsGodotObject() is Texture2D mask)
@@ -337,7 +340,7 @@ public partial class CityWorld : Node3D
         var collisionShapes = new Dictionary<GameEntry, ConcavePolygonShape3D?>();
         finished = 0;
         KeepNames(world, roots);
-        foreach (var ((pcm, part, kind, visible, mount, look), poses) in world.Props)
+        foreach (var ((pcm, part, kind, visible, mount, look, reach), poses) in world.Props)
         {
             ++finished;
             string model = System.IO.Path.GetFileNameWithoutExtension(pcm.Entry.Name);
@@ -353,11 +356,12 @@ public partial class CityWorld : Node3D
             var lods = pcm.Levels(part).ToArray();
             levels += lods.Length-1;
             var home = Under(roots[kind], look);
+            float limit = Mathf.Min(PropRange, ReachOf(reach));
             for (int i=0; i<lods.Length; ++i)
             {
                 float begin = lods[i].Begin * DetailScale;
-                float end = i+1 < lods.Length ? lods[i+1].Begin * DetailScale : PropRange;
-                if (begin >= PropRange) break;
+                float end = Mathf.Min(limit, i+1 < lods.Length ? lods[i+1].Begin * DetailScale : limit);
+                if (begin >= limit && i > 0) break;
                 var batch = new WorldBatch(detail);
                 pcm.Emit(batch, lods[i].Part, 3, new Vector2(begin, Mathf.Min(end, PropRange)), mount);
                 if (batch.Paves)
@@ -399,6 +403,7 @@ public partial class CityWorld : Node3D
             AddChild(shore);
             _layers.Add(shore);
         }
+        BuildOcclusion([city, inside, .. roots]);
         BuildLife(assets, world, first, lamps);
         BuildStory(assets);
         yield return 0.99f;
@@ -442,7 +447,7 @@ public partial class CityWorld : Node3D
             {
                 float radius = node.GetAabb().Size.Length() * 0.5f;
                 node.VisibilityRangeBegin = Mathf.Max(0, begin - radius);
-                node.VisibilityRangeEnd = Mathf.Min(end, range) + radius;
+                node.VisibilityRangeEnd = Mathf.Min(end, range) + radius + 10f;
             }
             root.AddChild(node);
             _damage?.Register(model, node, mesh, locations, begin <= 0, look);

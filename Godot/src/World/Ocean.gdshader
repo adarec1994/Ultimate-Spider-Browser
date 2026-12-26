@@ -5,8 +5,10 @@ uniform sampler2D diffuse : hint_default_white, repeat_enable, filter_linear_mip
 uniform sampler2D specular_map : hint_default_black, repeat_disable, filter_linear;
 uniform sampler2D coast : hint_default_black, repeat_disable, filter_linear;
 uniform sampler2D water_map : hint_default_black, repeat_enable, filter_linear_mipmap_anisotropic;
+#ifndef STILL_WATER
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
+#endif
 uniform float wave_scale;
 uniform vec4 coast_map;
 uniform vec3 sky_color;
@@ -24,6 +26,7 @@ void vertex() {
     world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#ifndef STILL_WATER
 vec4 reflection(vec3 start, vec3 ray, mat4 projection, mat4 inverse_projection) {
     float t = 0.6;
     float previous = 0.0;
@@ -61,6 +64,7 @@ vec4 reflection(vec3 start, vec3 ray, mat4 projection, mat4 inverse_projection) 
         (1.0 - smoothstep(1.0, 4.0 + 0.08 * t, error));
     return vec4(textureLod(scene, hit_uv, 1.15).rgb, weight);
 }
+#endif
 
 void fragment() {
     vec3 eye = CAMERA_POSITION_WORLD - world;
@@ -90,6 +94,7 @@ void fragment() {
     water *= vec3(0.82, 0.94, 1.0);
     water += (1.5 * wave.a + 0.5 * cross_wave.a) * highlight;
     water += (slope.x * 0.105 + slope.y * 0.065) * glint_color;
+#ifndef STILL_WATER
     float reflectivity = (1.0 - smoothstep(420.0, 1000.0, d)) * (1.0 - up) * mask.r;
     if (reflectivity > 0.02) {
         vec3 ripple = normalize(vec3(slope.x * 0.029, 1.0, -slope.y * 0.021));
@@ -97,6 +102,7 @@ void fragment() {
         vec4 reflected = reflection(VERTEX, ray, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
         water = mix(water, reflected.rgb, reflected.a * reflectivity * 0.5);
     }
+#endif
     water = mix(pattern, water, 0.64 + 0.36 * mask.r);
     float sky_there = max(mirrored.r, max(mirrored.g, mirrored.b));
     if (sky_there > 0.0) {

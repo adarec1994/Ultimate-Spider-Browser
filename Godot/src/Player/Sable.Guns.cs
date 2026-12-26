@@ -198,7 +198,7 @@ public partial class Sable
         }
         City?.Life?.HeroFires(_arms[gun], _home!, _guns[gun], from, way, new Blow(harm, Harm.Shot, way, reaction, "", 0.3f, true) { Binds = 1f }, blast, _mark);
         if (blast > 0f && !IsOnFloor() && Line == WebLine.None) Velocity -= way * 5f;
-        Input.StartJoyVibration(0, blast > 0f ? 0.8f : 0.2f, blast > 0f ? 0.8f : 0f, blast > 0f ? 0.25f : 0.08f);
+        Pads.Shake(blast > 0f ? 0.8f : 0.2f, blast > 0f ? 0.8f : 0f, blast > 0f ? 0.25f : 0.08f);
     }
 
     private void Gather()

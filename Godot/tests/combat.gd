@@ -119,7 +119,7 @@ func _run() -> void:
     life.EventRaised.connect(func(name, _car_id, _at): events[name] = events.get(name, 0) + 1)
     hero = city.get_node("SpiderMan")
     _put(STREET)
-    _key(KEY_TAB)
+    city.Play()
     await _step(300)
     hero.Hurt.connect(func(damage): hurt.append(damage))
     life.EnableTraffic(false)

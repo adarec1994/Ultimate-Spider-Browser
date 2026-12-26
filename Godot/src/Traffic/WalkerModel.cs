@@ -18,6 +18,7 @@ internal sealed class WalkerModel
         ["pedtl_run"] = 6.44f, ["pedtl_runscream"] = 6.33f
     };
     private readonly AnimationPlayer _player;
+    internal bool Rests { get; set; }
     private float _stride;
     private readonly MeshInstance3D _geometry;
     private readonly Texture2D[][] _outfits;
@@ -106,7 +107,7 @@ internal sealed class WalkerModel
     public void Show(Walker walker)
     {
         Root.Visible = walker is { Active: true, Swallowed: false };
-        _player.Active = walker.Active;
+        _player.Active = walker.Active && !Rests;
         if (!walker.Active) return;
         if (_look != walker.Look) Dress(walker.Look);
         if (_serial != walker.ClipSerial)

@@ -152,6 +152,8 @@ public partial class Story : Node3D
         }
         _turns++;
         _machine.Advance(step);
+        AdvanceDuel();
+        KeepTogether(step);
         PlayScene(step);
         Sweep();
         Turn(step);
@@ -166,7 +168,7 @@ public partial class Story : Node3D
         {
             var trigger = _triggers[i];
             if (trigger.Gone || !trigger.Active) continue;
-            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(_mate).Prepend(_hero) : [_hero, _mate];
+            IEnumerable<StoryEntity> who = trigger.Anybody ? People.Where(p => p != trigger.Around).Prepend<StoryEntity>(Racing ? _hero : _mate).Prepend(_hero).Distinct() : Racing ? [_hero] : [_hero, _mate];
             bool? enters = null;
             if (trigger.Again)
             {
@@ -196,21 +198,30 @@ public partial class Story : Node3D
         }
     }
 
-    private static readonly (string Event, Key Key, JoyButton Button)[] Pad =
+    private static readonly (string Name, Func<bool> Held)[] Pad =
     [
-        ("script_controller::SQUARE_PRESSED", Key.Q, JoyButton.X), ("script_controller::CIRCLE_PRESSED", Key.F, JoyButton.B),
-        ("script_controller::TRIANGLE_PRESSED", Key.E, JoyButton.Y), ("script_controller::R2_PRESSED", Key.C, JoyButton.RightShoulder),
-        ("script_controller::L2_PRESSED", Key.V, JoyButton.LeftShoulder)
+        ("SQUARE", () => Told(Key.Q, JoyButton.X)), ("CIRCLE", () => Told(Key.F, JoyButton.B)), ("TRIANGLE", () => Told(Key.E, JoyButton.Y)),
+        ("R2", () => !Frontend.ChatBox.Writes && Binds.Down(Key.C) || Binds.Down(JoyAxis.TriggerRight)), ("L2", () => !Frontend.ChatBox.Writes && Binds.Down(Key.V) || Binds.Down(JoyAxis.TriggerLeft)),
+        ("X", () => Told(Key.Space, JoyButton.A)), ("L1", () => Pads.Pressed(JoyButton.LeftShoulder)), ("R1", () => Pads.Pressed(JoyButton.RightShoulder)),
+        ("START", () => Pads.Pressed(JoyButton.Start)), ("SELECT", () => Told(Key.M, JoyButton.Back)),
+        ("LEFT", () => Pads.Pressed(JoyButton.DpadLeft) || Pads.Left.X <= -0.5f), ("RIGHT", () => Pads.Pressed(JoyButton.DpadRight) || Pads.Left.X >= 0.5f),
+        ("UP", () => Pads.Pressed(JoyButton.DpadUp) || Pads.Left.Y <= -0.5f), ("DOWN", () => Pads.Pressed(JoyButton.DpadDown) || Pads.Left.Y >= 0.5f),
+        ("LSTICK_LEFT", () => Pads.Left.X <= -0.5f), ("LSTICK_RIGHT", () => Pads.Left.X >= 0.5f), ("LSTICK_UP", () => Pads.Left.Y <= -0.5f), ("LSTICK_DOWN", () => Pads.Left.Y >= 0.5f),
+        ("RSTICK_LEFT", () => Pads.Right.X <= -0.5f), ("RSTICK_RIGHT", () => Pads.Right.X >= 0.5f), ("RSTICK_UP", () => Pads.Right.Y <= -0.5f), ("RSTICK_DOWN", () => Pads.Right.Y >= 0.5f)
     ];
-    private readonly bool[] _down = new bool[5];
+    private const int SharedButtons = 5;
+    private readonly bool[] _down = new bool[Pad.Length];
+
+    private bool IsDown(int i) => Pad[i].Held() || Pad[i].Name == "R2" && _city.Hero?.Controls.Swing > 0 || Pad[i].Name == "L2" && _city.Hero?.Controls.Shot > 0;
+
+    private static bool Told(Key key, JoyButton button) => !Frontend.ChatBox.Writes && Binds.Down(key) || Binds.Down(button);
 
     private void Buttons()
     {
         for (int i = 0; i < Pad.Length; ++i)
         {
-            bool down = !Frontend.ChatBox.Writes && Binds.Down(Pad[i].Key) || Binds.Down(Pad[i].Button) ||
-                i == 3 && _city.Hero?.Controls.Swing > 0 || i == 4 && _city.Hero?.Controls.Shot > 0;
-            if (down && !_down[i]) _machine.Raise(Pad[i].Event, _controller);
+            bool down = IsDown(i);
+            if (down != _down[i]) _machine.Raise($"script_controller::{Pad[i].Name}_{(down ? "PRESSED" : "RELEASED")}", _controller);
             _down[i] = down;
         }
     }

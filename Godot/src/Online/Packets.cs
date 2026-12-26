@@ -35,7 +35,7 @@ internal sealed record GameInfo(ulong Handle, string Id, Seen Seen, string Title
 internal static class Packets
 {
     public const int QuerySize = 400, Longest = 1200, NonceSize = 16, ProofSize = 16, SealSize = 8;
-    public const byte Version = 2;
+    public const byte Version = 3;
     public const int LongestName = 24;
     private const int LongestText = 48;
     private static readonly byte[] Mark = "USPB"u8.ToArray();

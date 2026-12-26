@@ -33,7 +33,7 @@ public partial class SpiderMan
             PlayOnce("JumpLaunch");
             if (City?.Hud is { } hud)
             {
-                hud.Say(hud.Words(Unavailable), 2f);
+                hud.Say(hud.Words(Unavailable), 2f, always: true);
                 hud.Play("FE_Glass_Wall_Fail_1");
             }
         }

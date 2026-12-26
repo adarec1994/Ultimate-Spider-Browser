@@ -145,7 +145,7 @@ internal sealed class CityAtlas(PcmShader shaders)
         var (program, solid, blended, family) = look;
         var wear = new Wear(look, layer, detail, range);
         if (_worn.TryGetValue(wear, out var material)) return material;
-        material = new ShaderMaterial { ResourceName = "city", Shader = program };
+        material = new ShaderMaterial { ResourceName = "city", Shader = layer is 3 or Baked ? shaders.Fading(program) : program };
         if (solid) material.SetMeta("solid", true);
         if (blended) material.SetMeta("blended", true);
         material.SetShaderParameter("glow", program.Code.Contains("blend_add"));

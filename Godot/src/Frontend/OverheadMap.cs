@@ -194,8 +194,7 @@ public partial class OverheadMap : Control
         if (ChatBox.Writes) return Vector2.Zero;
         static float Held(Key one, Key other) => Binds.Down(one) || Binds.Down(other) ? 1f : 0f;
         static float Pad(JoyButton button) => Binds.Down(button) ? 1f : 0f;
-        var stick = new Vector2(Input.GetJoyAxis(0, JoyAxis.LeftX), Input.GetJoyAxis(0, JoyAxis.LeftY));
-        if (stick.Length() < 0.2f) stick = Vector2.Zero;
+        var stick = Pads.Left;
         stick += new Vector2(Held(Key.D, Key.Right) - Held(Key.A, Key.Left) + Pad(JoyButton.DpadRight) - Pad(JoyButton.DpadLeft),
             Held(Key.S, Key.Down) - Held(Key.W, Key.Up) + Pad(JoyButton.DpadDown) - Pad(JoyButton.DpadUp));
         return stick.Clamp(-Vector2.One, Vector2.One);
@@ -410,7 +409,7 @@ public partial class OverheadMap : Control
         panel.Stamp(this, "zm_alt_compass_arrow", compass * new Vector2(0f, -22f), compass.X, compass.Y);
 
         Write(page, $"{_height}m", new Vector2(485f, 261f + rise), 1f, Lit, 0.5f);
-        Write(page, $"{_hud.Words(11, "LEGEND")}    {_hud.Words(3, "RESUME")}    ", new Vector2(320f, 429f), Shrunk, Plain, 0.5f);
+        Write(page, Pads.InUse ? $"{Pads.Draw(Sign.West)} {_hud.Words(11, "LEGEND")}    {Pads.Draw(Sign.North)} {_hud.Words(3, "RESUME")}" : $"{_hud.Words(11, "LEGEND")}    {_hud.Words(3, "RESUME")}    ", new Vector2(320f, 429f), Shrunk, Plain, 0.5f);
         if (_legend)
             for (int i = 0; i < _lines.Count; ++i)
             {

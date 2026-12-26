@@ -170,7 +170,7 @@ internal sealed partial class PropDamage
             if (shared is "STREETLAMPA" or "TRAFFICLIGHTA" or "HYDRANTA")
                 overlays[(shared, key.Pose.Origin, key.Look)] = prop;
         }
-        foreach (var ((pcm, _, _, visible, _, look), poses) in world.Props)
+        foreach (var ((pcm, _, _, visible, _, look, _), poses) in world.Props)
         {
             string model = Path.GetFileNameWithoutExtension(pcm.Entry.Name);
             if (!visible || model is not ("STREETLAMPA" or "TRAFFICLIGHTA" or "HYDRANTA")) continue;

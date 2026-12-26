@@ -286,7 +286,7 @@ public partial class CityLife
                 Raise("CAR_COMBAT_ENGAGED", stage, stage.Car.Position);
                 if (!stage.Told && !_attackShown && _city.Hud is { } hud)
                 {
-                    if (_lessons == 0) hud.Ask(hud.Words(612, "CAR COMBAT!"), hud.Words(613), hold: true);
+                    if (_lessons == 0 && Frontend.Tips.Boxes) hud.Ask(hud.Words(612, "CAR COMBAT!"), hud.Words(613), hold: true);
                     else if (_lessons < 4) Teach(615);
                     _attackShown = true;
                 }

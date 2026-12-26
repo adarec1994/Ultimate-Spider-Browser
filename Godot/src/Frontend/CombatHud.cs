@@ -65,6 +65,7 @@ public partial class CombatHud : Control
 
     public override void _Ready()
     {
+        Pads.Watch(GetTree().Root);
         MouseFilter = MouseFilterEnum.Ignore;
         ProcessMode = ProcessModeEnum.Always;
         TextureFilter = TextureFilterEnum.Linear;
@@ -199,9 +200,14 @@ public partial class CombatHud : Control
         return panel ?? Panel(Gauges[level]);
     }
 
-    internal void Say(string text, float seconds, int look = 0)
+    private bool _hintKept;
+    private bool HintShown => _hintOn && (_hintKept || Tips.Lets(_hintText));
+
+    internal void Say(string text, float seconds, int look = 0, bool always = false)
     {
-        if (!_hintOn) Play("FE_MNIBOX_TEXT_IN");
+        bool shown = HintShown;
+        _hintKept = always;
+        if (!shown && (always || Tips.Lets(text))) Play("FE_MNIBOX_TEXT_IN");
         (_hintText, _hintLeft, _hintOn, _hintLook) = (text, seconds, true, look);
     }
 
@@ -219,7 +225,7 @@ public partial class CombatHud : Control
 
     internal void Hush()
     {
-        if (_hintOn) Play("FE_MNIBOX_TEXT_OUT");
+        if (HintShown) Play("FE_MNIBOX_TEXT_OUT");
         _hintOn = false;
     }
 
@@ -331,7 +337,7 @@ public partial class CombatHud : Control
     private readonly AudioStreamPlayer _rustle = new() { Name = "Rustle" };
 
     public float Read => _down;
-    private int Written(string text) => _body?.Lines(text, Window.Size.X / 0.8f).Count ?? 0;
+    private int Written(string text) => _body?.Lines(Binds.Told(text), Window.Size.X / 0.8f).Count ?? 0;
 
     internal bool Winds(InputEvent input, string text)
     {
@@ -400,13 +406,13 @@ public partial class CombatHud : Control
         if (paired) _mate = _city.Partner;
         _pair = _mate is { Alive: true } ? Math.Clamp(_pair + (paired ? dt : -dt), 0f, 1f) : 0f;
         if (_hintOn && (_hintLeft -= dt) <= 0f) Hush();
-        _hint = Math.Clamp(_hint + (_hintOn ? dt : -dt), 0f, 0.4f);
+        _hint = Math.Clamp(_hint + (HintShown ? dt : -dt), 0f, 0.4f);
         if (_echoed.Text != "") _echoed.Time = Math.Min(_echoed.Time + dt, BoxTime);
         if (_boxOn) (_box, _asked) = (Math.Min(_box + dt, BoxTime), _asked + dt);
         Wind(dt, _boxOn);
         _dark = Math.Clamp(_dark + _darkRate * dt, 0f, 1f);
         if (_page != null && (_gun += dt) >= _page.Length) _page = null;
-        bool busy = _open > 0f || _pair > 0f || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
+        bool busy = Crowns(dt) || Falls || _open > 0f || _pair > 0f || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
         if (busy || _drew) QueueRedraw();
         _drew = busy;
     }
@@ -422,12 +428,18 @@ public partial class CombatHud : Control
             bool settled = _open >= _gauge.Length(0);
             _gauge.Draw(this, page, 0, _open, "HG_hero_gauge_use", settled ? _hero?.Health.Fraction ?? 0f : 0f, name => !settled || name != _icon);
         }
-        if (_pair > 0f && !quiet) DrawMate(page);
+        if (_pair > 0f && !quiet)
+        {
+            DrawMate(page);
+            if (_city.Map is not { Up: true }) DrawSign(page);
+        }
+        if (Falls && !quiet) DrawAid(page);
         if (_hint > 0f && !quiet) DrawHint(page);
         DrawSetTransformMatrix(Transform2D.Identity);
         if (_dark > 0f) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0f, 0f, 0f, _dark));
         if (_boxOn) DrawBox(page);
         else if (_echoed.Text != "") PaintBox(this, page, _echoed.Time, _echoed.Title, _echoed.Text, _echoed.Look, false, false, false, 0f);
+        DrawCrown(page);
     }
 
     private void DrawBars(Transform2D page)

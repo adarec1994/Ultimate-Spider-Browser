@@ -107,7 +107,7 @@ public partial class StoryHud : Control
     {
         if (on && _race.Panel == null) _race.Panel = Panel("race_meter");
         Switch(_race, on, "CHASE_METER_OPEN", "CHASE_METER_CLOSE");
-        if (on) (_heroAt, _bossAt) = (0f, 0f);
+        if (on) (_heroAt, _bossAt, _mateAt) = (0f, 0f, 0f);
     }
 
     internal void SetRunners(int runner, int rival) => (_runner, _rival) = (runner, rival);
@@ -203,6 +203,7 @@ public partial class StoryHud : Control
         if (_boss.On && _bossOf is null or { Gone: true }) _boss.On = false;
         if (_guest.On && _guestOf is null or { Gone: true }) _guest.On = false;
         foreach (var sheet in new[] { _clock, _race, _chase, _boss, _guest, _map }) sheet.Step(dt);
+        TrackRace();
         if (_story.Alarms.Count > 0) _alarmAge += dt;
         QueueRedraw();
         _indoors = _hoods?.NameAt(_story.Hero.Place) is { Length: not 2 };
@@ -271,8 +272,8 @@ public partial class StoryHud : Control
             medals.Write(0, _medalTime, (name, at, scale, alpha) =>
             {
                 var tint = new Color(CombatHud.TextColor, alpha);
-                if (name == "medal_text_YOUWON") Text(_title, page, _hud.Words(419, "YOU WON!"), at, scale.X, tint);
-                else if (name == "medal_text_PRESS" && _medalAge >= 1f) Text(_body, page, _hud.Words(420), at, scale.X, tint);
+                if (name == "medal_text_YOUWON") Text(_title, page, _hud.Crowned is { Length: > 0 } winner ? winner : _hud.Words(419, "YOU WON!"), at, scale.X, tint);
+                else if (name == "medal_text_PRESS" && _medalAge >= 1f) Text(_body, page, SpiderBrowser.Player.Binds.Told(_hud.Words(420)), at, scale.X, tint);
                 else if (name == "medal_text_MEDAL")
                 {
                     var lines = _hud.Words(415 + _medal).Split("\\n");
@@ -307,11 +308,9 @@ public partial class StoryHud : Control
 
     private void DrawRace(Transform2D page)
     {
-        const float track = 226f;
-        string runner = _runner == 1 ? "venom" : "spidey", rival = _rival switch { 0 => "spidey", 1 => "torch", _ => "venom" };
-        _race.Panel!.Draw(this, page, 0, _race.Time, shown: name => !name.EndsWith("_icon") && !name.Contains("_player_") && !name.Contains("_comp_") ||
-            name == $"rm_{runner}_player_icon" || name == $"rm_{runner}_player_back" || name == $"rm_{rival}_comp_icon" || name == $"rm_{rival}_comp_back",
-            moved: name => name.EndsWith("_player_icon") ? new Vector2(track * _heroAt, 0f) : name.EndsWith("_comp_icon") ? new Vector2(track * _bossAt, 0f) : Vector2.Zero);
+        var mate = _city.Partner is { Shown: true } ally ? ally.Role : null;
+        float own = mate == null ? _heroAt : _city.Visiting ? _mateAt : _ownAt, theirs = _city.Visiting ? _heroAt : _mateAt;
+        _hud.DrawRacers(this, page, _race.Time, _runner == 1 ? "venom" : "spidey", _rival switch { 0 => "spidey", 1 => "torch", _ => "venom" }, own, _bossAt, _city.Role, mate, theirs);
     }
 
     private const float MeterDelay = 0.533f;

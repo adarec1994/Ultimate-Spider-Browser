@@ -92,10 +92,20 @@ public partial class Story
     private void HeroHurt(float damage)
     {
         _machine.Raise("entity::DAMAGED", _hero);
-        if (_played!.Health.Gone) _machine.Raise("entity::DESTROYED", _hero);
+        if (!_played!.Health.Gone) return;
+        _spared = _city.Paired;
+        if (!_spared) _machine.Raise("entity::DESTROYED", _hero);
     }
 
-    internal void HeroBeaten() => _machine.Raise("entity::SUBDUED", _hero);
+    private bool _spared, _again;
+
+    internal void HeroBeaten()
+    {
+        if (_spared) _machine.Raise("entity::DESTROYED", _hero);
+        _spared = false;
+        _again = _missions.Active && _city.Paired;
+        _machine.Raise("entity::SUBDUED", _hero);
+    }
 
     internal void WallJumped() => _machine.Raise("entity::TRICK_WALL_JUMP", _hero);
 
@@ -105,6 +115,7 @@ public partial class Story
         bool frozen = hero.Frozen;
         hero.Tuning.Restore();
         if (hero.Down) hero.SetHitPoints(hero.MostHitPoints);
+        _city.WakeMate();
         var place = hero.GlobalPosition;
         hero.Respawn();
         hero.GlobalPosition = place;

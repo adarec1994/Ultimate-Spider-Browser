@@ -10,11 +10,16 @@ namespace SpiderBrowser.Models;
 
 public partial class CityWorld
 {
-    private const float Recovers = 5f, Stray = 90f, Along = 25f;
+    private const float Recovers = 5f, Along = 25f;
     internal Outbox? Out { get; private set; }
     private bool _sharing;
     private bool _ready;
     private int _beats;
+    private const float Every = 4f;
+    private (byte Swing, float Combat)? _might;
+    private (byte Swing, float Combat)? _toldMight;
+    public float CombatLevel => Visiting && _might is { } might ? might.Combat : Story?.Var("gv_combat_level") ?? Every;
+    public int SwingSpeed => _hero?.Swing.SpeedLevel ?? 0;
     internal bool WantsTale { get; private set; }
 
     private Story.Story? Echoing()
@@ -73,13 +78,23 @@ public partial class CityWorld
             echo.QueueFree();
             Echo = null;
         }
-        _ready = false;
+        (_ready, _might) = (false, null);
         if (on && Visiting) Out?.Add(News.Ready);
     }
 
     internal void Depict(Frames frames, float clock)
     {
         if (Visiting || !_ready || Partner is not { } ally) return;
+        (byte Swing, float Combat) might = ((byte)SwingSpeed, CombatLevel);
+        if (might != _toldMight)
+        {
+            _toldMight = might;
+            Out?.Add(News.Might, to =>
+            {
+                to.Write(might.Swing);
+                to.Write(might.Combat);
+            });
+        }
         Life?.Depict(frames, clock);
         if (++_beats % 2 == 0) Story?.Depict(frames, ally.Latest.Eye);
         else if (Out is { } news) Tokens?.Depict(frames, news);
@@ -100,6 +115,16 @@ public partial class CityWorld
                     string district = from.ReadString();
                     SetLook(district, from.ReadByte());
                     break;
+                case News.Might:
+                    byte swing = from.ReadByte();
+                    float combat = from.ReadSingle();
+                    if (!float.IsFinite(combat)) break;
+                    _might = (swing, combat);
+                    SwingLevel = swing;
+                    break;
+                case News.Aid: Aids(from); break;
+                case News.Duel: Tokens?.LearnDuel(from); break;
+                case News.Crown: Crown(from.ReadBoolean()); break;
                 case News.Bring: Follow(from.Point()); break;
                 case News.Sites or News.Race: Tokens?.Learn(news, from); break;
                 case >= News.Stage and <= News.Hush:
@@ -112,7 +137,7 @@ public partial class CityWorld
             switch (news)
             {
                 case News.Ready:
-                    _ready = true;
+                    (_ready, _toldMight) = (true, null);
                     Life?.Introduce();
                     Story?.Introduce();
                     Tokens?.Introduce();
@@ -128,6 +153,8 @@ public partial class CityWorld
                     if (Story != null) Story.Pushed(what);
                     else if (what == 100 && Mate is { } mate) Tokens?.WallJump(mate.GlobalPosition + mate.RootOffset);
                     break;
+                case News.Aid: Aids(from); break;
+                case News.Gate: Reported(from); break;
                 case News.Command:
                     string input = from.ReadString();
                     Tokens?.Ordered(input, from.ReadInt16());
@@ -155,21 +182,5 @@ public partial class CityWorld
         Vector3[] spots = [new(1.2f, 0.4f, 0.8f), new(-1.2f, 0.4f, 0.8f), new(1.2f, 0.4f, -0.8f), new(-1.2f, 0.4f, -0.8f)];
         var spot = Array.Find(spots, s => hero.Ray(place, place + s * 1.5f) == null && hero.Ray(place + s, place + s + Vector3.Down * 4f) != null);
         Teleport(place + spot, spot != default);
-    }
-
-    private void RiseAgain(SpiderMan hero)
-    {
-        var wait = hero.CreateTween();
-        wait.TweenInterval(Recovers);
-        wait.TweenCallback(Callable.From(() =>
-        {
-            if (!IsInstanceValid(hero) || hero != _hero) return;
-            hero.Health.Refill(hero.Health.Most);
-            var place = hero.GlobalPosition;
-            hero.Respawn();
-            hero.GlobalPosition = place;
-            hero.ResetPhysicsInterpolation();
-            if (Partner is { Shown: true } ally && ally.Place.DistanceTo(place) > Stray) MeetAt(ally.Place);
-        }));
     }
 }

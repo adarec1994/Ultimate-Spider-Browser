@@ -82,7 +82,7 @@ func _run() -> void:
     life.HeroHit.connect(func(_damage, _from): hits += 1)
     var hero := _hero()
     hero.position = Vector3(-110, 1.2, 480)
-    _key(KEY_TAB)
+    city.Play()
     await _step(400)
 
     print("Signals and parking")

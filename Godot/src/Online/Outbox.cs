@@ -10,8 +10,8 @@ internal enum News : byte
 {
     Person = 1, Burst, Flash, Noise, Cue, Tracer, Explode, Door, Break,
     Smite = 20, Bring = 30,
-    Stage = 40, Thing, Lost, Board, Scene, SceneOver, Film, Sound, Hush, Sites = 60, Race, Look,
-    Hit = 80, Hang, Walker, Car, Press, Reach, Command, Ready
+    Stage = 40, Thing, Lost, Board, Scene, SceneOver, Film, Sound, Hush, Sites = 60, Race, Look, Might, Duel, Crown,
+    Hit = 80, Hang, Walker, Car, Press, Reach, Command, Ready, Gate, Aid
 }
 
 internal sealed class Outbox

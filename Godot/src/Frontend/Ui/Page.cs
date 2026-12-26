@@ -40,7 +40,7 @@ public partial class Page : Control
 
     internal static void Say(Label label, string text)
     {
-        text = text.Replace("\\n", "\n");
+        text = SpiderBrowser.Player.Binds.Told(text).Replace("\\n", "\n");
         if (label.Text != text) label.Text = text;
     }
 

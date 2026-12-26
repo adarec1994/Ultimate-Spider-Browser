@@ -134,9 +134,9 @@ public partial class Story
         add("vibrate_controller(num,num)", c =>
         {
             float strength = Math.Clamp(c.Number(), 0f, 1f);
-            Input.StartJoyVibration(0, strength, strength, Math.Clamp(c.Number(), 0f, 5f));
+            SpiderBrowser.Player.Pads.Shake(strength, strength, Math.Clamp(c.Number(), 0f, 5f));
         });
-        add("stop_vibration()", _ => Input.StopJoyVibration(0));
+        add("stop_vibration()", _ => SpiderBrowser.Player.Pads.Still());
         add("set_vibration_resume(num)", c => c.Number());
 
         add("chase_cam()", c => c.ReturnThing(Camera()));

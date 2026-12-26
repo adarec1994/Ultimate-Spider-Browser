@@ -85,9 +85,12 @@ public partial class SpiderMan
     {
         var mouse = _mouse * (Mathf.Clamp(MouseSensitivity + Binds.Sensitivity - 50, 0, 100) * 0.001f + 0.001f);
         _mouse = Vector2.Zero;
+        var pad = Pads.Right;
+        if (MathF.Abs(pad.X) < StickLeast) pad.X = 0f;
+        if (MathF.Abs(pad.Y) < StickLeast) pad.Y = 0f;
         var look = new Vector2(
-            Stronger(Stronger(Rested(mouse.X), Rested(Input.GetJoyAxis(0, JoyAxis.RightX))), Axis(Binds.Down(Key.Kp6), Binds.Down(Key.Kp4))),
-            Stronger(Stronger(Rested(mouse.Y), Rested(Input.GetJoyAxis(0, JoyAxis.RightY))), Axis(Held(Key.Kp2, Key.Pagedown), Held(Key.Kp8, Key.Pageup))));
+            Stronger(Stronger(Rested(mouse.X), pad.X), Axis(Binds.Down(Key.Kp6), Binds.Down(Key.Kp4))),
+            Stronger(Stronger(Rested(mouse.Y), pad.Y), Axis(Held(Key.Kp2, Key.Pagedown), Held(Key.Kp8, Key.Pageup))));
         if (Frontend.ChatBox.Writes) look = Vector2.Zero;
         if (InvertCameraH != Binds.InvertX) look.X = -look.X;
         if (InvertCameraV != Binds.InvertY) look.Y = -look.Y;

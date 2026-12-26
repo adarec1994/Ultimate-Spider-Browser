@@ -9,7 +9,7 @@ public sealed partial class BoxWorld : Node3D
     public const uint Solid = 1, Camera = 32, SeeThrough = 64, Smooth = 128;
     public const uint Fixture = 4, Made = 256;
 
-    private const int Off = 0x101, Prop = 0x10, Unseen = 0x20, Slippery = 0x40, Clear = 0x400;
+    private const int Off = 0x101, Thin = 0x8, Prop = 0x10, Unseen = 0x20, Slippery = 0x40, Clear = 0x400;
     private const float Size16 = 0.001068132f, Axis16 = 1f / 32767f;
     private static readonly string[] Terrain =
         ["DEFAULT", "GLASS", "METAL", "CONCRETE", "WOOD", "WATER", "EARTH"];
@@ -17,7 +17,7 @@ public sealed partial class BoxWorld : Node3D
     private readonly Dictionary<Vector3, Rid> _sizes = [];
     private readonly Dictionary<ulong, List<uint>> _sides = [];
     private readonly Dictionary<string, Aabb> _districts = [];
-    private readonly record struct Box(Vector3 Centre, Basis Axes, Vector3 Half);
+    internal readonly record struct Box(Vector3 Centre, Basis Axes, Vector3 Half, bool Blocks = false);
     private readonly Dictionary<string, List<Box>> _boxes = [];
     private readonly Dictionary<string, List<StaticBody3D>> _owned = [];
     private readonly HashSet<string> _away = [], _changing = [];
@@ -100,7 +100,7 @@ public sealed partial class BoxWorld : Node3D
             }
             if (!bodies.TryGetValue(layer, out var body)) body = bodies[layer] = Body($"{district}_{layer}", layer);
             Put(body, pose, half, sides);
-            boxes.Add(new Box(pose.Origin, pose.Basis, half));
+            boxes.Add(new Box(pose.Origin, pose.Basis, half, (flags & Thin) == 0 && CityOcclusion.Blocks(half)));
         }
         var centre = Mirror(Point(root + 0x38 + 4));
         var extent = Point(root + 0x38 + 24);
@@ -193,6 +193,20 @@ public sealed partial class BoxWorld : Node3D
         return best;
     }
 
+    internal void Around(Vector3 at, float reach, List<Box> into)
+    {
+        foreach (var (district, area) in _districts)
+        {
+            if (_away.Contains(district) || at.X + reach < area.Position.X || at.X - reach > area.End.X || at.Z + reach < area.Position.Z || at.Z - reach > area.End.Z) continue;
+            foreach (var box in _boxes[district])
+            {
+                if (!box.Blocks) continue;
+                float far = reach + box.Half.Length(), x = box.Centre.X - at.X, z = box.Centre.Z - at.Z;
+                if (x * x + z * z < far * far) into.Add(box);
+            }
+        }
+    }
+
     internal bool Built(PhysicsBody3D body) => _sides.ContainsKey(body.GetInstanceId());
 
     private static Vector3 Mirror(Vector3 v) => v with { Z = -v.Z };
@@ -213,7 +227,7 @@ public sealed partial class BoxWorld : Node3D
         {
             if (_away.Contains(district)) continue;
             if (target.X + reach < area.Position.X || target.X - reach > area.End.X || target.Z + reach < area.Position.Z || target.Z - reach > area.End.Z) continue;
-            foreach (var (centre, axes, half) in _boxes[district])
+            foreach (var (centre, axes, half, _) in _boxes[district])
             {
                 var way = target - centre;
                 if (way.LengthSquared() > (reach + half.X + half.Y + half.Z) * (reach + half.X + half.Y + half.Z)) continue;

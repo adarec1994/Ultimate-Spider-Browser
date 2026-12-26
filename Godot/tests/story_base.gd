@@ -60,7 +60,7 @@ func _run() -> void:
     if city.has_node("PauseMenu"):
         city.get_node("PauseMenu").free()
     if city.Hero == null:
-        _key(KEY_TAB)
+        city.Play()
     await _step(2)
     hero = city.Hero
     await _play()

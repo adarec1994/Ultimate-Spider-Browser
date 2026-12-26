@@ -24,6 +24,7 @@ public partial class Story
 
     private readonly List<StoryShortcut> _shortcuts = [];
     private StoryHud? _screen;
+    private const int Failed = 3, Completed = 4;
     private int _boxLook, _textLook;
 
     public StoryHud? Screen => _screen;
@@ -95,7 +96,7 @@ public partial class Story
                 int text = c.Whole();
                 bool single = c.Flag();
                 int title = c.Whole();
-                Question(text == 23 ? Words(175) : Words(title), Compose(text, c, c.Count - 3), !single, c);
+                Question(text == 23 ? Words(175) : Words(title), Compose(text, c, c.Count - 3), !single, c, Words(text).Contains('%'));
                 if (single && Var("g_story_active") == 0f) Record(title, text);
                 return false;
             }
@@ -290,15 +291,25 @@ public partial class Story
         return $"{minutes}:{whole:00}.{(int)((rest - whole) * 100f):00}";
     }
 
-    private void Question(string title, string text, bool choice, ScriptCall call)
+    private void Question(string title, string text, bool choice, ScriptCall call, bool result = false)
     {
         LastQuestion = text;
         GD.Print($"[Story] {title}: {text}");
         var thread = call.Thread;
         thread.Memory = null;
-        if (Hud is not { } hud || Answer >= 0)
+        bool again = _again && choice && _hero.Player?.Down == true;
+        if (choice) _again = false;
+        if (again) _city.Restarting();
+        if (Hud is not { } hud || Answer >= 0 || again)
         {
             thread.Memory = choice ? Math.Max(0, Answer) : 2;
+            _boxLook = 0;
+            return;
+        }
+        if (!choice && !result && _boxLook is not (Failed or Completed) && !Frontend.Tips.Boxes)
+        {
+            hud.Insist(1f);
+            thread.Memory = 2;
             _boxLook = 0;
             return;
         }

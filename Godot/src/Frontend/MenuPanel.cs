@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Models;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -249,6 +250,7 @@ internal sealed class MenuFont
     private record Glyph(Rect2 Source, Vector2 Offset, float Advance);
     private readonly Texture2D _atlas;
     private readonly Dictionary<char, Glyph> _glyphs = [];
+    private readonly float _tall = 24f;
 
     internal MenuFont(GameAssets assets, GameEntry metrics, string name)
     {
@@ -256,13 +258,16 @@ internal sealed class MenuFont
         foreach (string line in Encoding.ASCII.GetString(metrics.ReadBytes(65536)).Split('\n'))
         {
             var col = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (col.Length == 4 && col[0] == "cellheight") _tall = int.Parse(col[1]);
             if (col.Length != 15 || !int.TryParse(col[0], out var code)) continue;
             int N(int i) => int.Parse(col[i]);
             _glyphs[(char)code] = new Glyph(new Rect2(N(2), N(4), N(12), N(14)), new Vector2(N(8), N(10)), N(6));
         }
     }
 
-    internal float Width(string text) => text.Sum(c => _glyphs.GetValueOrDefault(c)?.Advance ?? 0);
+    private const float SignSize = 1.16f;
+
+    internal float Width(string text) => text.Sum(c => _glyphs.GetValueOrDefault(c)?.Advance ?? (Pads.IsSign(c) ? _tall * SignSize : 0f));
 
     internal List<string> Lines(string text, float width)
     {
@@ -294,15 +299,19 @@ internal sealed class MenuFont
         if (centered) at.X -= width * scale / 2;
         foreach (char c in text)
         {
-            if (!_glyphs.TryGetValue(c, out var glyph)) continue;
-            var (place, part) = (new Rect2(at + glyph.Offset * scale, glyph.Source.Size * scale), glyph.Source);
+            bool sign = Pads.IsSign(c);
+            if (!_glyphs.TryGetValue(c, out var glyph) && !sign) continue;
+            glyph ??= new Glyph(Pads.Part(c), new Vector2(0f, _tall * (1f - SignSize) / 2f), _tall * SignSize);
+            var (place, part) = (new Rect2(at + glyph.Offset * scale, (sign ? new Vector2(glyph.Advance, glyph.Advance) : glyph.Source.Size) * scale), glyph.Source);
+            float grain = sign ? glyph.Advance * scale / Pads.Cell : scale;
             if (between is { } window && part.Size.Y > 0f)
             {
                 float top = Math.Clamp(window.X - place.Position.Y, 0f, place.Size.Y), bottom = Math.Clamp(place.End.Y - window.Y, 0f, place.Size.Y - top);
                 place = place.GrowIndividual(0f, -top, 0f, -bottom);
-                part = part.GrowIndividual(0f, -top / scale, 0f, -bottom / scale);
+                part = part.GrowIndividual(0f, -top / grain, 0f, -bottom / grain);
             }
-            if (c != ' ' && part.Size.Y > 0.01f) canvas.DrawTextureRectRegion(_atlas, place, part, color);
+            if (sign && part.Size.Y > 0.01f && color.Luminance > 0.2f && Pads.Picture is { } signs) canvas.DrawTextureRectRegion(signs, place, part, new Color(Colors.White, color.A));
+            else if (!sign && c != ' ' && part.Size.Y > 0.01f) canvas.DrawTextureRectRegion(_atlas, place, part, color);
             at.X += glyph.Advance * scale;
         }
     }

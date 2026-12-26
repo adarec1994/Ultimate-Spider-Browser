@@ -255,7 +255,7 @@ public partial class TokenGame : Node3D
         var mate = MateMoves();
         if (_race != null)
         {
-            RaceStep(last, here, mate, dt);
+            RaceStep(last, here, dt);
             return;
         }
         _notice = Math.Max(0, _notice - dt);
@@ -299,7 +299,7 @@ public partial class TokenGame : Node3D
     private Node3D? _marker, _rival;
     private int _rivalIndex;
     public int GateIndex => _gate;
-    public int CurrentGate => _race != null && !_result ? (int)_race.Gates[_gate].Kind : 0;
+    public int CurrentGate => _race != null && !_result && _gate < _race.Gates.Length ? (int)_race.Gates[_gate].Kind : 0;
     public bool Racing => _race != null;
     public bool Finished => _result;
     public int Grade => _grade;
@@ -346,7 +346,8 @@ public partial class TokenGame : Node3D
         _race = race;
         _notice = _elapsed = 0;
         _result = _jumped = _newBest = false;
-        _grade = _gate = 0;
+        _grade = _gate = _mateGate = 0;
+        (_duel, _champion) = (-1, null);
         _countdown = 2;
         _hero.RaceLocked = true;
         var spawn = race.Spawn;
@@ -368,6 +369,7 @@ public partial class TokenGame : Node3D
         if (_race == null) return;
         ClearMarkers();
         _race = null;
+        (_duel, _champion) = (-1, null);
         _result = false;
         _hero.RaceLocked = false;
         _previous = Center;
@@ -376,12 +378,12 @@ public partial class TokenGame : Node3D
 
     internal void WallJump(Vector3 center)
     {
-        if (Follows)
+        if (Follows && _race == null)
         {
             _shared?.Press(100);
             return;
         }
-        if (_race == null || _countdown > 0 || _result) return;
+        if (_race == null || _countdown > 0 || _result || _gate >= _race.Gates.Length) return;
         Gate g = _race.Gates[_gate];
         _jumped = g.Kind == GateKind.WallJump && center.DistanceTo(g.Center) <= g.Radius;
     }
@@ -403,7 +405,7 @@ public partial class TokenGame : Node3D
         };
     }
 
-    private void RaceStep(Vector3 last, Vector3 here, (Vector3 Last, Vector3 Here)? mate, float dt)
+    private void RaceStep(Vector3 last, Vector3 here, float dt)
     {
         if (_result) return;
         if (_countdown > 0)
@@ -421,12 +423,15 @@ public partial class TokenGame : Node3D
             Finish(false);
             return;
         }
-        bool own = Passed(race.Gates[_gate], last, here, _hero);
-        if (!own && !(mate is var (from, to) && Mate is { } friend && Passed(race.Gates[_gate], from, to, friend))) return;
+        if (!Passed(race.Gates[_gate], last, here, _hero)) return;
         _jumped = false;
-        Burst(own ? here : race.Gates[_gate].Center, GateColor(race.Gates[_gate].Kind));
+        Burst(here, Guest ? WebPink : GateColor(race.Gates[_gate].Kind));
         if (_checkpoint.Stream != null) _checkpoint.Play();
-        if (++_gate == race.Gates.Length) Finish(true);
+        if (++_gate == race.Gates.Length)
+        {
+            _champion = false;
+            Finish(true);
+        }
         else ShowGate();
     }
 

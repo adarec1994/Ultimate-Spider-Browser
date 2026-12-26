@@ -1,0 +1,87 @@
+using Godot;
+using SpiderBrowser.Models;
+using SpiderBrowser.Player;
+using System;
+using System.Collections.Generic;
+
+namespace SpiderBrowser.Frontend;
+
+public partial class CombatHud
+{
+    private const float Track = 226f, BadgeWide = 70f;
+    private const int BadgeSize = 256;
+    private static readonly Color Rim = Color.Color8(0xA8, 0xA8, 0xA8);
+    private readonly Dictionary<HeroRole, Texture2D?> _badges = [];
+
+    internal static Color Tint(HeroRole role) => role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Guest ? Color.Color8(0xF0, 0x7A, 0xB8) : Color.Color8(0x7C, 0xC4, 0xF0);
+
+    internal Texture2D? Badge(HeroRole role)
+    {
+        if (_badges.TryGetValue(role, out var badge)) return badge;
+        if (!role.Guest && role != HeroRole.Sable) return _badges[role] = Panel("race_meter")?.Picture(role.Symbiote ? "rm_venom_player_icon" : "rm_spidey_player_icon");
+        if (role.Guest && GuestFigure.Art(role.Figure, "race")?.GetImage() is { } shot) return _badges[role] = Ringed(shot, Tint(role), true);
+        var face = GaugeOf(role, 0)?.Picture(role == HeroRole.Sable ? "HG_TP_sable_icon" : "HG_hero_spiderman_icon");
+        return _badges[role] = face?.GetImage() is { } image ? Ringed(image, Tint(role)) : null;
+    }
+
+    private static Texture2D Ringed(Image face, Color tint, bool whole = false)
+    {
+        const float outer = BadgeSize * 0.2643f, ring = outer * 0.875f, inside = outer * 0.79f;
+        face = (Image)face.Duplicate();
+        if (face.IsCompressed()) face.Decompress();
+        face.ClearMipmaps();
+        face.Convert(Image.Format.Rgba8);
+        var used = whole ? new Rect2I(Vector2I.Zero, face.GetSize()) : face.GetUsedRect();
+        var head = face.GetRegion(used);
+        float grow = inside * 2f * (whole ? 1f : 1.06f) / Math.Max(used.Size.X, used.Size.Y);
+        head.Resize(Math.Max(1, (int)(used.Size.X * grow)), Math.Max(1, (int)(used.Size.Y * grow)), Image.Interpolation.Cubic);
+        var made = Image.CreateEmpty(BadgeSize, BadgeSize, false, Image.Format.Rgba8);
+        var middle = Vector2.One * (BadgeSize * 0.5f);
+        var corner = new Vector2I((BadgeSize - head.GetWidth()) / 2, whole ? (BadgeSize - head.GetHeight()) / 2 : (int)(middle.Y + inside * 1.1f) - head.GetHeight());
+        for (int y = 0; y < BadgeSize; ++y)
+            for (int x = 0; x < BadgeSize; ++x)
+            {
+                float far = new Vector2(x + 0.5f, y + 0.5f).DistanceTo(middle);
+                if (far > outer + 1f) continue;
+                var color = tint.Lerp(tint.Darkened(0.45f), Math.Clamp((x - middle.X) / (2f * inside) + 0.5f, 0f, 1f));
+                var at = new Vector2I(x, y) - corner;
+                if (at.X >= 0 && at.Y >= 0 && at.X < head.GetWidth() && at.Y < head.GetHeight() && head.GetPixelv(at) is { A: > 0f } over) color = color.Lerp(new Color(over, 1f), over.A);
+                color = color.Lerp(Colors.Black, Math.Clamp(far - inside + 0.5f, 0f, 1f)).Lerp(Rim, Math.Clamp(far - ring + 0.5f, 0f, 1f));
+                color.A = Math.Clamp(outer - far + 0.5f, 0f, 1f);
+                made.SetPixel(x, y, color);
+            }
+        made.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(made);
+    }
+
+    internal void Head(CanvasItem canvas, Transform2D page, HeroRole role, Vector2 at, float size)
+    {
+        if (Badge(role) is not { } badge) return;
+        float wide = BadgeWide * size;
+        canvas.DrawSetTransformMatrix(page);
+        canvas.DrawTextureRect(badge, new Rect2(at - Vector2.One * (wide * 0.5f), Vector2.One * wide), false);
+        canvas.DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    private HudPanel? Trio(HeroRole role)
+    {
+        string key = "race_meter/" + role.Name;
+        if (!_panels.TryGetValue(key, out var panel)) _panels[key] = panel = HudPanel.Trio(_assets, Tint(role));
+        return panel;
+    }
+
+    internal bool DrawRacers(CanvasItem canvas, Transform2D page, float time, string runner, string rival, float own, float boss, HeroRole self, HeroRole? mate, float theirs)
+    {
+        if ((mate == null ? Panel("race_meter") : Trio(mate)) is not { } panel) return false;
+        bool settled = time >= panel.Length(0), badged = settled && (self.Guest || self == HeroRole.Sable);
+        panel.Draw(canvas, page, 0, time, shown: name =>
+        {
+            if (name.StartsWith("mate/")) return !name.Contains("_player_") || name == $"mate/rm_{runner}_player_back";
+            return !name.EndsWith("_icon") && !name.Contains("_player_") && !name.Contains("_comp_") ||
+                name == $"rm_{runner}_player_icon" && !badged || name == $"rm_{runner}_player_back" || name == $"rm_{rival}_comp_icon" || name == $"rm_{rival}_comp_back";
+        }, moved: name => name.EndsWith("_player_icon") ? new Vector2(Track * own, 0f) : name.EndsWith("_comp_icon") ? new Vector2(Track * boss, 0f) : Vector2.Zero);
+        if (badged) Head(canvas, page, self, new Vector2(350f + Track * own, 93f), 1f);
+        if (settled && mate != null) Head(canvas, page, mate, new Vector2(350f + Track * theirs, 93f + HudPanel.RaceRow), 1f);
+        return true;
+    }
+}

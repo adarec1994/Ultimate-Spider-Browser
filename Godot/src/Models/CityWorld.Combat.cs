@@ -37,12 +37,7 @@ public partial class CityWorld
             _followed = _hero;
             if (_hero is not Venom) _hero.SetMostHitPoints(Stamina[Math.Clamp(HealthUpgrades, 0, 3)]);
             var hero = _hero;
-            hero.Beaten += () =>
-            {
-                if (Visiting) RiseAgain(hero);
-                else if (Story != null) Story.HeroBeaten();
-                else HeroDeath(hero);
-            };
+            hero.Beaten += Fall;
             if (Story == null) Hud.Clear();
         }
         Hud.Follow(playing && _gaugeLevel >= 0 ? _hero : null, Math.Max(_gaugeLevel, HealthUpgrades));
@@ -57,7 +52,7 @@ public partial class CityWorld
         {
             if (Gone()) return;
             Hud!.Hush();
-            Hud.Ask(Hud.Words(509, "FAILURE!"), hero is Venom ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is var role && role != HeroRole.Spider ? role.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
+            Hud.Ask(Hud.Words(509, "FAILURE!"), Paired ? "BOTH HEROES WERE DEFEATED!" : hero is Venom ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is var role && role != HeroRole.Spider ? role.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
         }));
 
         void HandleRespawn(SpiderMan body)
@@ -72,6 +67,7 @@ public partial class CityWorld
                 Life?.EndChase();
                 body.Health.Refill(body.Health.Most);
                 GoToMyNeighborhood(body);
+                WakeMate();
                 Hud.Fade(false, 1f);
             }));
         }

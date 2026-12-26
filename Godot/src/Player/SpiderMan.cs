@@ -170,7 +170,7 @@ public partial class SpiderMan : CharacterBody3D
         Controls.Event(input);
         if (input is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured) _mouse += motion.ScreenRelative;
         if (_led) return;
-        if ((key is Key.F or Key.Shift || button == JoyButton.B) && (Use?.Invoke() == true || PicksUp())) return;
+        if ((key is Key.F or Key.Shift || button == JoyButton.B) && (City?.Helps(this) == true || Use?.Invoke() == true || PicksUp())) return;
         if (!Allows("swing") && !Allows("super_jump")) Controls.Pending = false;
         if (!Allows("web_zip")) Controls.Zip = false;
         if (!Allows("web_tie") && !Allows("web_splat")) Controls.ThrowWeb = false;
@@ -192,16 +192,10 @@ public partial class SpiderMan : CharacterBody3D
 
     private static float Axis(bool positive, bool negative) => (positive ? 1f : 0f) - (negative ? 1f : 0f);
 
-    private static Vector2 Stick(JoyAxis x, JoyAxis y)
-    {
-        var input = Deaf ? Vector2.Zero : new Vector2(Input.GetJoyAxis(0, x), Input.GetJoyAxis(0, y));
-        return input.Length() > 0.19f ? input.LimitLength() : Vector2.Zero;
-    }
-
     internal Vector2 Movement()
     {
         if (!Allows("walk_run")) return Vector2.Zero;
-        var move = Stick(JoyAxis.LeftX, JoyAxis.LeftY);
+        var move = Deaf ? Vector2.Zero : Pads.Left;
         move.X += Axis(Held(Key.D, Key.Right), Held(Key.A, Key.Left));
         move.Y += Axis(Held(Key.S, Key.Down), Held(Key.W, Key.Up));
         return move.LimitLength();
@@ -936,6 +930,7 @@ public partial class SpiderMan : CharacterBody3D
         if (move.Length() < RestStick) move = Vector2.Zero;
         var forward = Vector3.Forward.Rotated(Up, Yaw);
         var direction = Course(move);
+        Controls.Step(dt);
         ReadButtons(dt);
         RideOn();
         bool walk = !move.IsZeroApprox() && move.Length() < RunStick;

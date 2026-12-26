@@ -30,10 +30,10 @@ internal sealed class CreditsRoll(string[] text)
 
     public static float Pushed()
     {
-        float stick = Input.GetJoyAxis(0, JoyAxis.LeftY);
+        float stick = SpiderBrowser.Player.Pads.Left.Y;
         if (Math.Abs(stick) >= 0.1f) return stick;
         static bool Held(params Key[] keys) => keys.Any(Input.IsPhysicalKeyPressed);
-        return (Held(Key.Down, Key.S) || Input.IsJoyButtonPressed(0, JoyButton.DpadDown) ? 1f : 0f) - (Held(Key.Up, Key.W) || Input.IsJoyButtonPressed(0, JoyButton.DpadUp) ? 1f : 0f);
+        return (Held(Key.Down, Key.S) || SpiderBrowser.Player.Pads.Pressed(JoyButton.DpadDown) ? 1f : 0f) - (Held(Key.Up, Key.W) || SpiderBrowser.Player.Pads.Pressed(JoyButton.DpadUp) ? 1f : 0f);
     }
 
     public void Draw(Control canvas, MenuFont font)

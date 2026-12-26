@@ -17,6 +17,7 @@ public partial class CityWorld
     public string PartnerName => Partner is { Alive: true } ally ? $"{ally.Role.Name}:{ally.Suit.Pack}" : "";
     private bool _refused;
     internal string MateTitle { get; set; } = "";
+    internal string OwnTitle { get; set; } = "";
     internal SpiderMan? Mate => !Visiting && Partner is { Shown: true } ally ? ally.Body : null;
     internal Vector3 MateEye => Partner!.Latest.Eye;
     internal Vector3 MateLook => Partner!.Latest.Look;

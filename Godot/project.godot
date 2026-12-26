@@ -36,6 +36,10 @@ renderer/rendering_method.mobile="gl_compatibility"
 
 [shader_globals]
 
+usm_fade={
+"type": "float",
+"value": 10.0
+}
 usm_pbr={
 "type": "bool",
 "value": false

@@ -160,7 +160,7 @@ public partial class MainMenu
         _panel.Body.Write(this, $"{_selection + 1} / {_cast.Length}", new Vector2(560, 88), 0.85f, Colors.White, true);
         if (played && suit == _city.Worn(role)) _panel.Body.Write(this, "PLAYING", new Vector2(226, 140), 0.76f, Lit);
         if (suits.Length > 1) _panel.Body.Write(this, "<  " + SuitName(suit) + "  >", new Vector2(193, 320), 0.76f, Colors.White);
-        _panel.Body.Write(this, "UP / DOWN  CHARACTER     " + (suits.Length > 1 ? "LEFT / RIGHT  SUIT     " : "") + "ENTER / A  PLAY     ESC / B  BACK", new Vector2(320, 422), 0.69f, Colors.White, true, 531);
+        _panel.Body.Write(this, SpiderBrowser.Player.Binds.Hint("UP / DOWN  CHARACTER     " + (suits.Length > 1 ? "LEFT / RIGHT  SUIT     " : "") + "ENTER / A  PLAY     ESC / B  BACK"), new Vector2(320, 422), 0.69f, Colors.White, true, 531);
     }
 
     private string SuitName(HeroCostume suit) => suit.Title.Length > 0 ? suit.Title : suit.Label == 0 ? "VENOM SPIDER" : _panel.Text(suit.Label).Replace("\\n", " ");

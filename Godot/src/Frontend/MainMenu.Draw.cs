@@ -164,7 +164,7 @@ public partial class MainMenu
         }
         string hint = _city?.CanSwitchHero == true ? "F2 / X  CHARACTER     " : "";
         if (_city?.Tokens != null) hint += "U / Y  TOKENS     ";
-        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, hint + "ESC  RESUME", venom, false, gwen);
+        _pause.Show(_panel.Text(253), _choices, new bool[_choices.Length], _selection, SpiderBrowser.Player.Binds.Hint(hint + "ESC  RESUME"), venom, false, gwen);
         _pause.Ask(null, "", "", false);
     }
 
@@ -173,7 +173,7 @@ public partial class MainMenu
         switch (_screen)
         {
             case Screen.Options:
-                _desk.ShowOptions(OptionHeader, OptionHint + "     ESC  BACK");
+                _desk.ShowOptions(OptionHeader, OptionHint + SpiderBrowser.Player.Binds.Hint("     ESC  BACK"));
                 Options.Show(_selection, ReadOption);
                 break;
             case Screen.Messages: case Screen.Message:
@@ -227,7 +227,7 @@ public partial class MainMenu
             case Screen.City:
                 if (_city is not { Map: not { Up: true }, Tokens: { ShowingHud: true } tokens }) return;
                 _drewTokenHud = true;
-                tokens.DrawHud(this, _panel);
+                tokens.DrawHud(this, _panel, new Transform2D(new Vector2(Zoom, 0f), new Vector2(0f, Zoom), Origin));
                 return;
             case Screen.Characters: DrawCharacters(); break;
             case Screen.Collection: _city?.Tokens?.DrawCollection(this, _panel); break;

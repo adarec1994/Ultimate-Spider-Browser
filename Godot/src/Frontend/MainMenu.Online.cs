@@ -43,8 +43,8 @@ public partial class MainMenu
         _duo.Party.Ended += Parted;
         _chat = new ChatBox { Send = text => _duo?.Write(text, _city is { Loaded: true } city ? city.HeroTitle(city.HeroName) : "") == true, MayBegin = MayChat };
         AddChild(_chat);
-        _duo.Joined += who => _city?.Hud?.Say($"{who} JOINED THE GAME", 4f);
-        _duo.Left += who => { if (OnlineNow == OnlineState.Hosting) _city?.Hud?.Say($"{who} LEFT THE GAME", 4f); };
+        _duo.Joined += who => _city?.Hud?.Say($"{who} JOINED THE GAME", 4f, always: true);
+        _duo.Left += who => { if (OnlineNow == OnlineState.Hosting) _city?.Hud?.Say($"{who} LEFT THE GAME", 4f, always: true); };
         return _duo;
     }
 

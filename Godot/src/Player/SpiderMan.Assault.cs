@@ -55,7 +55,7 @@ public partial class SpiderMan
     public string Following => _next?.Attack.Name ?? "";
     public float Flair => _flair;
     private protected Vector3 Middle => GlobalPosition + RootOffset;
-    private float Level => City?.Story?.Var("gv_combat_level") ?? 4f;
+    private float Level => City?.CombatLevel ?? 4f;
 
     private Ground Standing => Line != WebLine.None ? Ground.Web : Wall != Vector3.Zero ? Ground.Wall : IsOnFloor() ? Ground.Floor : Ground.Air;
 

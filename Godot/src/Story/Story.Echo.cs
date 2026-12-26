@@ -78,10 +78,9 @@ public partial class Story
 
     private void Presses()
     {
-        for (int i = 0; i < Pad.Length; ++i)
+        for (int i = 0; i < SharedButtons; ++i)
         {
-            bool down = !Frontend.ChatBox.Writes && Binds.Down(Pad[i].Key) || Binds.Down(Pad[i].Button) ||
-                i == 3 && _city.Hero?.Controls.Swing > 0 || i == 4 && _city.Hero?.Controls.Shot > 0;
+            bool down = IsDown(i);
             if (down && !_down[i]) _city.Press((byte)i);
             _down[i] = down;
         }
@@ -142,7 +141,7 @@ public partial class Story
             }
             if (tracker.Target is StoryMarker marker)
             {
-                marker.At = at;
+                marker.At = icon == Waypoint && _city.Tokens?.DuelGate is { } own ? GameSpace.ToGodot(own) : at;
                 (marker.Numbers["HIT_POINTS"], marker.Numbers["MAX_HIT_POINTS"]) = (left, 1f);
             }
             if (tracker.Icon != icon) tracker.Show(icon);
@@ -184,16 +183,19 @@ public partial class Story
             if (_stage is { Over: false, OverGame: false } && echoed.Entity.Name != "" && Acts(echoed.Entity)) continue;
             var pose = share <= 0f || from.Pose.IsEqualApprox(to.Pose) ? from.Pose : from.Pose.InterpolateWith(to.Pose, share);
             if (body.IsInsideTree() && !body.GlobalTransform.IsEqualApprox(pose)) body.GlobalTransform = pose;
-            if (body.Visible != from.Visible)
+            bool visible = from.Visible && !(_city.Tokens?.Duelling == true && Bubbles(echoed.Path));
+            if (body.Visible != visible)
             {
-                if (echoed.Entity.Standing) PropDamage.Show(body, from.Visible);
-                else echoed.Entity.Visible = from.Visible;
+                if (echoed.Entity.Standing) PropDamage.Show(body, visible);
+                else echoed.Entity.Visible = visible;
             }
             if (echoed.Tint == from.Tint) continue;
             echoed.Tint = from.Tint;
             echoed.Entity.Paint(new Vector3(from.Tint.R, from.Tint.G, from.Tint.B), from.Tint.A);
         }
     }
+
+    private static bool Bubbles(string path) => path.Contains("fx_tm", StringComparison.OrdinalIgnoreCase) || path.Contains("marktrick", StringComparison.OrdinalIgnoreCase);
 
     private bool Acts(StoryEntity entity) => _stage?.Casts(entity) == true;
 

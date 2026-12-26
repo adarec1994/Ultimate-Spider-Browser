@@ -197,7 +197,7 @@ internal sealed class Duo : IDisposable
             _shared = city;
         }
         if (_shared != city) return;
-        city.MateTitle = _peerName;
+        (city.MateTitle, city.OwnTitle) = (_peerName, Party.PlayerName);
         Combat.Coop.On = together || Combat.Coop.On && inside;
         Share(city, playing, dt);
     }

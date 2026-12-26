@@ -32,16 +32,19 @@ public partial class MainMenu
             "controls:sensitivity" => ($"{Binds.Sensitivity}%", true),
             "controls:invert_x" => (Binds.InvertX ? "ON" : "OFF", true),
             "controls:invert_y" => (Binds.InvertY ? "ON" : "OFF", true),
+            "controls:rumble" => (Binds.Rumble ? "ON" : "OFF", true),
+            "controls:prompts" => (Binds.Prompts == "AUTO" ? $"AUTO: {(Pads.InUse ? Pads.Title : "KEYBOARD")}" : Binds.Prompts, true),
             "controls:reset" => ("", !Binds.Usually),
             _ => null
         };
     }
 
-    private string? ControlHint => _catching.Length > 0 ? "ESC TO CANCEL"
+    private string? ControlHint => _catching.Length > 0 ? Pads.InUse ? Pads.Draw(Sign.Start) + " TO CANCEL" : "ESC TO CANCEL"
         : Binding(OptionKey, out _, out bool pad) ? pad ? "ENTER TO CHANGE   DEL TO CLEAR" : "ENTER TO CHANGE   DEL TO CLEAR   LEFT / RIGHT FOR KEY 1 OR 2"
         : OptionKey switch
         {
-            "controls:sensitivity" or "controls:invert_x" or "controls:invert_y" => "LEFT / RIGHT TO ADJUST",
+            "controls:sensitivity" or "controls:invert_x" or "controls:invert_y" or "controls:rumble" => "LEFT / RIGHT TO ADJUST",
+            "controls:prompts" => Binds.Prompts == "AUTO" ? "FOLLOWS THE CONTROLLER OR KEYBOARD IN USE" : "LEFT / RIGHT TO ADJUST",
             "controls:reset" => "PUTS EVERY KEY, BUTTON AND CAMERA SETTING BACK",
             _ => null
         };
@@ -58,6 +61,8 @@ public partial class MainMenu
             case "controls:sensitivity": Binds.Hasten(by * 5); return true;
             case "controls:invert_x": Binds.Turn(true); return true;
             case "controls:invert_y": Binds.Turn(false); return true;
+            case "controls:rumble": Binds.Shake(); return true;
+            case "controls:prompts": Binds.Prompt(by); return true;
             default: return false;
         }
     }
@@ -88,7 +93,7 @@ public partial class MainMenu
         int slot = pad ? Binds.PadSlot : _slot;
         if (_catching.Length == 0)
         {
-            if (_ask != Ask.None || e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Delete or Key.Backspace }) return false;
+            if (_ask != Ask.None || e is not (InputEventKey { Pressed: true, Echo: false, Keycode: Key.Delete or Key.Backspace } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X })) return false;
             Sound("FE_MM_BACK");
             Binds.Set(act, slot, default);
             Refresh();

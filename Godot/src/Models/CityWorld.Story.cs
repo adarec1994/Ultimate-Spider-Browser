@@ -105,7 +105,7 @@ public partial class CityWorld
     internal void Teleport(Vector3 hips, bool ground)
     {
         if (_hero is not { } hero) return;
-        if (!Visiting && hero.GlobalPosition.DistanceTo(hips) > Along) Out?.Add(Online.News.Bring, to => Online.Wire.Point(to, hips));
+        if (!Visiting && Story is not { Missions.Active: true } && hero.GlobalPosition.DistanceTo(hips) > Along) Out?.Add(Online.News.Bring, to => Online.Wire.Point(to, hips));
         var facing = hero.Facing;
         bool frozen = hero.Frozen;
         hero.Respawn();

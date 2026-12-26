@@ -27,6 +27,16 @@ static std::vector<uint8_t> PlacedFile(const std::vector<uint8_t>& block, const 
     return found ? std::vector<uint8_t>(data + found->offset, data + found->offset + found->size) : std::vector<uint8_t>{};
 }
 
+static size_t LegoNodes(const std::vector<uint8_t>& block, size_t start) {
+    const size_t words = static_cast<size_t>(ReadU16LE(block, start + 16)) + ReadU16LE(block, start + 18);
+    return ((start + 31) & ~static_cast<size_t>(7)) + words * 4;
+}
+
+static bool SameLego(const std::vector<uint8_t>& block, size_t node, const LegoPlacementRecord& rec) {
+    return ReadU16LE(block, node + 24) == rec.meshArrayIndex && ReadU16LE(block, node + 2) == rec.headingIndex &&
+        ReadF32LE(block, node + 4) == rec.x && ReadF32LE(block, node + 8) == rec.y && ReadF32LE(block, node + 12) == rec.z;
+}
+
 extern "C" __declspec(dllexport) int usm_placements_v5(
     const Binding* index, int count, const EntityFile* files, int fileCount,
     const uint8_t* data, int length, Placement place) noexcept try {
@@ -96,14 +106,18 @@ extern "C" __declspec(dllexport) int usm_placements_v5(
 
         size_t start = 0;
         if (FindLegoMapDataStart(block, start)) {
+            size_t node = LegoNodes(block, start);
             for (const auto& rec : FindLegoPlacementRecords(block, start)) {
+                while (node + 0x20 <= block.size() && !SameLego(block, node, rec)) node += 0x20;
+                const int record = node + 0x20 <= block.size() ? static_cast<int>(pos - size + node) : 0;
+                node += 0x20;
                 auto it = bindings.find(rec.meshHash);
                 if (it == bindings.end()) continue;
                 auto& ref = it->second;
                 float yaw = rec.headingIndex * (3.14159265f / 180.f);
                 float c = std::cos(yaw), s = std::sin(yaw);
                 const float matrix[] = {c,0,s,0, 0,1,0,0, -s,0,c,0, rec.x,rec.y,rec.z,1};
-                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, nullptr, 0, 0, 0, 0)) return -2;
+                if (!place(pack, ref.pcmHash, ref.meshOffsetInPcm, 2, matrix, nullptr, 0, 0, 0, record)) return -2;
             }
         }
         for (auto& b : local[pack]) bindings[b.first] = global.at(b.first);

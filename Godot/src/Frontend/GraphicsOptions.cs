@@ -17,10 +17,15 @@ internal sealed class GraphicsOptions
     {
         ["renderer"] = (["COMPATIBILITY", "FORWARD+"], 0),
         ["render_distance"] = (["1X (ORIGINAL)", "2X", "4X", "8X"], -1),
+        ["model_culling"] = (["OFF", "ON"], 1),
+        ["occlusion_culling"] = (["OFF", "ON"], 1),
+        ["distance_fading"] = (["OFF", "ON"], 1),
+        ["animation_culling"] = (["OFF", "ON"], 1),
         ["render_scale"] = ([.. Scales.Select(s => $"{s}%")], 2),
         ["anti_aliasing"] = (["OFF", "FXAA", "SMAA"], 0),
         ["msaa"] = (["OFF", "2X", "4X", "8X"], 0),
         ["ambient_occlusion"] = (["OFF", "LOW", "MEDIUM", "HIGH", "ULTRA"], 0),
+        ["reflections"] = (["OFF", "ON"], 1),
         ["pbr"] = (["OFF", "ON"], 0),
         ["shadows"] = (["OFF", "LOW", "MEDIUM", "HIGH", "ULTRA"], 2),
         ["dynamic_sky"] = (["OFF", "ON"], 0),
@@ -61,11 +66,14 @@ internal sealed class GraphicsOptions
     internal bool CanRestart => RestartWaits && !Engine.IsEmbeddedInEditor();
 
     private float? Distance => _chosen["render_distance"] is >= 0 and var step ? 1 << step : null;
-    internal bool DistanceWaits => _city != null && Distance is { } wanted && !Mathf.IsEqualApprox(_city.DetailScale, wanted);
+    private bool ScaleWaits => _city != null && Distance is { } wanted && !Mathf.IsEqualApprox(_city.DetailScale, wanted);
+    private bool CullingWaits => _city != null && _city.ModelCulling != (_chosen["model_culling"] == 1);
+    internal bool DistanceWaits => ScaleWaits || CullingWaits;
 
     internal void Prepare(CityWorld city)
     {
         if (Distance is { } wanted) city.DetailScale = wanted;
+        city.ModelCulling = _chosen["model_culling"] == 1;
     }
 
     private static int? _cityStep;
@@ -95,11 +103,17 @@ internal sealed class GraphicsOptions
         "hdr" when !Advanced => "NEEDS THE FORWARD+ RENDERER",
         "hdr" when !HdrThere => "HDR IS OFF IN WINDOWS OR NOT SUPPORTED BY THIS SCREEN",
         "renderer" when RestartWaits => CanRestart && !playing ? "ENTER: RESTART NOW" : "CHANGES THE NEXT TIME THE GAME IS STARTED",
-        "render_distance" when DistanceWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
+        "render_distance" when ScaleWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
+        "model_culling" when CullingWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
+        "model_culling" => "SMALL THINGS ARE DRAWN AS FAR AS THE ORIGINAL SAYS",
+        "occlusion_culling" => "SKIPS WHAT STANDS BEHIND BUILDINGS",
+        "distance_fading" => "THINGS FADE OUT INSTEAD OF VANISHING",
+        "animation_culling" => "PEOPLE NOBODY SEES STAND STILL",
         "ambient_occlusion" or "bloom" when !Advanced => "SIMPLER IN COMPATIBILITY THAN IN FORWARD+",
         "dynamic_sky" => "MOVING CLOUDS, SUN AND SHADOWS",
         "day_length" when !Open(key) => "NEEDS DYNAMIC SKY & SHADOWS",
         "day_length" => "HOW LONG A DAY TAKES. MISSIONS KEEP THEIR OWN TIME AND WEATHER",
+        "reflections" => "SCREEN SPACE REFLECTIONS ON THE WATER",
         "pbr" => "SURFACE DETAIL AND SHINE FOR THE CITY",
         _ => "LEFT / RIGHT TO ADJUST"
     };
@@ -166,6 +180,7 @@ internal sealed class GraphicsOptions
         if (_window.HdrOutputRequested != hdr) _window.HdrOutputRequested = hdr;
         RenderingServer.GlobalShaderParameterSet("usm_pbr", _chosen["pbr"] == 1);
         RenderingServer.GlobalShaderParameterSet("usm_highlight", hdr ? 2.5f : 1f);
+        RenderingServer.GlobalShaderParameterSet("usm_fade", _chosen["distance_fading"] == 1 ? 10f : 0f);
         int atlas = Atlases[_chosen["shadows"]];
         if (atlas > 0) RenderingServer.DirectionalShadowAtlasSetSize(atlas, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(_chosen["shadows"] switch
@@ -186,6 +201,8 @@ internal sealed class GraphicsOptions
         }
         if (_city == null || !GodotObject.IsInstanceValid(_city)) return;
         if (_city.GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) sun.ShadowEnabled = atlas > 0;
+        (_city.OcclusionCulling, _city.AnimationCulling) = (_chosen["occlusion_culling"] == 1, _chosen["animation_culling"] == 1);
+        _city.ScreenReflections = _chosen["reflections"] == 1;
         _city.DynamicSky = _chosen["dynamic_sky"] == 1;
         _city.DayLength = Days[_chosen["day_length"]];
         Surround(_city, shade > 0, _chosen["bloom"] == 1, hdr);

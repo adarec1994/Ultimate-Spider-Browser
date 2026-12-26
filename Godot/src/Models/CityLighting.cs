@@ -36,6 +36,7 @@ internal sealed partial class PcmShader
     {
         if (_variants.TryGetValue((source, layer, detail, range), out var variant)) return variant;
         variant = (ShaderMaterial)source.Duplicate();
+        if (layer == 3) variant.Shader = Fading(source.Shader);
         variant.SetShaderParameter("layer", layer);
         variant.SetShaderParameter("detail", detail);
         variant.SetShaderParameter("lod_range", range);

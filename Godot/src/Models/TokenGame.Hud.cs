@@ -60,39 +60,47 @@ public partial class TokenGame
 
     internal bool ShowingHud => _playing && (_race != null || _near != null || _notice > 0 || _tracked != null);
 
-    internal void DrawHud(Control c, MenuPanel p)
+    internal void DrawHud(Control c, MenuPanel p, Transform2D page)
     {
-        if (!ShowingHud) return;
+        if (!ShowingHud || Duelling) return;
         if (_race is { } race)
         {
             if (_result) { DrawResult(c, p, race); return; }
-            var gate = race.Gates[_gate];
-            Arrow(c, p, gate.Center, race.Storm ? Colors.Red : GateColor(gate.Kind));
+            var gate = race.Gates[Math.Min(_gate, race.Gates.Length - 1)];
+            Arrow(c, p, gate.Center, OwnTint(race, gate.Kind));
             if (race.Storm)
             {
-                c.DrawRect(new Rect2(350, 69, 226, 26), Ink);
                 float torch = Math.Clamp(_rivalDistance / Math.Max(1, _rivalLength), 0, 1);
-                float hero = (float)_gate / race.Gates.Length;
-                c.DrawRect(new Rect2(350, 71, torch * 226, 9), new Color("f79029"));
-                c.DrawRect(new Rect2(350, 84, hero * 226, 9), new Color("c32129"));
-                Picture(c, "i_rm_burst", new Rect2(535, 50, 64, 64));
-                Picture(c, "i_rm_torch_icon", new Rect2(315 + torch * 226, 36, 70, 70));
-                Picture(c, "i_dm_spider_icon", new Rect2(315 + hero * 226, 58, 70, 70));
+                float hero = Racer(race, 0);
+                var friend = _shared?.Partner is { Shown: true } ally ? ally.Role : null;
+                var self = _hero.City?.Role ?? Player.HeroRole.Spider;
+                c.DrawSetTransformMatrix(Transform2D.Identity);
+                bool drawn = _hero.City?.Hud?.DrawRacers(c, page, float.MaxValue, self.Symbiote ? "venom" : "spidey", "torch", hero, torch, self, friend, friend == null ? 0f : Racer(race, 1)) == true;
+                c.DrawSetTransformMatrix(page);
+                if (!drawn)
+                {
+                    c.DrawRect(new Rect2(350, 69, 226, 26), Ink);
+                    c.DrawRect(new Rect2(350, 71, torch * 226, 9), new Color("f79029"));
+                    c.DrawRect(new Rect2(350, 84, hero * 226, 9), new Color("c32129"));
+                    Picture(c, "i_rm_burst", new Rect2(535, 50, 64, 64));
+                    Picture(c, "i_rm_torch_icon", new Rect2(315 + torch * 226, 36, 70, 70));
+                    Picture(c, "i_dm_spider_icon", new Rect2(315 + hero * 226, 58, 70, 70));
+                }
             }
-            float timer = race.Storm ? 197 : 320;
-            Box(c, new Rect2(timer - 70, 47, 140, 52), "i_gradient_text");
+            float timer = race.Storm ? 265 : 320, room = race.Storm ? 118 : 140;
+            Box(c, new Rect2(timer - room / 2, 47, room, 52), "i_gradient_text");
             Label(c, p.Title, Clock(Math.Max(0.001f, _elapsed)), timer, 44, 0.67f, 116, Paper);
-            Label(c, p.Body, $"{_gate + 1} / {race.Gates.Length}", timer, 77, 0.77f, 90, Gold);
+            Label(c, p.Body, $"{Math.Min(_gate + 1, race.Gates.Length)} / {race.Gates.Length}", timer, 77, 0.77f, 90, Gold);
             if (_elapsed < 0.65f)
             {
                 Picture(c, "I_RA_BURST", new Rect2(256, 176, 128, 128));
                 Label(c, p.Title, _countdown > 1 ? "READY" : _countdown > 0 ? "SET" : "GO!",
                     320, 201, 1.36f, 190, Gold);
             }
-            string hint = p.Text(race.Storm ? 711 : Hint[(int)gate.Kind]).Replace("~cross", $"{Player.Binds.Name(Player.Act.Jump)} / {Player.Binds.At(Player.Act.Jump, Player.Binds.PadSlot).Name}");
+            string hint = p.Text(race.Storm ? 711 : Hint[(int)gate.Kind]);
             if (race.Storm) hint = hint.Replace(" BEFORE ", "\\nBEFORE ");
             if (!race.Storm && _countdown > 0) hint += "\\nBRONZE  " + Clock(race.Times[3]);
-            Notice(c, p, hint);
+            Notice(c, p, Player.Binds.Told(hint));
             return;
         }
         if (_tracked != null && _tracked != _near) Arrow(c, p, _tracked.Icon.Position, Gold);
@@ -104,10 +112,10 @@ public partial class TokenGame
         }
         else if (_near != null && At(_near) is { } start)
         {
-            string title = start.Storm ? $"JOHNNY STORM\\nPRESS {Player.Binds.Name(Player.Act.Punch)} / {Player.Binds.At(Player.Act.Punch, Player.Binds.PadSlot).Name} TO START THE RACE!" :
-                Format(p.Text(686).Replace("~square", $"{Player.Binds.Name(Player.Act.Punch)} / {Player.Binds.At(Player.Act.Punch, Player.Binds.PadSlot).Name}"), "%s", p.Text(695-start.Tier),
+            string title = start.Storm ? $"JOHNNY STORM\\nPRESS ~square TO START THE RACE!" :
+                Format(p.Text(686), "%s", p.Text(695-start.Tier),
                     p.Text(691-start.Medal(_best.GetValueOrDefault(start.Id))));
-            Notice(c, p, title);
+            Notice(c, p, Player.Binds.Told(title));
         }
     }
 
@@ -136,7 +144,7 @@ public partial class TokenGame
     {
         bool won = _grade > 0;
         Box(c, new Rect2(158, 140, 324, 180), won ? "i_gradient_completed" : "i_gradient_failed");
-        Label(c, p.Title, p.Text(won ? 675 : 674), 320, 140, 0.83f, 271, Paper);
+        Label(c, p.Title, won && _champion is { } mate && _shared is { Partner.Shown: true } both ? both.Champion(mate) : p.Text(won ? 675 : 674), 320, 140, 0.83f, 271, Paper);
         if (!race.Storm && won)
         {
             Picture(c, "i_medal_" + MedalImages[_grade], new Rect2(362, 177, 93, 93));
@@ -156,7 +164,7 @@ public partial class TokenGame
             else Label(c, p.Body, Clock(_elapsed), 320, 222, 0.86f, 288, Paper);
         }
         Label(c, p.Body, p.Text(503), 320, 267, 0.81f, 302, Paper);
-        Label(c, p.Body, "Q / X   YES             E / Y   NO", 320, 291, 0.86f, 295, Gold);
+        Label(c, p.Body, Player.Binds.Hint("Q / X   YES             E / Y   NO"), 320, 291, 0.86f, 295, Gold);
     }
 
     private static readonly string[] Places = ["ESU", "THESPOT", "ESAM", "BAXTERBLDG", "LATVERIAN",
@@ -236,7 +244,7 @@ public partial class TokenGame
             int row = 0;
             foreach (string line in times.Split("\\n"))
                 Label(c, p.Body, line, 419, 163+row++*24, 0.9f, 305, Paper);
-            Label(c, p.Body, site == _tracked ? "ENTER   STOP TRACKING" : "ENTER   TRACK RACE", 419, 307, 0.9f, 300, Gold);
+            Label(c, p.Body, Player.Binds.Hint(site == _tracked ? "ENTER   STOP TRACKING" : "ENTER   TRACK RACE"), 419, 307, 0.9f, 300, Gold);
             Label(c, p.Body, $"<   {_page+1} / {_events.Length}   >", 419, 346, 0.81f, 300, Paper);
         }
         else if (!_browseRaces && _gallery.Count != 0)
@@ -259,6 +267,6 @@ public partial class TokenGame
         }
         else Label(c, p.Body, _browseRaces ? "NO AVAILABLE RACES" : "FIND A LANDMARK OR COVER TOKEN",
             419, 205, 0.85f, 310, Paper);
-        Label(c, p.Body, "UP / DOWN   ART OR RACES      LEFT / RIGHT   BROWSE      ESC   BACK", 320, 402, 0.77f, 548, Paper);
+        Label(c, p.Body, Player.Binds.Hint("UP / DOWN   ART OR RACES      LEFT / RIGHT   BROWSE      ESC   BACK"), 320, 402, 0.77f, 548, Paper);
     }
 }

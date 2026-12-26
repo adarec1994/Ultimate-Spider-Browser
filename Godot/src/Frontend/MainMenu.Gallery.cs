@@ -252,7 +252,7 @@ public partial class MainMenu
     private void Title(string name, float scale = 1f)
     {
         if (name != "") Print(name, new Vector2(228, 32), scale, Plain, true, -1, -1, 362f, 36f * scale);
-        Print(_panel.Local("ESC", "ESC") + "  " + _panel.Text(8), new Vector2(320, 430), 0.8f, Plain);
+        Print(SpiderBrowser.Player.Binds.Hint(_panel.Local("ESC", "ESC")) + "  " + _panel.Text(8), new Vector2(320, 430), 0.8f, Plain);
     }
 
     private void DrawGallery()
@@ -272,7 +272,7 @@ public partial class MainMenu
         else if (_figure != null) DrawTextureRect(_preview!.GetTexture(), Stage, false);
         Title(covers ? "" : _choices[_selection], hall.Title == 314 ? 0.7f : 1f);
         Print(_panel.Text(hall.Title), new Vector2(590, 407), 1f, Plain, true, 1, 1, 470f, 28f);
-        if (hall.Title == 313 && open) Print("ENTER  WEAR", new Vector2(383, 380), 0.8f, Lit);
+        if (hall.Title == 313 && open) Print(SpiderBrowser.Player.Binds.Hint("ENTER  WEAR"), new Vector2(383, 380), 0.8f, Lit);
     }
 
     private void DrawArt()
@@ -283,6 +283,6 @@ public partial class MainMenu
         panel.Draw(this, Transform2D.Identity, 0, 0f, shown: name => name is "u_conarb_title_box_01" or "u_conartb_title_box_02");
         panel.Fill(this, "u_conartb_title_box_03", Picture($"u_i_conarta_big_{_selection + 1:00}"));
         Print(_panel.Text(389 + _selection), new Vector2(536, 67), 1f, Plain, false, 1, 0, 250f, 20f);
-        Print("<   " + _panel.Local("ESC", "ESC") + "  " + _panel.Text(8) + "   >", new Vector2(320, 430), 0.8f, Plain);
+        Print("<   " + SpiderBrowser.Player.Binds.Hint(_panel.Local("ESC", "ESC")) + "  " + _panel.Text(8) + "   >", new Vector2(320, 430), 0.8f, Plain);
     }
 }

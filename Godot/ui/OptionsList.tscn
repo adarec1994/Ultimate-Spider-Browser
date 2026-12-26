@@ -36,7 +36,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 125
+offset_bottom = 150
 mouse_filter = 2
 theme_override_constants/separation = 0
 
@@ -59,6 +59,11 @@ Caption = "GRAPHICS"
 layout_mode = 2
 Option = "page:Controls"
 Caption = "CONTROLS"
+
+[node name="Tips" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "tips"
+Caption = "TUTORIALS & INFO"
 
 [node name="Back" parent="Pages/Top" instance=ExtResource("3")]
 layout_mode = 2
@@ -145,7 +150,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 325
+offset_bottom = 450
 mouse_filter = 2
 theme_override_constants/separation = 0
 visible = false
@@ -159,6 +164,26 @@ Caption = "RENDERER"
 layout_mode = 2
 Option = "render_distance"
 Caption = "RENDER DISTANCE"
+
+[node name="ModelCulling" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "model_culling"
+Caption = "MODEL CULLING"
+
+[node name="OcclusionCulling" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "occlusion_culling"
+Caption = "OCCLUSION CULLING"
+
+[node name="DistanceFading" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "distance_fading"
+Caption = "DISTANCE FADING"
+
+[node name="AnimationCulling" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "animation_culling"
+Caption = "ANIMATION CULLING"
 
 [node name="RenderScale" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
@@ -179,6 +204,11 @@ Caption = "MSAA"
 layout_mode = 2
 Option = "ambient_occlusion"
 Caption = "AMBIENT OCCLUSION"
+
+[node name="Reflections" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "reflections"
+Caption = "SCREEN REFLECTIONS"
 
 [node name="Pbr" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
@@ -220,7 +250,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 175
+offset_bottom = 225
 mouse_filter = 2
 theme_override_constants/separation = 0
 visible = false
@@ -251,6 +281,16 @@ Caption = "INVERT CAMERA X"
 layout_mode = 2
 Option = "controls:invert_y"
 Caption = "INVERT CAMERA Y"
+
+[node name="Rumble" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:rumble"
+Caption = "VIBRATION"
+
+[node name="Prompts" parent="Pages/Controls" instance=ExtResource("3")]
+layout_mode = 2
+Option = "controls:prompts"
+Caption = "BUTTON PROMPTS"
 
 [node name="Reset" parent="Pages/Controls" instance=ExtResource("3")]
 layout_mode = 2

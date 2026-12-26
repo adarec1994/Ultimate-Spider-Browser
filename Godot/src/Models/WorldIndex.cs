@@ -16,7 +16,7 @@ internal sealed class WorldIndex
     internal readonly Dictionary<string, PcmReader> Shared = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<uint, (PcmReader Pcm, int Part)> Landmarks = [];
     internal sealed record Look(string District, int Variant);
-    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible, Transform3D Mount, Look? Look), List<Transform3D>> Props = [];
+    internal readonly Dictionary<(PcmReader Pcm, int Part, int Kind, bool Visible, Transform3D Mount, Look? Look, int Reach), List<Transform3D>> Props = [];
     internal readonly record struct Piece(PcmReader Pcm, int Part, Transform3D Pose, Transform3D Mount, bool Visible, Look? Look);
     internal readonly Dictionary<uint, List<Piece>> Named = [];
     internal readonly List<(uint Name, Transform3D Pose, Look? Look)> Marks = [];
@@ -228,12 +228,12 @@ internal sealed class WorldIndex
                         Damage[(name, pose, look)] = new(entity, hp, mod, debris, sound, flags, script, Models.Debris.Burst.Read(data, damage));
                     }
                 }
-                if (record > 0 && BitConverter.ToUInt32(data, record + 16) is var named and not 0)
+                if (record > 0 && kind != 2 && BitConverter.ToUInt32(data, record + 16) is var named and not 0)
                 {
                     if (!Named.TryGetValue(named, out var pieces)) Named[named] = pieces = [];
                     pieces.Add(new Piece(pcm, part, pose, mount, visible, look));
                 }
-                var key = (pcm, part, kind, visible, mount, look);
+                var key = (pcm, part, kind, visible, mount, look, record <= 0 ? 0 : data[record + (kind == 2 ? 16 : 8)] & 0xF);
                 if (!Props.TryGetValue(key, out var instances)) Props[key] = instances = [];
                 instances.Add(pose);
                 Counts[kind]++;

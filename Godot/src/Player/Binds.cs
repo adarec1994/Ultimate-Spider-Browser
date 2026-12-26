@@ -26,8 +26,8 @@ internal readonly record struct Knob(char Kind, int Code)
     {
         Keys => Input.IsPhysicalKeyPressed((Key)Code),
         Mouse => Input.IsMouseButtonPressed((MouseButton)Code),
-        Pad => Input.IsJoyButtonPressed(0, (JoyButton)Code),
-        Trigger => Input.GetJoyAxis(0, (JoyAxis)Code) > 0.5f,
+        Pad => Pads.Pressed((JoyButton)Code) || (JoyButton)Code == JoyButton.LeftShoulder && Binds.Twin && Pads.Pressed(JoyButton.RightShoulder),
+        Trigger => Pads.Pulled((JoyAxis)Code),
         _ => false
     };
 
@@ -38,13 +38,7 @@ internal readonly record struct Knob(char Kind, int Code)
         {
             MouseButton.Left => "LEFT MOUSE", MouseButton.Right => "RIGHT MOUSE", MouseButton.Middle => "MIDDLE MOUSE", MouseButton.Xbutton1 => "MOUSE 4", MouseButton.Xbutton2 => "MOUSE 5", _ => $"MOUSE {Code}"
         },
-        Pad => (JoyButton)Code switch
-        {
-            JoyButton.A => "A", JoyButton.B => "B", JoyButton.X => "X", JoyButton.Y => "Y", JoyButton.Back => "BACK", JoyButton.LeftStick => "L3", JoyButton.RightStick => "R3",
-            JoyButton.LeftShoulder => "LB", JoyButton.RightShoulder => "RB", JoyButton.DpadUp => "D-PAD UP", JoyButton.DpadDown => "D-PAD DOWN", JoyButton.DpadLeft => "D-PAD LEFT", JoyButton.DpadRight => "D-PAD RIGHT",
-            _ => $"BUTTON {Code}"
-        },
-        Trigger => (JoyAxis)Code == JoyAxis.TriggerLeft ? "LT" : "RT",
+        Pad or Trigger => Pads.SignOf(this) is { } sign ? Pads.Draw(sign) : $"BUTTON {Code}",
         _ => "NONE"
     };
 
@@ -87,6 +81,11 @@ internal static class Binds
     internal static bool InvertX { get; private set; }
     internal static bool InvertY { get; private set; }
     internal static int Sensitivity { get; private set; } = 50;
+    internal static bool Rumble { get; private set; } = true;
+    internal static string Prompts { get; private set; } = Kinds[0];
+    private static string[] Kinds => ["AUTO", "PLAYSTATION", "XBOX", "SWITCH"];
+    private static readonly Knob R1 = Knob.Of(JoyButton.RightShoulder);
+    internal static bool Twin => Means(R1) == null;
 
     static Binds()
     {
@@ -99,6 +98,8 @@ internal static class Binds
         InvertX = file.GetValue("camera", "invert_x", false).AsBool();
         InvertY = file.GetValue("camera", "invert_y", false).AsBool();
         Sensitivity = Math.Clamp(file.GetValue("camera", "sensitivity", 50).AsInt32(), 0, 100);
+        Rumble = file.GetValue("pad", "rumble", true).AsBool();
+        Prompts = file.GetValue("pad", "prompts", Kinds[0]).AsString() is var kind && Kinds.Contains(kind) ? kind : Kinds[0];
     }
 
     private static void Save()
@@ -110,12 +111,14 @@ internal static class Binds
         file.SetValue("camera", "invert_x", InvertX);
         file.SetValue("camera", "invert_y", InvertY);
         file.SetValue("camera", "sensitivity", Sensitivity);
+        file.SetValue("pad", "rumble", Rumble);
+        file.SetValue("pad", "prompts", Prompts);
         if (file.Save(FileName) != Error.Ok) GD.PushWarning("Could not save the controls.");
     }
 
     internal static Knob At(Act act, int slot) => Chosen[act][slot];
     internal static string Name(Act act) => Chosen[act][0].There || !Chosen[act][1].There ? Chosen[act][0].Name : Chosen[act][1].Name;
-    internal static bool Usually => !InvertX && !InvertY && Sensitivity == 50 && Chosen.All(c => c.Value.SequenceEqual(Usual[c.Key]));
+    internal static bool Usually => Rumble && Prompts == Kinds[0] && !InvertX && !InvertY && Sensitivity == 50 && Chosen.All(c => c.Value.SequenceEqual(Usual[c.Key]));
 
     internal static void Set(Act act, int slot, Knob knob)
     {
@@ -135,6 +138,21 @@ internal static class Binds
         Save();
     }
 
+    internal static void Shake()
+    {
+        Rumble = !Rumble;
+        Save();
+        if (Rumble) Pads.Shake(0.6f, 0.6f, 0.25f);
+        else Pads.Still();
+    }
+
+    internal static void Prompt(int by)
+    {
+        Prompts = Kinds[Mathf.PosMod(Array.IndexOf(Kinds, Prompts) + by, Kinds.Length)];
+        Save();
+        Pads.Redraw();
+    }
+
     internal static void Hasten(int by)
     {
         Sensitivity = Math.Clamp(Sensitivity + by, 0, 100);
@@ -144,13 +162,13 @@ internal static class Binds
     internal static void Restore()
     {
         foreach (var (act, knobs) in Usual) knobs.CopyTo(Chosen[act], 0);
-        (InvertX, InvertY, Sensitivity) = (false, false, 50);
+        (InvertX, InvertY, Sensitivity, Rumble, Prompts) = (false, false, 50, true, Kinds[0]);
         Save();
     }
 
     internal static Knob? Caught(InputEvent input, bool pad) => input switch
     {
-        InputEventKey { Pressed: true, Echo: false } key when !pad => Code(key) is Key.None or Key.Escape or Key.Meta or Key.F2 or Key.F3 or Key.F4 or Key.Print ? null : Knob.Of(Code(key)),
+        InputEventKey { Pressed: true, Echo: false } key when !pad => Code(key) is Key.None or Key.Escape or Key.Meta or Key.F2 or Key.Print ? null : Knob.Of(Code(key)),
         InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right or MouseButton.Middle or MouseButton.Xbutton1 or MouseButton.Xbutton2 } click when !pad => Knob.Of(click.ButtonIndex),
         InputEventJoypadButton { Pressed: true, ButtonIndex: not (JoyButton.Start or JoyButton.Guide) } button when pad => Knob.Of(button.ButtonIndex),
         InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight, AxisValue: > 0.6f } pull when pad => Knob.Of(pull.Axis),
@@ -177,12 +195,12 @@ internal static class Binds
         {
             InputEventKey key => Knob.Of(Code(key)),
             InputEventMouseButton click => Knob.Of(click.ButtonIndex),
-            InputEventJoypadButton { Device: 0 } button => Knob.Of(button.ButtonIndex),
-            InputEventJoypadMotion { Device: 0, Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } pull => Knob.Of(pull.Axis),
+            InputEventJoypadButton button => Knob.Of(button.ButtonIndex),
+            InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } pull => Knob.Of(pull.Axis),
             _ => default
         };
         if (!knob.There) return input;
-        if (Means(knob) is not { } meant) return IsUsual(knob) ? Nothing : input;
+        if ((knob == R1 && Twin ? Means(Knob.Of(JoyButton.LeftShoulder)) : Means(knob)) is not { } meant) return IsUsual(knob) ? Nothing : input;
         if (meant == knob) return input;
         if (!meant.There) return Nothing;
         ulong id = input.GetInstanceId();
@@ -238,7 +256,49 @@ internal static class Binds
     private static readonly Dictionary<string, Act> Written = Usual.SelectMany(u => u.Value.Take(PadSlot).Where(k => k.There).Select(k => (Name: k.Kind == Knob.Mouse ? k.Name : OS.GetKeycodeString((Key)k.Code).ToUpperInvariant(), u.Key)))
         .ToDictionary(p => p.Name, p => p.Key);
 
-    internal static string Told(string text) => text.Contains('"') ? Regex.Replace(text, "\"([^\"\\\\]+)(\\\\?)\"", found =>
-        Written.TryGetValue(found.Groups[1].Value.Trim().ToUpperInvariant(), out var act) && !Chosen[act].Take(PadSlot).SequenceEqual(Usual[act].Take(PadSlot))
-            ? $"\"{Name(act)}{found.Groups[2].Value}\"" : found.Value) : text;
+    private static readonly Dictionary<string, string> Marks = new()
+    {
+        ["square"] = "Q", ["circle"] = "F", ["triangle"] = "E", ["cross"] = "SPACE", ["l2"] = "LEFT MOUSE", ["r2"] = "RIGHT MOUSE", ["r3"] = "B", ["select"] = "M", ["start"] = "ESC"
+    };
+
+    private static readonly Dictionary<string, Sign[]> Signs = new()
+    {
+        ["ENTER"] = [Sign.Start], ["ESC"] = [Sign.Start], ["W"] = [Sign.LeftStick], ["A"] = [Sign.LeftStick], ["S"] = [Sign.LeftStick], ["D"] = [Sign.LeftStick],
+        ["UP & DOWN"] = [Sign.Up, Sign.Down], ["LEFT MOUSE & RIGHT MOUSE"] = [Sign.L2, Sign.R2]
+    };
+
+    private static readonly (Regex Words, Sign[] Signs, string Key)[] Hints =
+    [
+        (new(@"\bF2 / X\b"), [Sign.West], "F2"), (new(@"\bU / Y\b"), [Sign.North], "U"), (new(@"\bQ / X\b"), [Sign.West], "Q"), (new(@"\bE / Y\b"), [Sign.North], "E"),
+        (new(@"\bENTER( / A)?\b"), [Sign.South], "ENTER"), (new(@"\bESC( / B)?\b"), [Sign.East], "ESC"), (new(@"\bDEL\b"), [Sign.West], "DEL"),
+        (new(@"\bUP / DOWN\b"), [Sign.Up, Sign.Down], "UP / DOWN"), (new(@"\bLEFT / RIGHT\b"), [Sign.Left, Sign.Right], "LEFT / RIGHT")
+    ];
+
+    private static string Drawn(IEnumerable<Sign> signs) => string.Concat(signs.Select(Pads.Draw));
+
+    private static string? OnPad(string key)
+    {
+        if (Signs.TryGetValue(key, out var signs)) return Drawn(signs);
+        return Written.TryGetValue(key, out var act) && At(act, PadSlot) is { There: true } knob ? knob.Name : null;
+    }
+
+    internal static string Hint(string text)
+    {
+        if (text.StartsWith("TYPE", StringComparison.Ordinal)) return text;
+        foreach (var (words, signs, key) in Hints) text = words.Replace(text, Pads.InUse ? Drawn(signs) : key);
+        return text;
+    }
+
+    internal static bool Teaches(string text) => text.Contains('"') && Regex.Matches(text, "\"([^\"\\\\]+)\\\\?\"").Any(m => Written.ContainsKey(m.Groups[1].Value.Trim().ToUpperInvariant()));
+
+    internal static string Told(string text)
+    {
+        if (text.Contains('~')) text = Regex.Replace(text, "~(square|circle|triangle|cross|l2|r2|r3|select|start)", found => $"\"{Marks[found.Groups[1].Value]}\"");
+        return !text.Contains('"') ? text : Regex.Replace(text, "\"([^\"\\\\]+)(\\\\?)\"", found =>
+        {
+            string key = found.Groups[1].Value.Trim().ToUpperInvariant();
+            if (Pads.InUse && OnPad(key) is { } sign) return sign;
+            return Written.TryGetValue(key, out var act) && !Chosen[act].Take(PadSlot).SequenceEqual(Usual[act].Take(PadSlot)) ? $"\"{Name(act)}{found.Groups[2].Value}\"" : found.Value;
+        });
+    }
 }

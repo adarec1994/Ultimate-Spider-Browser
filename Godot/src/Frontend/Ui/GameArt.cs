@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Models;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -88,6 +89,26 @@ internal static class GameArt
             font.SetGlyphUVRect(0, size, code, new Rect2(N(2), N(4), N(12), N(14)));
             font.SetGlyphTextureIdx(0, size, code, code == ' ' ? -1 : 0);
         }
+        Mark(font, size, tall, ascent);
         return font;
+    }
+
+    private static void Mark(FontFile font, Vector2I size, int tall, int ascent)
+    {
+        if (Pads.Picture?.GetImage() is not { } image) return;
+        if (image.IsCompressed()) image.Decompress();
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgba8);
+        font.SetTextureImage(0, size, 1, image);
+        float wide = MathF.Round(tall * 1.16f);
+        for (char sign = Pads.FirstSign; sign < Pads.FirstSign + Pads.Kinds * Pads.Row; ++sign)
+        {
+            if (!Pads.IsSign(sign)) continue;
+            font.SetGlyphAdvance(0, tall, sign, new Vector2(wide, 0));
+            font.SetGlyphOffset(0, size, sign, new Vector2(0, (tall - wide) / 2f - ascent));
+            font.SetGlyphSize(0, size, sign, new Vector2(wide, wide));
+            font.SetGlyphUVRect(0, size, sign, Pads.Part(sign));
+            font.SetGlyphTextureIdx(0, size, sign, 1);
+        }
     }
 }

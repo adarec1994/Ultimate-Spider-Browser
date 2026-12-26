@@ -453,6 +453,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
                     if (walker.Index % 3 == _turn && walker.Mood != Mood.Fed) Stand(walker, false);
                 }
             }
+            _bodies[walker.Index].Rests = _city.Rests(_bodies[walker.Index].Root);
             _bodies[walker.Index].Show(walker);
             Speak(walker);
         }

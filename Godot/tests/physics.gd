@@ -196,8 +196,7 @@ func _run() -> void:
         city.get_node("PauseMenu").free()
     hero = city.get_node("SpiderMan")
     if not hero.visible:
-        _key(KEY_TAB, true)
-        _key(KEY_TAB, false)
+        city.Play()
     await _ticks(5)
     _box(Base + Vector3.DOWN * 0.5, Vector3(60, 1, 60))
     await _ticks(2)

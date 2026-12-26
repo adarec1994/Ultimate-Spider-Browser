@@ -118,7 +118,7 @@ func _run() -> void:
         city.get_node("PauseMenu").free()
     hero = city.get_node("SpiderMan")
     if not hero.visible:
-        _key(KEY_TAB)
+        city.Play()
     _put(STREET)
     await _step(120)
     life.EnableTraffic(false)

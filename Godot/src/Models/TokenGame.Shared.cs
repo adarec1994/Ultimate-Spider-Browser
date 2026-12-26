@@ -61,7 +61,7 @@ public partial class TokenGame
         {
             to.Write((short)(_race?.Id ?? -1));
             to.Write(_race?.Storm == true);
-            to.Write((byte)_gate);
+            to.Write(_champion == null ? (byte)0 : _champion == true ? (byte)2 : (byte)1);
             to.Write(_result);
             to.Write((byte)_grade);
             to.Write(_newBest);
@@ -73,13 +73,16 @@ public partial class TokenGame
         pace.Write(_elapsed);
         pace.Write(_countdown);
         pace.Write(_rivalDistance);
+        pace.Write((byte)_gate);
         frames.Flush();
     }
 
     internal void Receive(BinaryReader from)
     {
         float elapsed = from.ReadSingle(), countdown = from.ReadSingle(), rival = from.ReadSingle();
+        int ahead = from.ReadByte();
         if (_race is not { } race || _result || !float.IsFinite(elapsed + countdown + rival)) return;
+        _mateGate = ahead;
         if (MathF.Abs(elapsed - _elapsed) > 0.3f) _elapsed = elapsed;
         if (MathF.Abs(countdown - _countdown) > 0.3f) _countdown = countdown;
         if (race.Storm && _rival != null && race.RivalSpeed > 0f && rival - _rivalDistance > 2f) AdvanceRival(race, (rival - _rivalDistance) / race.RivalSpeed);
@@ -113,7 +116,7 @@ public partial class TokenGame
         }
         int id = from.ReadInt16();
         bool storm = from.ReadBoolean();
-        int gate = from.ReadByte();
+        byte winner = from.ReadByte();
         bool result = from.ReadBoolean();
         int grade = from.ReadByte();
         bool best = from.ReadBoolean();
@@ -121,7 +124,7 @@ public partial class TokenGame
         var race = id < 0 ? null : (storm ? _storm : _tricks).GetValueOrDefault(id);
         if (race == null)
         {
-            StopRace();
+            if (!Duelling) StopRace();
             return;
         }
         if (_race != race || number != _races)
@@ -130,15 +133,9 @@ public partial class TokenGame
             _races = number;
         }
         (_grade, _newBest) = (grade, best);
-        if (gate != _gate && gate < race.Gates.Length)
-        {
-            Burst(race.Gates[_gate].Center, GateColor(race.Gates[_gate].Kind));
-            if (_checkpoint.Stream != null) _checkpoint.Play();
-            _gate = gate;
-            ShowGate();
-        }
         if (!result || _result) return;
         _result = true;
+        _champion = winner == 0 ? null : winner == 1;
         _hero.RaceLocked = true;
         _hero.ClearInput();
         ClearMarkers();
@@ -159,7 +156,7 @@ public partial class TokenGame
     private void FollowOn(float dt)
     {
         var here = Center;
-        _previous = here;
+        if (_race == null) _previous = here;
         _notice = Math.Max(0f, _notice - dt);
         _angle = (_angle + Mathf.Tau * dt) % Mathf.Tau;
         _near = null;
@@ -171,6 +168,11 @@ public partial class TokenGame
                 if (!site.Pickup && gap <= Touch * Touch && _shared?.Echo == null) _near = site;
             }
         if (_race is not { } race || _result) return;
+        if (Duelling)
+        {
+            RunOn(race, dt);
+            return;
+        }
         if (_countdown > 0f)
         {
             float old = _countdown;
@@ -181,6 +183,7 @@ public partial class TokenGame
         }
         _elapsed += dt;
         if (race.Storm) AdvanceRival(race, dt);
+        RunOn(race, dt);
     }
 
     private (Vector3 Last, Vector3 Here)? MateMoves()

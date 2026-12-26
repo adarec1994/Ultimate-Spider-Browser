@@ -81,9 +81,10 @@ internal sealed partial class PcmShader
             if (layer == 6) {
                     int at = int(UV2.y + 0.5) * 2;
                     vec4 thing = texelFetch(things, ivec2(at & 1023, at >> 10), 0);
-                    vec2 seen = texelFetch(things, ivec2((at + 1) & 1023, (at + 1) >> 10), 0).xy;
+                    vec2 span = texelFetch(things, ivec2((at + 1) & 1023, (at + 1) >> 10), 0).xy;
                     float away = distance(camera, thing.xyz);
-                    hide = thing.w < 0.5 || away < seen.x || away >= seen.y;
+                    shown = 1.0 - (away - span.y) / max(usm_fade, 0.001);
+                    hide = thing.w < 0.5 || away < span.x || shown <= 0.0 || (usm_fade <= 0.0 && away >= span.y);
                 }
                 if (hide) VERTEX
             """.TrimEnd());
@@ -98,6 +99,18 @@ internal sealed partial class PcmShader
         Turn("vec4(lod_color, opacity)", "vec4(tone, opacity * pick.w)");
         if (code.Contains("<= alpha_reference")) Turn("<= alpha_reference", "<= pick.z");
         return _merged[single] = new Shader { Code = code };
+    }
+
+    private readonly Dictionary<Shader, Shader> _fading = [];
+
+    internal Shader Fading(Shader steady)
+    {
+        const string mark = "clouded = 0.0;";
+        if (_fading.TryGetValue(steady, out var shader)) return shader;
+        if (!steady.Code.Contains(mark)) return _fading[steady] = steady;
+        string fade = steady.Code.Contains("ALPHA = result.a;") ? "result.a *= clamp(shown, 0.0, 1.0);"
+            : "if (shown < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= shown) discard;";
+        return _fading[steady] = new Shader { Code = steady.Code.Replace(mark, mark + "\n            " + fade) };
     }
 
     internal void Light(ShaderMaterial material)
@@ -143,8 +156,10 @@ internal sealed partial class PcmShader
         global uniform vec3 usm_turn;
         global uniform vec3 usm_turn_glass;
         global uniform vec3 usm_turn_far;
+        global uniform float usm_fade;
         varying float glass;
         varying float clouded;
+        varying float shown;
         SURFACE_UNIFORMS
 
         float cloud_hash(vec2 p) {
@@ -162,13 +177,15 @@ internal sealed partial class PcmShader
             vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
             float cutoff = 147.0 * lod_scale;
             bool hide = false;
+            shown = 1.0;
             if (layer == 1 || layer == 2) {
                 vec3 origin = (MODEL_MATRIX * vec4(UV2.x, UV.x, UV2.y, 1.0)).xyz;
                 hide = layer == 1 ? (detail == 2 || (detail == 0 && distance(origin.xz, camera.xz) >= cutoff))
                                   : (detail == 1 || (detail == 0 && distance(origin, camera) < cutoff));
             } else if (layer == 3) {
                 float d = detail == 1 ? 0.0 : distance(camera, MODEL_MATRIX[3].xyz);
-                hide = d < lod_range.x || d >= lod_range.y;
+                shown = 1.0 - (d - lod_range.y) / max(usm_fade, 0.001);
+                hide = d < lod_range.x || shown <= 0.0 || (usm_fade <= 0.0 && d >= lod_range.y);
             } else if (layer == 5) {
                 float limit = (camera.y > 50.0 ? 3000.0 : 1700.0) * sqrt(lod_scale);
                 hide = detail == 0 && (distance(camera.xz, MODEL_MATRIX[3].xz) <= cutoff ||

@@ -46,10 +46,7 @@ func _run() -> void:
     if city.has_node("PauseMenu"):
         city.get_node("PauseMenu").free()
     hero.position = Vector3(-110, 1.2, 480)
-    var press := InputEventKey.new()
-    press.physical_keycode = KEY_TAB
-    press.pressed = true
-    root.push_input(press)
+    city.Play()
     for i in 120:
         await physics_frame
     for place in FLOORS:

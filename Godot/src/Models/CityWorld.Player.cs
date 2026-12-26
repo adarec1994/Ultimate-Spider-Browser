@@ -88,6 +88,8 @@ public partial class CityWorld
         if (_playing) _hero?.CaptureMouse();
     }
 
+    public void Play() => SetPlayerMode(true);
+
     private void SetPlayerMode(bool enabled)
     {
         if (_hero == null) return;
@@ -174,7 +176,7 @@ public partial class CityWorld
         previous.QueueFree();
         _hero = next;
         next.Frozen = previous.Frozen;
-        if (Story != null) next.Swing.SpeedLevel = _swingLevel;
+        if (Story != null || Visiting && _might != null) next.Swing.SpeedLevel = _swingLevel;
         Tokens?.Bind(next);
         if (_playing || !scripted) SetPlayerMode(true);
         SetCityVolume(_musicGain, _effectsGain);
@@ -188,11 +190,5 @@ public partial class CityWorld
         if (Engine.IsEditorHint() || !Loaded || _hero == null || GetTree().Paused) return;
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F2 } && SwitchHero())
             GetViewport().SetInputAsHandled();
-        else if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Tab })
-        {
-            SetPlayerMode(!_playing);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (StartTrouble(input)) GetViewport().SetInputAsHandled();
     }
 }

@@ -10,8 +10,6 @@ public partial class CityWorld
     private readonly Node3D[] _domes = new Node3D[4];
     private GameAssets? _cityAssets;
     private PcmReader? _ocean;
-    private Label? _weatherLabel;
-    private double _noticeTime;
     private int _textureFrame = -1;
 
     public enum RainMode { FollowSky, On, Off }
@@ -21,6 +19,7 @@ public partial class CityWorld
     public override void _PhysicsProcess(double delta)
     {
         if (!Loaded || _cityAssets == null) return;
+        if (_playing) AdvanceAid((float)delta);
         if (!IsRaining)
         {
             if (_rain != null) _rain.Visible = false;
@@ -96,35 +95,5 @@ public partial class CityWorld
             materials.AdvanceTimeOfDay(frame);
             _textureFrame = frame;
         }
-        if (_weatherLabel != null && (_noticeTime -= delta) <= 0)
-        {
-            _weatherLabel.QueueFree();
-            _weatherLabel = null;
-        }
-    }
-
-    public override void _UnhandledKeyInput(InputEvent @event)
-    {
-        if (Engine.IsEditorHint() || Player.Binds.Keys(@event) is not InputEventKey { Pressed: true, Echo: false } key ||
-            key.CtrlPressed || key.AltPressed || key.MetaPressed) return;
-        var code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
-        if (code == Key.R)
-            Rain = IsRaining ? RainMode.Off : RainMode.On;
-        else
-        {
-            int index = (int)code - (int)Key.Key1;
-            if (index < 0 || index >= Times.Length) return;
-            Sky = Times[index];
-            Rain = RainMode.FollowSky;
-        }
-        GetViewport().SetInputAsHandled();
-        if (_weatherLabel == null)
-        {
-            _weatherLabel = new Label { Position = new Vector2(24, 20), MouseFilter = Control.MouseFilterEnum.Ignore };
-            _weatherLabel.AddThemeConstantOverride("outline_size", 5);
-            AddChild(_weatherLabel);
-        }
-        _weatherLabel.Text = code == Key.R ? (IsRaining ? "Rain on" : "Rain off") : Sky.ToString();
-        _noticeTime = 1.5;
     }
 }

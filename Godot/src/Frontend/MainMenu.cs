@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Frontend.Ui;
 using SpiderBrowser.Models;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -57,6 +58,9 @@ public partial class MainMenu : Control
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;
         FindPages();
+        Pads.Watch(GetWindow());
+        Pads.Changed += Prompted;
+        Pads.Lost += Unplugged;
         _display = new DisplayOptions(GetWindow());
         _graphics = new GraphicsOptions(GetWindow());
         _counter.Visible = _display.ShowFps;
@@ -193,6 +197,8 @@ public partial class MainMenu : Control
 
     public override void _ExitTree()
     {
+        Pads.Changed -= Prompted;
+        Pads.Lost -= Unplugged;
         _duo?.Dispose();
         _duo = null;
         ReleasePausedFrame();
@@ -225,6 +231,7 @@ public partial class MainMenu : Control
             if (_city?.Tokens?.ShowingHud == true || _drewTokenHud) QueueRedraw();
             return;
         }
+        if (_screen != Screen.Loading && _catching.Length == 0 && !ChatBox.Writes && Pads.Repeat((float)delta) is { } way) Read(new InputEventAction { Action = way, Pressed = true });
         _age += (float)delta;
         TurnFigure((float)delta);
         if (_inPause) _city?.Hud?.Wind((float)delta, _screen == Screen.Message);
@@ -354,6 +361,8 @@ public partial class MainMenu : Control
         if (!fresh && _city?.Hud is { Holding: true } hud) hud.HoldOn();
         else SpiderBrowser.Story.Mixer.GoOn(GetTree());
     }
+
+    private static int Shoulder(InputEvent e) => e is InputEventJoypadButton { Pressed: true } button ? button.ButtonIndex switch { JoyButton.LeftShoulder => -1, JoyButton.RightShoulder => 1, _ => 0 } : 0;
 
     private void PauseCity()
     {
@@ -564,7 +573,19 @@ public partial class MainMenu : Control
         }
     }
 
-    public override void _Input(InputEvent e)
+    public override void _Input(InputEvent e) => Read(e);
+
+    private void Prompted()
+    {
+        if (_screen is not Screen.Loading && _panel != null) Refresh();
+    }
+
+    private void Unplugged()
+    {
+        if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Story?.MayPause != false) PauseCity();
+    }
+
+    private void Read(InputEvent e)
     {
         if (ChatBox.Writes) return;
         if (_screen == Screen.Loading)
@@ -577,13 +598,13 @@ public partial class MainMenu : Control
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (e is InputEventKey { Echo: true }) return;
+        if (e is InputEventKey { Echo: true } || e is InputEventJoypadMotion && Pads.Stale) return;
         if (_screen == Screen.Message && _selection < _messages.Length && _city?.Hud?.Winds(e, _messages[_selection].Text) == true)
         {
             GetViewport().SetInputAsHandled();
             return;
         }
-        bool back = e.IsActionPressed("ui_cancel") || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B };
+        bool back = e.IsActionPressed("ui_cancel") || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Y or JoyButton.Back };
         if (_screen == Screen.City)
         {
             if (_city?.Story?.Skip(e) == true)
@@ -613,8 +634,8 @@ public partial class MainMenu : Control
         else if (_screen == Screen.Collection)
         {
             if (back || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) Back();
-            else if (e.IsActionPressed("ui_left")) _city?.Tokens?.Browse(-1);
-            else if (e.IsActionPressed("ui_right")) _city?.Tokens?.Browse(1);
+            else if (e.IsActionPressed("ui_left") || Shoulder(e) < 0) _city?.Tokens?.Browse(-1);
+            else if (e.IsActionPressed("ui_right") || Shoulder(e) > 0) _city?.Tokens?.Browse(1);
             else if (e.IsActionPressed("ui_up") || e.IsActionPressed("ui_down")) _city?.Tokens?.SwitchPage();
             else if (e.IsActionPressed("ui_accept") && _city?.Tokens?.Track() == true) PlayCity(false);
             else return;
@@ -646,8 +667,8 @@ public partial class MainMenu : Control
         else if (e.IsActionPressed("ui_accept") || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start or JoyButton.A }) Accept();
         else if (e.IsActionPressed("ui_down")) Move(1);
         else if (e.IsActionPressed("ui_up")) Move(-1);
-        else if (e.IsActionPressed("ui_left")) Adjust(-1);
-        else if (e.IsActionPressed("ui_right")) Adjust(1);
+        else if (e.IsActionPressed("ui_left") || Shoulder(e) < 0) Adjust(-1);
+        else if (e.IsActionPressed("ui_right") || Shoulder(e) > 0) Adjust(1);
         else return;
         GetViewport().SetInputAsHandled();
     }

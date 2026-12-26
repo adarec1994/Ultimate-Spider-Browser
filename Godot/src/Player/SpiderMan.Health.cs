@@ -68,7 +68,7 @@ public partial class SpiderMan
 
     internal bool Suffer(in Blow blow, Vector3 momentum = default, PhysicsBody3D? off = null)
     {
-        if (Down || RaceLocked || Health.Gone) return false;
+        if (Down || RaceLocked || Health.Gone || _safe > 0f) return false;
         if (Afar is { } far) return far.Struck?.Invoke(blow, momentum) == true;
         if (Avoids(blow) || Catches(blow, true)) return false;
         bool felt = blow.Count != 0 && _felt == blow.Count;
@@ -78,7 +78,7 @@ public partial class SpiderMan
         if (damage > 0f)
         {
             float strength = MathF.Min(1f, damage / 20f + 0.5f);
-            Input.StartJoyVibration(0, strength, strength, MathF.Min(1f, damage / 20f + 0.1f));
+            Pads.Shake(strength, strength, MathF.Min(1f, damage / 20f + 0.1f));
             EmitSignal(SignalName.Hurt, damage);
         }
         if (!felt) Gives(blow, off);
@@ -103,7 +103,7 @@ public partial class SpiderMan
 
     internal bool Expects(in Blow blow, float soon)
     {
-        if (Afar != null || soon > Committed || Down || RaceLocked || Health.Gone || _felt == blow.Count) return false;
+        if (Afar != null || soon > Committed || Down || RaceLocked || Health.Gone || _safe > 0f || _felt == blow.Count) return false;
         if (Avoids(blow)) return true;
         if (Gives(blow)) _felt = blow.Count;
         return false;
@@ -444,6 +444,7 @@ public partial class SpiderMan
     private bool PlightStep(float dt)
     {
         _sinceBlow += dt;
+        _safe -= dt;
         if (_plight == Plight.None) return false;
         JumpBuffer = 0f;
         Controls.Zip = Controls.Pending = Controls.ThrowWeb = false;
@@ -481,7 +482,7 @@ public partial class SpiderMan
     {
         if (drop < SafeDrop) return;
         Suffer(new Blow(drop - SafeDrop, Harm.Plain, Vector3.Zero));
-        if (drop >= HardDrop) Input.StartJoyVibration(0, 1f, 1f, 0.5f);
+        if (drop >= HardDrop) Pads.Shake(1f, 1f, 0.5f);
     }
 
     private bool Dazed => _lastHarm == Harm.Blast && _sinceBlow < 4f;

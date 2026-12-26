@@ -9,7 +9,7 @@ using System.Text;
 
 namespace SpiderBrowser.Frontend;
 
-internal sealed class HudPanel
+internal sealed partial class HudPanel
 {
     private readonly record struct Key(float Time, Vector2 At, Vector2 Scale, float Alpha);
 
