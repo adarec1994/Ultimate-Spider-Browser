@@ -307,7 +307,7 @@ public partial class Story
             _boxLook = 0;
             return;
         }
-        if (!choice && !result && _boxLook is not (Failed or Completed) && !Frontend.Tips.Boxes)
+        if (!choice && (Opening || !result && _boxLook is not (Failed or Completed) && !Frontend.Tips.Boxes))
         {
             hud.Insist(1f);
             thread.Memory = 2;

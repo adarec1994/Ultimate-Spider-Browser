@@ -336,7 +336,8 @@ public partial class MainMenu : Control
             _world = new SubViewport { Name = "Game", HandleInputLocally = false, AudioListenerEnable3D = true };
             _session.AddChild(_world);
             _city = GD.Load<PackedScene>("res://NYC.tscn").Instantiate<CityWorld>();
-            _city.StoryMode = _visiting ? _tells : StoryWanted && !_freeRoam;
+            _city.StoryMode = _visiting ? _tells : StoryWanted;
+            _city.FreeRoam = _freeRoam && !_visiting;
             _city.FreshTokens = fresh;
             if (_visiting) (_city.StartAs, _city.Visiting) = (Player.HeroRole.Gwen.Name, true);
             _city.Resume = _begin;
@@ -369,6 +370,7 @@ public partial class MainMenu : Control
         Input.MouseMode = Input.MouseModeEnum.Visible;
         if (_display.ShowFps && _city?.GetViewport().GetCamera3D() is { } eye) _city.Census(eye);
         _inPause = true;
+        _city?.Story?.KeepRoam();
         SpiderBrowser.Story.Mixer.Stand(GetTree(), true);
         if (_city?.Hud is { } hud) hud.Covered = true;
         if (_session != null) _session.ProcessMode = ProcessModeEnum.Disabled;
@@ -508,7 +510,7 @@ public partial class MainMenu : Control
                     case Entry.Continue: PlayCity(false); break;
                     case Entry.NewGame when StoryWanted && _city != null && !_freeRoam: Question(Ask.NewGame, true); break;
                     case Entry.NewGame: Begin(null); break;
-                    case Entry.FreeRoam when _city?.Story != null: Question(Ask.FreeRoam, true); break;
+                    case Entry.FreeRoam when _city?.Story != null && !_freeRoam: Question(Ask.FreeRoam, true); break;
                     case Entry.FreeRoam: Roam(); break;
                     case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
                     case Entry.Credits: Enter(Screen.Credits); break;

@@ -98,6 +98,7 @@ public partial class MainMenu
                 switch (Chosen)
                 {
                     case Row.Goals: Enter(Screen.Goals); break;
+                    case Row.Save when story.Roams: Question(Ask.Told, false, _panel.Text(story.KeepRoam() ? 20 : 25)); break;
                     case Row.Save: Enter(Screen.Save); break;
                     case Row.Load: Enter(Screen.Load); break;
                     case Row.Options: OpenOptions(); break;
@@ -169,7 +170,7 @@ public partial class MainMenu
         Sound("FE_MM_ACCEPT");
         if (ask == Ask.Told)
         {
-            if (_inPause) Enter(Screen.Pause, Math.Max(0, Array.IndexOf(_rows, _screen == Screen.Save ? Row.Save : Row.Load)));
+            if (_inPause) Enter(Screen.Pause, Math.Max(0, Array.IndexOf(_rows, _screen == Screen.Load ? Row.Load : Row.Save)));
             else Enter(Screen.Menu, At(Entry.Load));
             return;
         }

@@ -69,6 +69,7 @@ public partial class Story : Node3D
         story.Lead = story._hero;
         story._hoods = Neighborhoods.Load(assets);
         story._missions = new Missions(story);
+        story._missions.Ended += _ => story.KeepRoam();
         story.AddWorld();
         story.AddThings();
         story.AddTexts();
@@ -375,6 +376,7 @@ public partial class Story : Node3D
 
     public override void _ExitTree()
     {
+        KeepRoam();
         Playing = false;
         Mixer.Reset();
     }

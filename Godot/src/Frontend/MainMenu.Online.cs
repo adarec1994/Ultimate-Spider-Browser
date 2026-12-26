@@ -76,7 +76,7 @@ public partial class MainMenu
         if (_duo == null) return;
         _duo.Party.Browse(Online && OnlineNow is OnlineState.Alone or OnlineState.Joining);
         bool inside = _city is { Loaded: true } && (_screen == Screen.City || _inPause);
-        if (_duo.Hosting && _city is { Loaded: true } city) _duo.Party.Describe(city.Story != null ? "STORY" : "FREE ROAM", city.HeroTitle(city.HeroName));
+        if (_duo.Hosting && _city is { Loaded: true } city) _duo.Party.Describe(city.Story is { Roams: false } ? "STORY" : "FREE ROAM", city.HeroTitle(city.HeroName));
         else if (_duo.Hosting && _city == null) _duo.Party.Describe(StoryWanted ? "STORY" : "FREE ROAM", "IN THE MENU");
         _duo.Update(_city, inside, _screen == Screen.City, dt);
         bool online = OnlineNow is OnlineState.Hosting or OnlineState.Joined;
@@ -238,7 +238,7 @@ public partial class MainMenu
     }
 
     private bool _tells;
-    private bool HostTells => _duo?.Party.Game?.Campaign == "STORY" || _city?.WantsTale == true;
+    private bool HostTells => _duo?.Party.Game?.Campaign is "STORY" or "FREE ROAM" || _city?.WantsTale == true;
 
     private void Visit()
     {

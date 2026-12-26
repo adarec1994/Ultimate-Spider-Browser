@@ -52,6 +52,7 @@ public partial class TokenGame : Node3D
 
     internal int IndexOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Id ?? -1;
     internal Vector3? PlaceOf(int type, int course) => _sites.FirstOrDefault(s => s.Type == type && s.Course == course)?.Position;
+    internal IEnumerable<(int Id, int Type)> Kept => _sites.Where(s => s.Pickup && _found.Contains(s.Id)).Select(s => (s.Id, s.Type));
     internal int TotalOf(int type) => _sites.Count(s => s.Type == type);
     private bool Has(TokenSite site) => Script != null ? Script.Var("gv_token_collected", site.Id) != 0f : _found.Contains(site.Id);
 

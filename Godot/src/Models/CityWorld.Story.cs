@@ -9,6 +9,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool StoryMode { get; set; }
+    [Export] public bool FreeRoam { get; set; }
     public Story.Story? Story { get; private set; }
     internal Story.Story? Echo { get; private set; }
     internal Story.Story? Tale => Story ?? Echo;
@@ -49,7 +50,8 @@ public partial class CityWorld
         AddChild(Story);
         _layers.Add(Story);
         if (Tokens != null) Tokens.Script = Story;
-        Story.Begin(Resume);
+        Story.Roams = FreeRoam;
+        Story.Begin(Resume ?? (FreeRoam ? SpiderBrowser.Story.SavedGame.Load(SpiderBrowser.Story.SavedGame.Roam) : null));
         Resume = null;
         Tokens?.Bind(_hero);
     }
@@ -58,6 +60,8 @@ public partial class CityWorld
     {
         if (Story == null || _hero == null) return;
         bool playing = Story.Playing;
+        Story.KeepRoam();
+        Story.Roams = FreeRoam = false;
         Story.SetPlaying(false);
         _spiderSuit = HeroCostume.Default(false);
         _venomSuit = HeroCostume.Default(true);

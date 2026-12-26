@@ -27,7 +27,7 @@ public partial class Story
     private bool _venomStays;
     private string? _picked;
 
-    internal bool Owns(HeroCostume suit) => suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
+    internal bool Owns(HeroCostume suit) => Roams || suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
 
     internal bool Choose(bool venom, string pack)
     {
@@ -157,6 +157,8 @@ public partial class Story
             foreach (var (name, value) in saved.Facts) _facts[name] = value;
             Played = saved.Played;
         }
+        else if (Roams) OpenTheCity();
+        _opened = Played;
         _missions.Clear();
         _city.SwingLevel = (int)Fact("SWING_SPEED");
         if (Playing) Wake();
@@ -198,7 +200,7 @@ public partial class Story
 
 public sealed class SavedGame
 {
-    public const int Slots = 3;
+    public const int Slots = 3, Roam = Slots;
     public Dictionary<string, int[]> Cells { get; } = [];
     public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
     public long When;
@@ -206,7 +208,7 @@ public sealed class SavedGame
     public int Chapter;
     public bool Finished;
 
-    private static string PathOf(int slot) => $"user://saves/Save{slot}.cfg";
+    private static string PathOf(int slot) => slot == Roam ? "user://saves/FreeRoam.cfg" : $"user://saves/Save{slot}.cfg";
     public static bool Exists(int slot) => FileAccess.FileExists(PathOf(slot));
     public static ulong Changed(int slot) => FileAccess.GetModifiedTime(PathOf(slot));
 
