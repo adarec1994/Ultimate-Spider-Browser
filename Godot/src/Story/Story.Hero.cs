@@ -24,7 +24,8 @@ public partial class Story
     internal bool MayAbort => _missions.Active && !Pastime && !Lesson;
     public bool CanSwitch => _arena != null && !_missions.Loading && Hud?.Asking != true && (Finished || _city.Unlocked && (!_missions.Active || Pastime));
 
-    private bool _venomStays;
+    private bool _venomStays, _stays;
+    internal bool Stays => _stays && Opening;
     private string? _picked;
 
     internal bool Owns(HeroCostume suit) => Roams || suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
@@ -140,15 +141,16 @@ public partial class Story
         }
         foreach (var (name, value) in _facts) game.Facts[name] = value;
         Keeps(game);
+        game.Growth = Evolution.Mine.Give();
         return game;
     }
 
-    internal void Begin(SavedGame? saved)
+    internal void Begin(SavedGame? saved, bool stays = false)
     {
         Stop();
         if (_assets.TryGet("game://packs/pc/GAME.PCPACK", out var game)) First(game);
         _facts.Clear();
-        (_venomStays, _picked) = (false, null);
+        (_venomStays, _picked, _stays) = (stays && _city.IsVenom, null, stays);
         Played = 0.0;
         if (saved != null)
         {
@@ -158,6 +160,7 @@ public partial class Story
             foreach (var (name, value) in saved.Facts) _facts[name] = value;
             Played = saved.Played;
         }
+        Evolution.Mine.Take(saved?.Growth ?? (saved == null && !Roams || _city.RoamSlot == SavedGame.Party && Roams ? [] : Evolution.Old()), Changed);
         if (Roams) OpenTheCity();
         (_opened, _unkept) = (Played, -1f);
         _missions.Clear();
@@ -183,6 +186,7 @@ public partial class Story
         _boards.Clear();
         _hero.Player?.Shoulder(false);
         _shortcuts.Clear();
+        if (IsInstanceValid(_played)) _played!.Hurt -= HeroHurt;
         (_arena, _person, _played) = (null, null, null);
         SpiderMan.Deaf = false;
         if (_hero.Player is { } hero) (hero.Frozen, hero.FixedView, hero.LooksAround) = (false, null, true);
@@ -202,15 +206,16 @@ public partial class Story
 
 public sealed class SavedGame
 {
-    public const int Slots = 3, Roam = Slots;
+    public const int Slots = 3, Roam = Slots, Party = Slots + 1;
     public Dictionary<string, int[]> Cells { get; } = [];
     public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<string, int>? Growth;
     public long When;
     public double Played;
     public int Chapter;
     public bool Finished;
 
-    private static string PathOf(int slot) => slot == Roam ? "user://saves/FreeRoam.cfg" : $"user://saves/Save{slot}.cfg";
+    private static string PathOf(int slot) => slot switch { Roam => "user://saves/FreeRoam.cfg", Party => "user://saves/Multiplayer.cfg", _ => $"user://saves/Save{slot}.cfg" };
     public static bool Exists(int slot) => FileAccess.FileExists(PathOf(slot));
     public static ulong Changed(int slot) => FileAccess.GetModifiedTime(PathOf(slot));
 
@@ -226,6 +231,7 @@ public sealed class SavedGame
         foreach (string name in file.GetSectionKeys("variables")) game.Cells[name] = file.GetValue("variables", name).AsInt32Array();
         if (file.HasSection("facts"))
             foreach (string name in file.GetSectionKeys("facts")) game.Facts[name] = file.GetValue("facts", name).AsSingle();
+        if (file.HasSection("agent_venom")) game.Growth = file.GetSectionKeys("agent_venom").ToDictionary(k => k, k => file.GetValue("agent_venom", k, 0).AsInt32());
         return game;
     }
 
@@ -238,6 +244,7 @@ public sealed class SavedGame
         file.SetValue("game", "finished", Finished);
         foreach (var (name, cells) in Cells) file.SetValue("variables", name, cells);
         foreach (var (name, value) in Facts) file.SetValue("facts", name, value);
+        foreach (var (name, value) in Growth ?? []) file.SetValue("agent_venom", name, value);
         DirAccess.MakeDirRecursiveAbsolute("user://saves");
         string path = PathOf(slot);
         if (file.Save(path + ".new") != Error.Ok) return false;

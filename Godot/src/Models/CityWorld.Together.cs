@@ -37,6 +37,7 @@ public partial class CityWorld
         if (_hero == null || Story != null) return false;
         if (Tokens?.Racing == true) RaceInput("cancel");
         Visiting = true;
+        Tokens?.Forget();
         _webhead = role;
         return Role == role ? Dress(Worn(role)) : SwitchHero(role, false);
     }

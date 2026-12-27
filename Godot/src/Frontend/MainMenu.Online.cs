@@ -117,13 +117,14 @@ public partial class MainMenu
                 "online:none" => alone && listings.Length == 0,
                 "online:id" or "online:players" => paired,
                 "online:play" => state == OnlineState.Hosting && !_inPause,
-                "online:new" => state == OnlineState.Hosting && !_inPause && StoryWanted && (Newest >= 0 || _city?.Story != null),
+                "online:roam" => state == OnlineState.Hosting && !_inPause && !Storyless,
+                "online:new" => state == OnlineState.Hosting && !_inPause && !Storyless && HasStory,
                 "online:stop" => !alone,
                 var key when key.StartsWith("server:") => int.Parse(key[7..]) < listings.Length,
                 _ => true
             };
             if (row.Option.StartsWith("server:") && row.Visible) row.Caption = listings[int.Parse(row.Option[7..])].Game.Title.ToUpperInvariant();
-            if (row.Option == "online:play") row.Caption = _city == null && StoryWanted ? Newest >= 0 ? "CONTINUE STORY" : "START STORY" : "START PLAYING";
+            if (row.Option == "online:play") row.Caption = Storyless ? "START PLAYING" : HasStory ? "CONTINUE STORY" : "START STORY";
             if (row.Option == "online:stop") row.Caption = state switch { OnlineState.Hosting => "STOP HOSTING", OnlineState.Joining => "CANCEL", _ => "LEAVE GAME" };
         }
     }
@@ -156,10 +157,12 @@ public partial class MainMenu
             "online:audience" => _audience == 2 ? "LEFT / RIGHT TO ADJUST" : "WHOEVER JOINS OR FINDS YOUR GAME CAN SEE YOUR IP ADDRESS",
             "online:id" => Copied ? "NOW PASTE IT TO YOUR FRIENDS" : "CLICK TO COPY THE ID FOR YOUR FRIENDS",
             "online:name" => "WHAT THE OTHER PLAYERS SEE YOU AS",
+            "online:host" when _inPause && _city?.Story is { Roams: true } && _city.RoamSlot == SavedGame.Roam => "MULTIPLAYER FREE ROAM HAS ITS OWN SAVE. YOURS IS KEPT AS IT IS",
+            "online:roam" => "THE OPEN CITY WITH YOUR FRIENDS. IT HAS A SAVE OF ITS OWN",
             "online:host" => "UP TO THREE PLAYERS. YOU ARE SPIDER-MAN, YOUR FRIENDS ARE GWEN AND MILES",
             "online:part" => "WHO YOU PLAY IN A FRIEND'S GAME. IF TAKEN, YOU GET THE OTHER ONE",
             "online:new" => "PLAY THE STORY TOGETHER FROM THE BEGINNING",
-            "online:play" when _city == null && Newest >= 0 => "PLAY ON TOGETHER FROM YOUR NEWEST SAVE",
+            "online:play" when !Unsaved && Newest >= 0 => "PLAY ON TOGETHER FROM YOUR NEWEST SAVE",
             "online:play" => "FRIENDS CAN JOIN AT ANY TIME",
             var key when ServerAt(key) is { } server => server.Game.Players >= server.Game.Most ? "THIS GAME IS FULL" : $"{server.Game.Host}   {server.Game.Campaign}   {server.Game.Area}",
             _ => OnlineNow switch
@@ -198,7 +201,9 @@ public partial class MainMenu
                 _copied = Time.GetTicksMsec() + 1500;
                 break;
             case "online:play": PlayHosted(); break;
-            case "online:new" when _city != null && !_freeRoam: Question(Ask.NewGame, true); return;
+            case "online:roam" when StoryRuns && !_city!.Story!.MaySave: Question(Ask.FreeRoam, true, "THE STORY CANNOT BE KEPT AT THIS POINT.\nGO TO FREE ROAM ANYWAY?"); return;
+            case "online:roam": Roam(); return;
+            case "online:new" when Unsaved: Question(Ask.NewGame, true); return;
             case "online:new": Begin(null); return;
             case "online:stop":
                 bool visiting = OnlineNow == OnlineState.Joined;
@@ -218,19 +223,18 @@ public partial class MainMenu
     {
         _duo!.Party.PlayerName = _playerName;
         _duo.Host($"{_playerName}'S GAME", (Seen)_audience);
-        if (_city is { Loaded: true } city) city.DefaultToSpidey(StoryBeaten);
+        if (_city is { Loaded: true } city)
+        {
+            city.DefaultToSpidey(StoryBeaten);
+            if (_duo.Hosting && city is { Story.Roams: true, RoamSlot: SavedGame.Roam }) city.Restart(SavedGame.Load(SavedGame.Party), true, SavedGame.Party, true);
+        }
         _onlineTurned = true;
     }
 
     private void PlayHosted()
     {
-        if (_city == null && StoryWanted)
-        {
-            Begin(Newest is >= 0 and var newest ? SavedGame.Load(newest) : null);
-            return;
-        }
-        if (_city == null) Begin(null);
-        else PlayCity(false);
+        if (_city == null && Storyless || !Storyless && !HasStory) Begin(null);
+        else Continue();
     }
 
     private void Join(Action join)

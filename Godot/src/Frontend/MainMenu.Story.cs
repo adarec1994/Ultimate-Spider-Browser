@@ -12,7 +12,7 @@ public partial class MainMenu
     private enum Row { Goals, Save, Load, Options, Messages, Unlockables, Credits, Leave, Switch, Online, Resume }
     private enum Ask { None, LeaveMission, SeeUnlockables, Overwrite, LoadOver, NewGame, FreeRoam, Told, Join, Notice }
     private enum Entry { Continue, NewGame, FreeRoam, Load, Online, Credits, Options, Quit }
-    private readonly Entry[] _entries = [.. Enum.GetValues<Entry>().Where(e => e != Entry.FreeRoam || OS.HasFeature("editor"))];
+    private readonly Entry[] _entries = [.. Enum.GetValues<Entry>().Where(e => e != Entry.FreeRoam || StoryWanted)];
     private int At(Entry entry) => Array.IndexOf(_entries, entry);
 
     internal static readonly Color Plain = Color.Color8(200, 200, 200), Idle = Color.Color8(200, 114, 56), Lit = Color.Color8(230, 208, 63), Shut = Color.Color8(128, 128, 128);
@@ -22,12 +22,18 @@ public partial class MainMenu
     private bool _asked;
     private string _told = "";
     private (string Title, string Text)[] _messages = [];
-    private SavedGame? _begin;
+    private SavedGame? _begin, _shelf;
     private SavedGame?[] _slots = [];
 
     private Story.Story? Tale => _city?.Story;
     private static int Newest => Enumerable.Range(0, SavedGame.Slots).Where(SavedGame.Exists).OrderByDescending(SavedGame.Changed).FirstOrDefault(-1);
     private static bool StoryWanted => !OS.GetCmdlineUserArgs().Contains("--free-roam");
+
+    private bool Storyless => !StoryWanted || _directCity && _city?.Story == null;
+    private bool StoryRuns => !Storyless && !_visiting && !_freeRoam && _city?.Story is { Roams: false };
+    private bool Unsaved => StoryRuns || _shelf != null;
+    private bool HasStory => Unsaved || Newest >= 0;
+    private int RoamSlot => _duo?.Hosting == true ? SavedGame.Party : SavedGame.Roam;
 
     private Row Chosen => _screen == Screen.Pause && _selection >= 0 && _selection < _rows.Length ? _rows[_selection] : Row.Resume;
     private string ResumeText => _panel.Local("RESUME", _panel.Text(3));
@@ -133,7 +139,7 @@ public partial class MainMenu
             case Screen.Load:
                 if (_slots.Length == 0 || _slots[_selection] == null) return true;
                 Sound("FE_MM_ACCEPT");
-                if (Tale is not { Roams: true } && (_inPause || _session != null)) Question(Ask.LoadOver, true);
+                if (Unsaved) Question(Ask.LoadOver, true);
                 else Begin(_slots[_selection]);
                 return true;
         }
@@ -204,8 +210,13 @@ public partial class MainMenu
 
     private void Roam()
     {
-        if (!_freeRoam && _city is { Loaded: true, Story: not null } city && !_graphics.DistanceWaits) city.Restart(SavedGame.Load(SavedGame.Roam), true);
-        else if (!_freeRoam && _session != null)
+        if (_city is { Loaded: true, Story: { } story } city && !(_freeRoam && city.RoamSlot == RoamSlot))
+        {
+            if (StoryRuns && story.MaySave) _shelf = story.Keep();
+            if (!_graphics.DistanceWaits || _directCity) city.Restart(SavedGame.Load(RoamSlot), true, RoamSlot);
+            else DropSession();
+        }
+        else if (!_freeRoam && _session != null && !Storyless)
         {
             _session.QueueFree();
             (_session, _world, _city) = (null, null, null);
@@ -214,9 +225,15 @@ public partial class MainMenu
         PlayCity(false);
     }
 
+    private void Continue()
+    {
+        if (Storyless || StoryRuns) PlayCity(false);
+        else if ((_shelf ?? (Newest is >= 0 and var newest ? SavedGame.Load(newest) : null)) is { } saved) Begin(saved);
+    }
+
     private void Begin(SavedGame? saved)
     {
-        _freeRoam = false;
+        (_freeRoam, _shelf) = (false, null);
         if (_city is { Loaded: true, Story: not null } && !_graphics.DistanceWaits)
         {
             _city.Restart(saved);

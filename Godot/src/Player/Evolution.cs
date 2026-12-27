@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace SpiderBrowser.Player;
@@ -46,7 +47,8 @@ internal sealed class Evolution
     ];
 
     private static Evolution? s_mine;
-    internal static Evolution Mine => s_mine ??= Load();
+    internal static Evolution Mine => s_mine ??= new Evolution().Fill(Old());
+    private Action? _keeper;
 
     private readonly int[] _levels = new int[Traits.Length];
     private float _unkept = -1f;
@@ -88,20 +90,48 @@ internal sealed class Evolution
     internal void Keep()
     {
         _unkept = -1f;
+        if (_keeper != null)
+        {
+            _keeper();
+            return;
+        }
         using var file = new ConfigFile();
-        file.SetValue(Section, "evo", Evo);
-        file.SetValue(Section, "earned", Earned);
-        foreach (var trait in Traits) file.SetValue(Section, trait.Gene.ToString().ToLowerInvariant(), Level(trait.Gene));
+        foreach (var (name, value) in Give()) file.SetValue(Section, name, value);
         if (file.Save(File) != Error.Ok) GD.PushWarning("[Evolution] Could not save " + File);
     }
 
-    private static Evolution Load()
+    internal Dictionary<string, int> Give()
     {
-        var made = new Evolution();
+        var told = Traits.ToDictionary(t => t.Gene.ToString().ToLowerInvariant(), t => Level(t.Gene));
+        (told["evo"], told["earned"]) = (Evo, Earned);
+        return told;
+    }
+
+    internal void Take(Dictionary<string, int> told, Action keeper)
+    {
+        (_keeper, _unkept) = (keeper, -1f);
+        Fill(told);
+        Changed?.Invoke();
+    }
+
+    internal void LetGo(Action keeper)
+    {
+        if (_keeper != keeper) return;
+        _keeper = null;
+        Fill(Old());
+    }
+
+    private Evolution Fill(Dictionary<string, int> told)
+    {
+        (Evo, Earned) = (Math.Max(0, told.GetValueOrDefault("evo")), Math.Max(0, told.GetValueOrDefault("earned")));
+        foreach (var trait in Traits) _levels[(int)trait.Gene] = Math.Clamp(told.GetValueOrDefault(trait.Gene.ToString().ToLowerInvariant()), 0, trait.Most);
+        return this;
+    }
+
+    internal static Dictionary<string, int> Old()
+    {
         using var file = new ConfigFile();
-        if (!FileAccess.FileExists(File) || file.Load(File) != Error.Ok) return made;
-        (made.Evo, made.Earned) = (Math.Max(0, file.GetValue(Section, "evo", 0).AsInt32()), Math.Max(0, file.GetValue(Section, "earned", 0).AsInt32()));
-        foreach (var trait in Traits) made._levels[(int)trait.Gene] = Math.Clamp(file.GetValue(Section, trait.Gene.ToString().ToLowerInvariant(), 0).AsInt32(), 0, trait.Most);
-        return made;
+        return FileAccess.FileExists(File) && file.Load(File) == Error.Ok && file.HasSection(Section)
+            ? file.GetSectionKeys(Section).ToDictionary(k => k, k => file.GetValue(Section, k, 0).AsInt32()) : [];
     }
 }

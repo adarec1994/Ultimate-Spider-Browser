@@ -43,7 +43,7 @@ public partial class MainMenu : Control
     private ulong _confirmUntil;
     private bool _inPause, _directCity, _freeRoam;
     private ImageTexture? _pausedFrame;
-    private bool HasCity => _directCity || _session != null || (StoryWanted ? Newest >= 0 : Godot.FileAccess.FileExists(TokenGame.SavePath));
+    private bool HasCity => Storyless ? _directCity || _session != null || Godot.FileAccess.FileExists(TokenGame.SavePath) : HasStory;
     private int SecondsLeft => (int)Math.Max(0, Math.Ceiling(((long)_confirmUntil - (long)Time.GetTicksMsec()) / 1000.0));
 
     internal static void AttachToCity(CityWorld city, GameMount mount)
@@ -387,9 +387,10 @@ public partial class MainMenu : Control
             bool story = _visiting ? _tells : StoryWanted;
             if (_city.StoryMode != story || _city.LoadError.Length != 0) _city.NewCity();
             _city.StoryMode = story;
-            _city.FreeRoam = _freeRoam && !_visiting;
+            (_city.FreeRoam, _city.RoamSlot) = (_freeRoam && !_visiting, RoamSlot);
             _city.FreshTokens = fresh;
             if (_visiting) (_city.StartAs, _city.Visiting) = (_duo!.Part.Name, true);
+            if (_visiting) _city.Tokens?.Forget();
             _city.Resume = _begin;
             _begin = null;
             _graphics.Prepare(_city);
@@ -452,6 +453,7 @@ public partial class MainMenu : Control
 
     private void ReturnFromCity()
     {
+        var last = _visiting ? Entry.Online : _freeRoam ? Entry.FreeRoam : Entry.Continue;
         if (_visiting && !_directCity)
         {
             _duo?.Leave();
@@ -471,7 +473,7 @@ public partial class MainMenu : Control
             _music.Stream = _theme;
             _music.Play();
         }
-        Enter(Screen.Menu);
+        Enter(Screen.Menu, Math.Max(0, At(last)));
     }
 
     private void FinishDisplay(bool keep)
@@ -555,11 +557,10 @@ public partial class MainMenu : Control
                 Sound("FE_MM_ACCEPT");
                 switch (_entries[_selection])
                 {
-                    case Entry.Continue when StoryWanted && _city == null && Newest is >= 0 and var newest: Begin(Story.SavedGame.Load(newest)); break;
-                    case Entry.Continue: PlayCity(false); break;
-                    case Entry.NewGame when StoryWanted && _city != null && !_freeRoam: Question(Ask.NewGame, true); break;
+                    case Entry.Continue: Continue(); break;
+                    case Entry.NewGame when Unsaved: Question(Ask.NewGame, true); break;
                     case Entry.NewGame: Begin(null); break;
-                    case Entry.FreeRoam when _city?.Story != null && !_freeRoam: Question(Ask.FreeRoam, true); break;
+                    case Entry.FreeRoam when StoryRuns && !_city!.Story!.MaySave: Question(Ask.FreeRoam, true, "THE STORY CANNOT BE KEPT AT THIS POINT.\nGO TO FREE ROAM ANYWAY?"); break;
                     case Entry.FreeRoam: Roam(); break;
                     case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
                     case Entry.Credits: Enter(Screen.Credits); break;

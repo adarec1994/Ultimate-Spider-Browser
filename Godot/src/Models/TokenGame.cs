@@ -43,6 +43,14 @@ public partial class TokenGame : Node3D
     private TokenSite? _inside;
     private float _look;
 
+    internal void Forget() => _temporary = true;
+
+    internal void Quiet()
+    {
+        Array.Clear(_enabled);
+        _look = 0f;
+    }
+
     internal void Enable(int type, bool on)
     {
         if ((uint)type >= _enabled.Length) return;

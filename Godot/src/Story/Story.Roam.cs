@@ -33,7 +33,7 @@ public partial class Story
         RaiseAll("gv_city_tutorials");
         _facts["SWING_SPEED"] = MathF.Max(1f, Fact("SWING_SPEED"));
         Strengthen();
-        _city.Tokens?.Hand(this);
+        if (_city.RoamSlot == SavedGame.Roam && !_city.TemporarySession) _city.Tokens?.Hand(this);
     }
 
     private void Strengthen()
@@ -72,6 +72,6 @@ public partial class Story
     {
         if (!Roams || _city.TemporarySession || !MaySave) return false;
         _unkept = -1f;
-        return Keep().Store(SavedGame.Roam);
+        return Keep().Store(_city.RoamSlot);
     }
 }

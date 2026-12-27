@@ -11,6 +11,7 @@ public partial class CityWorld
     [Export] public bool StoryMode { get; set; }
     [Export] public bool FreeRoam { get; set; }
     public bool TemporarySession { get; set; }
+    public int RoamSlot { get; internal set; } = SpiderBrowser.Story.SavedGame.Roam;
     public Story.Story? Story { get; private set; }
     internal Story.Story? Echo { get; private set; }
     internal Story.Story? Tale => Story ?? Echo;
@@ -52,18 +53,25 @@ public partial class CityWorld
         _layers.Add(Story);
         if (Tokens != null) Tokens.Script = Story;
         Story.Roams = FreeRoam;
-        Story.Begin(Resume ?? (FreeRoam && !TemporarySession ? SpiderBrowser.Story.SavedGame.Load(SpiderBrowser.Story.SavedGame.Roam) : null));
+        Story.Begin(Resume ?? (FreeRoam && !TemporarySession ? SpiderBrowser.Story.SavedGame.Load(RoamSlot) : null));
         Resume = null;
         Tokens?.Bind(_hero);
     }
 
-    internal void Restart(Story.SavedGame? saved, bool roams = false)
+    internal void Restart(Story.SavedGame? saved, bool roams = false, int slot = SpiderBrowser.Story.SavedGame.Roam, bool stays = false)
     {
         if (Story == null || _hero == null) return;
         bool playing = Story.Playing;
         Story.KeepRoam();
-        Story.Roams = FreeRoam = roams;
+        (Story.Roams, FreeRoam, RoamSlot) = (roams, roams, slot);
         Story.SetPlaying(false);
+        Tokens?.Quiet();
+        if (stays && !Role.Joins)
+        {
+            Story.Begin(saved, true);
+            if (playing) Story.SetPlaying(true);
+            return;
+        }
         _spiderSuit = HeroCostume.Default(false);
         _venomSuit = HeroCostume.Default(true);
         (_gwenSuit, _milesSuit) = (HeroCostume.Gwen[0], HeroCostume.Miles[0]);
@@ -109,7 +117,7 @@ public partial class CityWorld
 
     internal void Teleport(Vector3 hips, bool ground)
     {
-        if (_hero is not { } hero) return;
+        if (_hero is not { } hero || Story is { Stays: true }) return;
         if (!Visiting && Story is not { Missions.Active: true } && hero.GlobalPosition.DistanceTo(hips) > Along) Out?.Add(Online.News.Bring, to => Online.Wire.Point(to, hips));
         var facing = hero.Facing;
         bool frozen = hero.Frozen;
