@@ -12,17 +12,18 @@ public partial class CombatHud
     private const float Track = 226f, BadgeWide = 70f;
     private const int BadgeSize = 256;
     private static readonly Color Rim = Color.Color8(0xA8, 0xA8, 0xA8);
+    private static readonly Rect2I Face = new(2, 8, 56, 56);
     private readonly Dictionary<HeroRole, Texture2D?> _badges = [];
 
-    internal static Color Tint(HeroRole role) => role == HeroRole.Agent ? Color.Color8(0x6E, 0x8C, 0xA6) : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
+    internal static Color Tint(HeroRole role) => role == HeroRole.Agent ? Color.Color8(0x6E, 0x8C, 0xA6) : role == HeroRole.Carnage ? CarnageMark.Light : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
 
     internal Texture2D? Badge(HeroRole role)
     {
         if (_badges.TryGetValue(role, out var badge)) return badge;
-        if (!role.Guest && role != HeroRole.Sable) return _badges[role] = Panel("race_meter")?.Picture(role.Symbiote ? "rm_venom_player_icon" : "rm_spidey_player_icon");
+        if (!role.Guest && !role.Roams) return _badges[role] = Panel("race_meter")?.Picture(role.Symbiote ? "rm_venom_player_icon" : "rm_spidey_player_icon");
         if (role.Guest && GuestFigure.Art(role.Figure, "race")?.GetImage() is { } shot) return _badges[role] = Ringed(shot, Tint(role), true);
-        var face = GaugeOf(role, 0)?.Picture(role == HeroRole.Sable ? "HG_TP_sable_icon" : "HG_hero_spiderman_icon");
-        return _badges[role] = face?.GetImage() is { } image ? Ringed(image, Tint(role)) : null;
+        var face = GaugeOf(role, 0)?.Picture(role == HeroRole.Sable ? "HG_TP_sable_icon" : role.Symbiote ? "HG_hero_venom_icon" : "HG_hero_spiderman_icon");
+        return _badges[role] = face?.GetImage() is { } image ? Ringed(role == HeroRole.Carnage ? image.GetRegion(Face) : image, Tint(role)) : null;
     }
 
     private static Texture2D Ringed(Image face, Color tint, bool whole = false)
@@ -74,7 +75,7 @@ public partial class CombatHud
     internal bool DrawRacers(CanvasItem canvas, Transform2D page, float time, string runner, string rival, float own, float boss, HeroRole self, (HeroRole Role, float At)[] mates)
     {
         if ((mates.Length == 0 ? Panel("race_meter") : Racers(mates)) is not { } panel) return false;
-        bool settled = time >= panel.Length(0), badged = settled && (self.Guest || self == HeroRole.Sable);
+        bool settled = time >= panel.Length(0), badged = settled && (self.Guest || self.Roams);
         panel.Draw(canvas, page, 0, time, shown: name =>
         {
             if (name.StartsWith("mate/")) return !name.Contains("_player_") || name.EndsWith($"/rm_{runner}_player_back");

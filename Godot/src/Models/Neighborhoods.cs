@@ -112,7 +112,11 @@ internal sealed class Neighborhoods
         return inside;
     }
 
-    public IEnumerable<string> Around(Vector3 position, float reach) => _districts.Where(d => d.Name.Length == 2 && d.Area.Grow(reach).HasPoint(position)).Select(d => d.Name);
+    public void Around(Vector3 position, float reach, List<string> districts)
+    {
+        foreach (var (name, area) in _districts)
+            if (name.Length == 2 && area.Grow(reach).HasPoint(position)) districts.Add(name);
+    }
 
     public IReadOnlyList<(string Name, Aabb Area)> All => _districts;
 

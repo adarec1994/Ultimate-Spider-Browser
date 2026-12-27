@@ -154,8 +154,9 @@ public partial class MainMenu
     private void FillPause()
     {
         var guest = _city?.Role is { Guest: true } role ? Models.GuestFigure.Art(role.Figure, "pause") : null;
-        bool venom = _city?.IsVenom == true, sable = _city?.Role == Player.HeroRole.Sable;
-        _pause.Star(sable ? _portrait.Bust : null, sable ? _portrait.Figure : null);
+        var (head, figure) = _portrait.Of(_city?.Role);
+        bool venom = _city?.IsVenom == true && head == null;
+        _pause.Star(head, figure);
         if (Tale != null)
         {
             _pause.Show(_panel.Text(253), _choices[..^1], Array.ConvertAll(_rows[..^1], Closed), _selection, ResumeText, venom, true, guest);

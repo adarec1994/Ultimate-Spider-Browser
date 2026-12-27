@@ -1,17 +1,18 @@
 using Godot;
+using System;
 
 namespace SpiderBrowser.Models;
 
 internal readonly record struct PcmPass(int Blend, int Reference, float Opacity, Vector2 Scroll,
-    bool StencilOnly, bool CullBack, float DepthBias);
+    int Hole, bool CullBack, float DepthBias);
 
 internal sealed partial class PcmReader
 {
     private PcmPass ReadPass(int at, int size, string shader)
     {
         int Field(int offset) => offset + 4 <= size ? Int(at + offset) : 0;
-        int blend = 0, reference = 128, scroll = 0;
-        bool fade = false, stencil = false;
+        int blend = 0, reference = 128, scroll = 0, hole = 0;
+        bool fade = false;
         float opacity = 1f, depthBias = 0f;
         bool cullBack = false;
         float Bias(int offset, float? fixedUnits = null)
@@ -76,8 +77,8 @@ internal sealed partial class PcmReader
                 reference = 0;
                 break;
             case "us_decal3d":
-                stencil = Field(104) != 2;
-                fade = true;
+                hole = Math.Clamp(Field(104) + 1, 1, 3);
+                cullBack = fade = true;
                 break;
             case "us_grunge" or "us_grunge_morphable":
                 fade = true;
@@ -99,6 +100,6 @@ internal sealed partial class PcmReader
         }
         Vector2 speed = scroll != 0 && scroll + 8 <= size
             ? new Vector2(Float(at + scroll), Float(at + scroll + 4)) : Vector2.Zero;
-        return new PcmPass(blend, reference, opacity, speed.IsFinite() ? speed : Vector2.Zero, stencil, cullBack, depthBias);
+        return new PcmPass(blend, reference, opacity, speed.IsFinite() ? speed : Vector2.Zero, hole, cullBack, depthBias);
     }
 }

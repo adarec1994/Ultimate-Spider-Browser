@@ -4,11 +4,13 @@ using SpiderBrowser.Models;
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace SpiderBrowser.Frontend;
 
 internal static class MenuAudio
 {
+    private static readonly ConditionalWeakTable<GameEntry, byte[]> Banks = new();
     private static readonly int[] IndexDelta = [-1, -1, -1, -1, 2, 4, 6, 8];
     private static readonly int[] Steps = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
 
@@ -21,7 +23,9 @@ internal static class MenuAudio
             or "V08_ELECTRO_FINALE" or "V02_WOLVERINE" or "V12_VENVSCAR";
         string folder = resident ? "CITY_ARENA" : "streams";
         if (!mount.TryGet($"game://sound/pc/{folder}/{bank}.wbk", out var file)) return null;
-        var header = file.ReadPrefix(65536);
+        var header = resident && file.Size <= 1 << 20
+            ? Banks.GetValue(file, static entry => entry.ReadBytes(1 << 20))
+            : file.ReadPrefix(65536);
         int Word(int at) => BitConverter.ToInt32(header, at);
         if (header.Length < 104 || !header.AsSpan().StartsWith("WAVEBK11"u8)) return null;
         int count = Word(64), table = Word(68);
@@ -37,11 +41,13 @@ internal static class MenuAudio
             long offset = (long)Word(p + 28) + (resident ? Word(16) : 0);
             if ((Word(p + 4) & 255) != 7 || rate is < 8000 or > 96000 ||
                 length is <= 0 or > 12000000 || offset < 0 || offset + length > file.Size) return null;
+            bool stereo = Stereo(Word(p + 4));
+            if (offset + length <= header.Length)
+                return Wave(Decode(header.AsSpan((int)offset, length), stereo), rate, stereo, loop);
             var encoded = new byte[length];
             using var stream = File.OpenRead(file.Source);
             stream.Position = file.Offset + offset;
             stream.ReadExactly(encoded);
-            bool stereo = Stereo(Word(p + 4));
             return Wave(Decode(encoded, stereo), rate, stereo, loop);
         }
         return null;
@@ -84,7 +90,7 @@ internal static class MenuAudio
         }
     }
 
-    internal static byte[] Decode(byte[] encoded, bool stereo)
+    internal static byte[] Decode(ReadOnlySpan<byte> encoded, bool stereo)
     {
         var pcm = GC.AllocateUninitializedArray<byte>(checked(4 * encoded.Length));
         var left = new Channel();

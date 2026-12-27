@@ -62,27 +62,31 @@ public partial class CityLife
     public Node3D? CarNode(int car) => CarAt(car)?.View;
 
     private const int Foreign = 7;
+    private readonly Dictionary<GameEntry, (CarModel Model, SoundBank Sounds)> _fleet = [];
     private readonly Dictionary<string, (CarModel? Model, SoundBank Sounds)> _garage = new(StringComparer.OrdinalIgnoreCase);
+
+    private (CarModel? Model, SoundBank Sounds) LoadCar(GameEntry pack, string name)
+    {
+        uint hash = GameAssets.Hash(name);
+        var mesh = pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == hash);
+        if (mesh != null && _fleet.TryGetValue(mesh, out var prepared)) return prepared;
+        CarModel? made = null;
+        var bank = new SoundBank(_assets, "CITY_ARENA", "STREAMS_SFX");
+        if (mesh != null)
+        {
+            try
+            {
+                made = CarModel.Load(_assets, new PcmReader(mesh, _assets, true) { Rides = true }, (int)_city.Detail);
+                bank.Read(_assets.Find(mesh, 4, hash)?.ReadBytes(1 << 20));
+            }
+            catch (System.IO.InvalidDataException e) { GD.PushWarning($"[Traffic] {name}: {e.Message}"); }
+        }
+        return (made, bank);
+    }
 
     internal Ride? Bring(GameEntry pack, string name)
     {
-        if (!_garage.TryGetValue(name, out var known))
-        {
-            uint hash = GameAssets.Hash(name);
-            var mesh = pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == hash);
-            CarModel? made = null;
-            var bank = new SoundBank(_assets, "CITY_ARENA", "STREAMS_SFX");
-            if (mesh != null)
-            {
-                try
-                {
-                    made = CarModel.Load(_assets, new PcmReader(mesh, _assets, true) { Rides = true }, (int)_city.Detail);
-                    bank.Read(_assets.Find(mesh, 4, hash)?.ReadBytes(1 << 20));
-                }
-                catch (System.IO.InvalidDataException e) { GD.PushWarning($"[Traffic] {name}: {e.Message}"); }
-            }
-            _garage[name] = known = (made, bank);
-        }
+        if (!_garage.TryGetValue(name, out var known)) _garage[name] = known = LoadCar(pack, name);
         if (known.Model is not { } model) return null;
         var car = new TrafficCar(this, Foreign) { WheelBase = model.WheelBase, Radius = model.Bounds.Size.Z * 0.5f };
         var view = new CarView(model) { Name = $"{name}{_cars.Count}" };

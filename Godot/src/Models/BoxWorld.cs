@@ -24,6 +24,30 @@ public sealed partial class BoxWorld : Node3D
 
     private readonly record struct Thing(string District, Transform3D Pose, Vector3 Half, uint Layer, uint Sides, bool Post);
     private readonly List<Thing> _props = [];
+    private readonly List<Box> _nearby = [];
+    private readonly Dictionary<string, Vicinity> _vicinities = [];
+
+    private sealed class Vicinity
+    {
+        private readonly List<Box> _candidates = [];
+        private int _count = -1;
+        private Vector3 _center;
+        private float _padding;
+
+        public void Gather(List<Box> boxes, Vector3 at, float padding, List<Box> near)
+        {
+            const float Reach = 10f;
+            if (_count != boxes.Count || padding > _padding || at.DistanceSquaredTo(_center) > Reach * Reach)
+            {
+                (_count, _center, _padding) = (boxes.Count, at, padding);
+                _candidates.Clear();
+                foreach (var box in boxes)
+                    if (box.Centre.DistanceTo(at) <= box.Half.Length() + padding + Reach + 0.01f) _candidates.Add(box);
+            }
+            foreach (var box in _candidates)
+                if (box.Centre.DistanceTo(at) <= box.Half.Length() + padding) near.Add(box);
+        }
+    }
 
     public int Count { get; private set; }
 
@@ -125,6 +149,7 @@ public sealed partial class BoxWorld : Node3D
         Vector3 Half(int at) => new Vector3(BitConverter.ToUInt16(scene, at), BitConverter.ToUInt16(scene, at + 2), BitConverter.ToUInt16(scene, at + 4)) * Size16;
         Vector3 Axis(int at) => new Vector3(BitConverter.ToInt16(scene, at), BitConverter.ToInt16(scene, at + 2), BitConverter.ToInt16(scene, at + 4)) * Axis16;
         var bodies = new Dictionary<uint, StaticBody3D>();
+        _vicinities.Remove(district);
         var boxes = _boxes[district] = [];
         int end = root + BitConverter.ToInt32(scene, root + 0x5C);
         for (int at = root + 0x70, step; at < end; at += step)
@@ -239,13 +264,17 @@ public sealed partial class BoxWorld : Node3D
         const float Clear = 0.02f;
         static bool Holds(in Box box, Vector3 place)
         {
-            var local = box.Axes.Transposed() * (place - box.Centre);
-            return MathF.Abs(local.X) < box.Half.X && MathF.Abs(local.Y) < box.Half.Y && MathF.Abs(local.Z) < box.Half.Z;
+            var offset = place - box.Centre;
+            return MathF.Abs(box.Axes.X.Dot(offset)) < box.Half.X && MathF.Abs(box.Axes.Y.Dot(offset)) < box.Half.Y && MathF.Abs(box.Axes.Z.Dot(offset)) < box.Half.Z;
         }
-        var near = new List<Box>();
+        var near = _nearby;
+        near.Clear();
         foreach (var (district, area) in _districts)
-            if (!_away.Contains(district) && area.Grow(1f).HasPoint(at))
-                near.AddRange(_boxes[district].FindAll(b => b.Centre.DistanceTo(at) <= b.Half.Length() + 2f * half));
+        {
+            if (!area.Grow(1f).HasPoint(at) || _away.Contains(district)) continue;
+            if (!_vicinities.TryGetValue(district, out var vicinity)) _vicinities[district] = vicinity = new();
+            vicinity.Gather(_boxes[district], at, 2f * half, near);
+        }
         Vector3? best = null;
         float least = float.MaxValue;
         foreach (var box in near)
@@ -256,8 +285,12 @@ public sealed partial class BoxWorld : Node3D
                 var axis = (i & 1) == 0 ? box.Axes[i >> 1] : -box.Axes[i >> 1];
                 if (axis.Y < -0.5f) continue;
                 float way = box.Half[i >> 1] - (at - box.Centre).Dot(axis) + Mathf.Lerp(radius, half, MathF.Abs(axis.Y)) + Clear;
+                if (!(way < least)) continue;
                 var spot = at + axis * way;
-                if (way < least && !near.Exists(b => Holds(b, spot))) (best, least) = (spot, way);
+                bool blocked = false;
+                foreach (var other in near)
+                    if (Holds(other, spot)) { blocked = true; break; }
+                if (!blocked) (best, least) = (spot, way);
             }
         }
         return best;

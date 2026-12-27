@@ -187,7 +187,7 @@ public partial class Story
         return hit.Count == 0 ? null : (GameSpace.ToGodot(hit["position"].AsVector3()), GameSpace.ToGodot(hit["normal"].AsVector3()));
     }
 
-    internal IEnumerable<string> DistrictsAround(Vector3 place, float reach) => _hoods?.Around(place, reach) ?? [];
+    internal void DistrictsAround(Vector3 place, float reach, List<string> districts) => _hoods?.Around(place, reach, districts);
 
     internal int HeroKind => _city.IsVenom ? 2 : _city.HeroPack is "PETER_PARKER" or "PETER_HOODED" ? 3 : 1;
 
@@ -621,6 +621,7 @@ public partial class Story
             if (!entity.Valid) continue;
             if (entity.Spin is var (axis, speed) && speed != 0f) entity.Pose = entity.Pose with { Basis = entity.Pose.Basis * Turned(axis, speed * step) };
         }
+        AgeDecals();
         Act(step);
     }
 }

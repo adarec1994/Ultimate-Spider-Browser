@@ -76,6 +76,7 @@ public partial class MainMenu
 
     private void UpdateOnline(float dt)
     {
+        UpdatePresence(dt);
         if (_duo == null) return;
         _duo.Party.Browse(Online && OnlineNow is OnlineState.Alone or OnlineState.Joining);
         bool inside = _city is { Loaded: true } && (_screen == Screen.City || _inPause);

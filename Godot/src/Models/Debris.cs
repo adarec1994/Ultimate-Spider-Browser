@@ -131,6 +131,7 @@ internal sealed partial class Debris : Node3D
             };
         var copy = (ShaderMaterial)solid.Duplicate();
         copy.Shader = shader;
+        if (solid.RenderPriority < 0) copy.RenderPriority = solid.RenderPriority + 3;
         return copy;
     }
 }

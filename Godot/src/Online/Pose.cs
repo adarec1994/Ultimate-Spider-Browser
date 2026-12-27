@@ -6,7 +6,7 @@ using System.IO;
 namespace SpiderBrowser.Online;
 
 [Flags]
-internal enum Posture : ushort { None = 0, Grounded = 1, Mounted = 2, Down = 4, Stricken = 8, Swings = 16, Clings = 32, Locked = 64 }
+internal enum Posture : ushort { None = 0, Grounded = 1, Mounted = 2, Down = 4, Stricken = 8, Swings = 16, Clings = 32, Locked = 64, Holds = 128 }
 
 internal sealed class Pose
 {

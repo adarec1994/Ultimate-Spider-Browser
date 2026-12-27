@@ -29,6 +29,13 @@ public partial class Story
         return Enters(_slipped, who, _city.IsSlip(at)) || sinks;
     }
 
+    private void Dry()
+    {
+        bool Lost(object who) => who is CarPerson person ? _city.Life?.Afoot.Contains(person) != true : who is Walker { Active: false };
+        _deep.RemoveWhere(Lost);
+        _slipped.RemoveWhere(Lost);
+    }
+
     private StoryPerson Stray(CarPerson person) => new() { Name = "", File = "", Person = person, Pack = Pack(Arena)!, Life = _city.Life! };
 }
 

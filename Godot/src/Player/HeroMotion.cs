@@ -20,7 +20,7 @@ public partial class HeroMotion : AnimationTree
     internal Dictionary<string, ClipSignal[]> ClipSignals { get; set; } = [];
     internal Func<string, IReadOnlyDictionary<string, ClipSignal[]>>? Learn { get; set; }
     internal HashSet<string> Homes { get; } = [];
-    private readonly Dictionary<string, Animation> _animations = [];
+    private readonly Dictionary<string, (Animation Clip, string Name)> _animations = [];
     private readonly Dictionary<string, float> _lead = [];
     private readonly Dictionary<string, RootPath?> _paths = [];
     private readonly Dictionary<string, EyePath?> _eyes = [];
@@ -36,7 +36,7 @@ public partial class HeroMotion : AnimationTree
         int i = _animations.Count;
         Graph.AddNode(state, node, new Vector2(340 + i % Columns * 320, 100 + i / Columns * 110));
         Clips[state] = clip;
-        _animations[state] = _player.GetAnimation(clip);
+        _animations[state] = (_player.GetAnimation(clip), clip);
     }
 
     private AnimationPlayer _player = null!;
@@ -109,8 +109,9 @@ public partial class HeroMotion : AnimationTree
     }
 
     internal bool Has(string state) => _animations.ContainsKey(state);
-    public Animation? ClipFor(string state) => _animations.GetValueOrDefault(state);
-    public float Duration(string state) => _animations.TryGetValue(state, out var clip) ? (float)clip.Length : 0f;
+    public Animation? ClipFor(string state) => _animations.GetValueOrDefault(state).Clip;
+    public float Duration(string state) => _animations.TryGetValue(state, out var played) ? (float)played.Clip.Length : 0f;
+    internal bool Loops(string state) => ClipFor(state) is { } clip && clip.LoopMode != Animation.LoopModeEnum.None;
     public float TimeToCycle(string state) => MathF.Max(0f, Duration(state) - _lead.GetValueOrDefault(state));
 
     public float BlendTime(string state)
@@ -146,9 +147,9 @@ public partial class HeroMotion : AnimationTree
 
     internal ClipSignal[] Signals(string state)
     {
-        if (!Clips.TryGetValue(state, out var clip)) return [];
-        if (_heard != state && ClipFor(state) is { } played) Know(played);
-        return ClipSignals.GetValueOrDefault(state == "Wall_Run" ? _centre : clip.AsString(), []);
+        if (!_animations.TryGetValue(state, out var played)) return [];
+        if (_heard != state && played.Clip != null) Know(played.Clip);
+        return ClipSignals.GetValueOrDefault(state == "Wall_Run" ? _centre : played.Name, []);
     }
 
     internal RootPath? Path(string state)

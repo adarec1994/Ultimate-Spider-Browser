@@ -58,6 +58,13 @@ internal sealed partial class PcmShader
                 }
                 return texture(sets[{{CityAtlas.Slots - 1}}], at);
             }
+            vec2 sized(float code) {
+                switch (int(code + 0.5) >> 12) {
+            """ + string.Concat(Enumerable.Range(0, CityAtlas.Slots - 1).Select(i => $"\n        case {i}: return vec2(textureSize(sets[{i}], 0).xy);")) + $$"""
+
+                }
+                return vec2(textureSize(sets[{{CityAtlas.Slots - 1}}], 0).xy);
+            }
             """);
         Turn("uniform sampler2D diffuse : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;", "");
         Turn("uniform sampler2D ink : hint_default_black, repeat_enable, filter_linear_mipmap_anisotropic;", "");
@@ -94,9 +101,9 @@ internal sealed partial class PcmShader
                 if (hide) VERTEX
             """.TrimEnd());
         Turn("depth_bias * min(", "bias * min(");
-        Turn("vec4 texel = has_texture ? texture(diffuse, UV)", "vec4 texel = pick.x >= 0.0 ? pictured(pick.x, UV)");
+        Turn("vec4 texel = has_texture ? texture(diffuse, uv)", "vec4 texel = pick.x >= 0.0 ? pictured(pick.x, uv)");
         Turn("if (window_mask)", "if (pick.y >= 0.0)");
-        Turn("texture(ink, UV * (kind == 3 ? 1.0 : 0.2))", "pictured(pick.y, UV * (kind == 3 ? 1.0 : 0.2))");
+        Turn("texture(ink, kind == 7 ? spot.xy : UV * (kind == 3 ? 1.0 : 0.2))", "pictured(pick.y, kind == 7 ? spot.xy : UV * (kind == 3 ? 1.0 : 0.2))");
         Turn("usm_pbr && has_texture", "usm_pbr && pick.x >= 0.0");
         Turn(SurfaceMaps.Slope, """
             vec2 slope_of(sampler2DArray sheet, vec3 at) {
@@ -115,6 +122,7 @@ internal sealed partial class PcmShader
                 return slope_of(sets[{{CityAtlas.Slots - 1}}], at);
             }
             """);
+        Turn("vec2(textureSize(diffuse, 0))", "sized(pick.x)");
         Turn(SurfaceMaps.Single, "pick.x");
         Turn("vec4(lod_color, opacity)", "vec4(tone.rgb, opacity * pick.w)");
         Turn("uniform float room = 0.0;", "");
@@ -172,6 +180,7 @@ internal sealed partial class PcmShader
         uniform int distant_slot = -1;
         uniform vec3 lod_color = vec3(1.0);
         global uniform vec3 usm_horizon;
+        global uniform int usm_sky;
         uniform float clear_air;
         uniform int layer;
         uniform int detail;
@@ -193,7 +202,11 @@ internal sealed partial class PcmShader
         varying float glass;
         varying float clouded;
         varying float shown;
+        varying float house;
+        varying vec3 spot;
         SURFACE_UNIFORMS
+        EDGES
+        SPOT
 
         float cloud_hash(vec2 p) {
             vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -209,16 +222,18 @@ internal sealed partial class PcmShader
         void vertex() {
             vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
             rise = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
-            float cutoff = 147.0 * lod_scale;
+            float cutoff = 147.0 * lod_scale, high = max(camera.y - 250.0 * (1.0 - clear_air / lod_scale), 0.0);
             bool hide = false;
             shown = 1.0;
             if (layer == 1 || layer == 2) {
                 vec3 middle = vec3(UV2.x, UV.x, UV2.y);
-                float reach = fract(middle.x) * 2048.0;
-                if (layer == 1) middle.x = floor(middle.x);
+                float reach = fract(middle.x) * 2048.0, half_size = layer == 2 ? fract(middle.z) * 2048.0 : max(reach - 157.0 * lod_scale, 0.0);
+                middle.x = floor(middle.x);
+                if (layer == 2) middle.z = floor(middle.z);
                 vec3 origin = (MODEL_MATRIX * vec4(middle, 1.0)).xyz;
-                if (layer == 1 && detail == 0) shown = 1.0 - (distance(origin.xz, camera.xz) + max(camera.y - 250.0, 0.0) - reach) / max(usm_fade, 0.001);
-                hide = layer == 1 ? detail == 2 || shown <= 0.0 : (detail == 1 || (detail == 0 && distance(origin, camera) < cutoff));
+                float across = distance(origin.xz, camera.xz);
+                if (layer == 1 && detail == 0) shown = 1.0 - (across + max(high - half_size, 0.0) - reach) / max(usm_fade, 0.001);
+                hide = layer == 1 ? detail == 2 || shown <= 0.0 : (detail == 1 || (detail == 0 && max(distance(origin, camera), across + max(high - 2.0 * half_size, 0.0)) < reach));
             } else if (layer == 3) {
                 float d = detail == 1 ? 0.0 : distance(camera, MODEL_MATRIX[3].xyz);
                 shown = 1.0 - (d - lod_range.y) / max(usm_fade, 0.001);
@@ -227,9 +242,11 @@ internal sealed partial class PcmShader
                 shown = (90.0 * sqrt(lod_scale) - distance(camera, MODEL_MATRIX[3].xyz)) / max(usm_fade, 0.001);
                 hide = shown <= 0.0;
             } else if (layer == 5) {
+                house = fract(dot(MODEL_MATRIX[3].xz, vec2(0.0137, 0.0091)));
                 float limit = (camera.y > 50.0 ? 3000.0 : 1700.0) * sqrt(lod_scale);
-                hide = detail == 0 && (distance(camera.xz, MODEL_MATRIX[3].xz) <= cutoff ||
-                    distance(camera.xz, INSTANCE_CUSTOM.xy) >= limit);
+                float girth = length(vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)));
+                hide = detail == 0 && (distance(camera.xz, MODEL_MATRIX[3].xz) + max(high - 2.0 * girth, 0.0) <= cutoff ||
+                    clear_air < 0.5 && distance(camera.xz, INSTANCE_CUSTOM.xy) >= limit);
             }
             if (hide) VERTEX = vec3(0.0);
             if (distant_slot >= 0) {
@@ -242,7 +259,14 @@ internal sealed partial class PcmShader
                         COLOR.rgb * textureLod(ramp, vec2(rise * 0.02, 0.5), 0.0).rgb, plain.a);
             }
             if (usm_painted > 0.5 && (int(room + 0.5) & 7) == 4) COLOR.rgb *= usm_heights[int(clamp(rise * 0.08, 0.0, 3.0))].rgb * (layer == 5 ? 1.0 : 0.5);
-            vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+            if ((int(room + 0.5) & 7) == 7) spot = spot_of(normalize(mat3(MODEL_MATRIX) * NORMAL), camera - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+            vec4 place = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+            if (PROJECTION_MATRIX[3][3] == 0.0) {
+                vec2 back = layer == 2 ? vec2(1.005, 2.5) : layer == 5 ? vec2(1.004, 0.5) : layer == 3 || layer == 6 ? vec2(0.9998, -0.01) :
+                    (int(room + 0.5) & 8) != 0 ? vec2(1.0002, 0.02) : vec2(1.0, 0.0);
+                place.xyz *= back.x + back.y / max(length(place.xyz), 1.0);
+            }
+            vec4 clip = PROJECTION_MATRIX * place;
             float unit = 0.00001 * (1.0 - CLIP_SPACE_FAR) * max(clip.w, 0.0);
             float limit_z = abs(PROJECTION_MATRIX[3][2]) * max(0.01 / max(clip.w, 0.001), 0.001);
             clip.z += depth_bias * min(unit, limit_z);
@@ -253,24 +277,46 @@ internal sealed partial class PcmShader
         void fragment() {
             int code = int(room + 0.5), kind = distant_slot >= 0 ? 1 : code & 7;
             bool indoors = (code & 8) != 0, painted = usm_painted > 0.5;
-            vec4 texel = has_texture ? texture(diffuse, UV) : vec4(1.0);
+            vec2 wide = max(abs(dFdx(UV)), abs(dFdy(UV))), uv = UV;
+            if ((code & 96) != 0) uv = edged(UV, wide, vec2(textureSize(diffuse, 0)), code);
+            vec4 texel = has_texture ? texture(diffuse, uv) : vec4(1.0);
             vec3 pane = vec3(0.0);
             glass = 0.0;
+            if ((code & 128) != 0) texel.a = 1.0;
             if (window_mask) {
-                glass = 1.0 - texel.a;
-                pane = texture(ink, UV * (kind == 3 ? 1.0 : 0.2)).rgb;
-                if (!painted) texel.rgb = mix(texel.rgb, pane, glass);
-                texel.a = 1.0;
+                pane = texture(ink, kind == 7 ? spot.xy : UV * (kind == 3 ? 1.0 : 0.2)).rgb;
+                if (kind != 7) {
+                    glass = kind == 3 ? 1.0 : 1.0 - texel.a;
+                    if (!painted) texel.rgb = mix(texel.rgb, pane, glass);
+                    texel.a = 1.0;
+                }
             }
             vec4 dye = vec4(lod_color, opacity), result = texel * COLOR * dye;
+            if (kind == 7) {
+                float peak = max(max(pane.r, pane.g), max(pane.b, 0.001));
+                result = vec4(pane / peak, peak * texel.a * spot.z * opacity);
+            }
             COVERAGE
             SURFACE_FRAGMENT
             if (painted) {
-                if (kind != 1 && kind != 4 && (code & 16) == 0) result.rgb = texel.rgb * COLOR.r * dye.rgb;
+                if (kind != 1 && kind != 4 && kind != 7 && (code & 16) == 0) result.rgb = texel.rgb * COLOR.r * dye.rgb;
                 if (kind == 2 || kind == 3)
                     result.rgb = mix(result.rgb * textureLod(ramp, vec2(rise * 0.02, 0.5), 0.0).rgb, pane * textureLod(window_ramp, vec2(rise * 0.01, 0.5), 0.0).rgb, glass);
             } else if (layer == 5) {
-                result.rgb *= night ? mix(usm_horizon, vec3(1.0), 0.21) : vec3(1.35);
+                const vec3 walls[4] = { vec3(1.35), vec3(0.74, 0.72, 0.82), vec3(0.74, 0.62, 0.8), vec3(1.08, 0.68, 0.42) };
+                const vec3 dark[4] = { vec3(0.4, 0.56, 0.64), vec3(0.05, 0.05, 0.08), vec3(0.12, 0.1, 0.24), vec3(0.56, 0.3, 0.12) };
+                const vec3 lamps[4] = { vec3(0.52, 0.7, 0.78), vec3(0.9, 0.8, 0.2), vec3(0.9, 0.62, 0.2), vec3(0.78, 0.44, 0.16) };
+                const float share[4] = { 0.4, 0.32, 0.24, 0.35 };
+                float grey = dot(result.rgb, vec3(0.3, 0.59, 0.11));
+                result.rgb = mix(result.rgb, vec3(grey), usm_sky == 0 ? 0.0 : 0.6) * walls[usm_sky];
+                vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, turned = normalize(cross(dFdx(at), dFdy(at)));
+                vec2 cell = vec2(dot(at.xz, vec2(-turned.z, turned.x)) / mix(2.6, 4.6, house), at.y / 4.0) + house * 17.0, step_size = fwidth(cell);
+                if (abs(turned.y) < 0.5) {
+                    vec2 inner = fract(cell), rim = min(step_size, vec2(0.45)), pane = smoothstep(vec2(0.24) - rim, vec2(0.24) + rim, inner) * (1.0 - smoothstep(vec2(0.76) - rim, vec2(0.76) + rim, inner));
+                    float far = smoothstep(0.4, 1.0, max(step_size.x, step_size.y)), lit = mix(step(cloud_hash(floor(cell)), share[usm_sky]), share[usm_sky], far), open = mix(pane.x * pane.y, 0.27, far);
+                    result.rgb = mix(result.rgb, mix(dark[usm_sky], lamps[usm_sky], lit), open);
+                    if (night) glass = open * lit;
+                }
             } else if (layer == 2 && night) {
                 result.rgb *= mix(usm_horizon, vec3(1.0), 0.5);
             }

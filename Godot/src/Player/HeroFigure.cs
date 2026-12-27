@@ -7,7 +7,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroFigure
 {
-    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
+    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
 
     internal static Node3D Stand(GameAssets assets, HeroRole role, HeroCostume suit)
     {
@@ -30,6 +30,7 @@ internal static class HeroFigure
         var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : role == HeroRole.Agent ? AgentData.Moves.GetAnimation(AgentData.Idle) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
         if (clip == null) return figure;
         clip.LoopMode = Animation.LoopModeEnum.Linear;
+        if (role == HeroRole.Carnage) CarnageWisps.Grow(rig, assets, model, bone => Carnage.Stance(clip, rig, bone, 0f));
         var library = new AnimationLibrary();
         library.AddAnimation(idle, clip);
         var player = new AnimationPlayer { Name = "AnimationPlayer" };

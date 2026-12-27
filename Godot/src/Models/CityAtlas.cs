@@ -29,7 +29,7 @@ internal sealed class CityAtlas(PcmShader shaders)
         public Godot.Collections.Array<Texture2DArray>? Art;
     }
 
-    internal readonly record struct Look(Shader Program, bool Solid, bool Blended, int Family, bool Glow);
+    internal readonly record struct Look(Shader Program, bool Solid, bool Blended, int Family, bool Glow, bool Beneath);
 
     internal const int Baked = 6;
 
@@ -101,9 +101,9 @@ internal sealed class CityAtlas(PcmShader shaders)
         for (int i = 0; i < 4; ++i)
         {
             var tint = binding.Tints?[i] ?? Vector3.One;
-            _table.AddRange([codes[i], codes[4 + i], pass, binding.Opacity, tint.X, tint.Y, tint.Z, binding.Bias]);
+            CollectionExtensions.AddRange(_table, [codes[i], codes[4 + i], pass, binding.Opacity, tint.X, tint.Y, tint.Z, binding.Bias]);
         }
-        return new Place(row, new(program, binding.Solid, binding.Blended, family, binding.Glow));
+        return new Place(row, new(program, binding.Solid, binding.Blended, family, binding.Glow, binding.Beneath));
     }
 
     private bool Four(Span<int> pictures, Texture2D? now, Texture2D?[]? timed)
@@ -172,16 +172,16 @@ internal sealed class CityAtlas(PcmShader shaders)
     {
         if (_centers.TryGetValue(middle, out int at)) return at;
         at = _centers[middle] = _table.Count / 4;
-        _table.AddRange([middle.X, middle.Y, middle.Z, 0f]);
+        CollectionExtensions.AddRange(_table, [middle.X, middle.Y, middle.Z, 0f]);
         return at;
     }
 
     public ShaderMaterial Worn(Look look, int layer, int detail, Vector2 range)
     {
-        var (program, solid, blended, family, glow) = look;
+        var (program, solid, blended, family, glow, beneath) = look;
         var wear = new Wear(look, layer, detail, range);
         if (_worn.TryGetValue(wear, out var material)) return material;
-        material = new ShaderMaterial { ResourceName = "city", Shader = shaders.Fades(layer) ? shaders.Fading(program) : program, RenderPriority = blended ? PcmShader.Overlay : 0 };
+        material = new ShaderMaterial { ResourceName = "city", Shader = shaders.Fades(layer) ? shaders.Fading(program) : program, RenderPriority = PcmShader.Order(blended, beneath) };
         if (solid) material.SetMeta("solid", true);
         if (blended) material.SetMeta("blended", true);
         if (glow) material.SetShaderParameter("glow", true);
@@ -206,7 +206,7 @@ internal sealed class CityAtlas(PcmShader shaders)
 
     public int AddThing(Vector3 at, float begin, float end)
     {
-        _things.AddRange([at.X, at.Y, at.Z, 1f, begin, end, 0f, 0f]);
+        CollectionExtensions.AddRange(_things, [at.X, at.Y, at.Z, 1f, begin, end, 0f, 0f]);
         return _things.Count / 8 - 1;
     }
 

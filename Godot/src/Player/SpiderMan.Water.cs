@@ -9,7 +9,7 @@ public partial class SpiderMan
     private bool _washed;
     private float _under;
 
-    internal bool Underwater { set => Eye.Underwater = value; }
+    internal bool Underwater { get => Eye.Underwater; set => Eye.Underwater = value; }
     protected virtual (float Back, float Down) Clinging => (0.42f, 0.4f);
 
     private bool Drowned() => City is { } city ? !city.Encloses(GlobalPosition) && (GlobalPosition.Y < Abyss || city.Story is not { Playing: true, Echoes: false } && city.IsWater(Middle)) : GlobalPosition.Y < Abyss;

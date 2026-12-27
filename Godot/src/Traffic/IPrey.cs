@@ -19,6 +19,7 @@ internal interface IPrey
     void Fling(Transform3D from);
     float Spurns => 0f;
     void Burst(Transform3D from) { }
+    float Points => 0f;
     void Discard();
     void Vanish();
 }

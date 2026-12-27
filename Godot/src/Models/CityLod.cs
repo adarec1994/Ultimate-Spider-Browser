@@ -6,11 +6,27 @@ using System.Linq;
 
 namespace SpiderBrowser.Models;
 
-internal static class CityLod
+internal sealed partial class CityLod
 {
-    internal static (int Boxes, int Landmarks) Build(Node3D root, WorldIndex index, GameAssets assets, int detail)
+    private const float Plates = 1.25f, Alike = 0.1f, Small = 5f;
+
+    private readonly List<(PcmReader Pcm, int Part)> _landmarks = [];
+
+    internal static bool Closes(string model, Vector3 at) => Closing.Contains(Place(model, at));
+
+    internal static uint Place(string model, Vector3 at)
     {
-        if (index.LowLods == null || detail == 1) return default;
+        uint place = GameAssets.Hash(model);
+        for (int i = 0; i < 3; ++i) place = unchecked((place ^ (uint)Mathf.FloorToInt(at[i] + 0.37f)) * 16777619u);
+        return place;
+    }
+
+    internal int Boxes { get; }
+    internal int Landmarks => _landmarks.Count;
+
+    internal CityLod(Node3D root, WorldIndex index, GameAssets assets, int detail)
+    {
+        if (index.LowLods == null || detail == 1) return;
         byte[] bytes = index.LowLods.ReadBytes(16 * 1024 * 1024);
         int U16(int p) => BitConverter.ToUInt16(bytes, p);
         int I32(int p) => BitConverter.ToInt32(bytes, p);
@@ -28,7 +44,6 @@ internal static class CityLod
         var source = new WorldBatch(detail);
         reader.Emit(source, reader.WorldParts[0], 5);
         var cube = source.Finish("BLDG_BOX").Single();
-        int boxes = 0;
         for (int group = 0; group < groups; ++group)
         {
             int g = 40 + 72*group, count = U16(g+8);
@@ -56,21 +71,50 @@ internal static class CityLod
             }
             root.AddChild(new MultiMeshInstance3D { Name = $"Block_{group:00}", Multimesh = batch,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            boxes += count;
+            Boxes += count;
         }
-        var landmarks = new WorldBatch(detail);
-        int resolved = 0;
         for (int i=0; i<names; ++i)
+            if (I32(keys + i*8 + 4) == 21 && index.Landmarks.TryGetValue((uint)I32(keys + i*8), out var target)) _landmarks.Add(target);
+        if (Landmarks != names) GD.PushWarning($"[NYC] Resolved {Landmarks}/{names} landmark LODs.");
+    }
+
+    internal void AddLandmarks(Node3D root, WorldIndex index, int detail, float near, float far, Func<int, float> ends)
+    {
+        if (Landmarks == 0) return;
+        var real = new List<(Vector3 Middle, float Radius, float End)>();
+        if (detail == 0)
+            foreach (var (key, poses) in index.Props)
+            {
+                float end = ends(key.Reach);
+                var (middle, radius) = key.Pcm.Ball(key.Part);
+                if (!key.Visible || key.Room || end <= near || radius <= Small) continue;
+                foreach (var pose in poses)
+                {
+                    var place = pose * key.Mount;
+                    real.Add((place * middle, radius * place.Basis.Scale.X, end));
+                }
+            }
+        var batch = new WorldBatch(detail);
+        foreach (var (pcm, part) in _landmarks)
         {
-            uint hash = (uint)I32(keys + i*8);
-            if (I32(keys + i*8 + 4) != 21 || !index.Landmarks.TryGetValue(hash, out var target)) continue;
-            target.Pcm.Emit(landmarks, target.Part, 2);
-            ++resolved;
+            uint name = pcm.MeshHash(part);
+            if (detail == 0 && BuiltIntoStreets.Contains(name)) continue;
+            var (middle, radius) = pcm.Ball(part);
+            float slack = Alike * radius;
+            batch.From = near;
+            foreach (var one in real)
+                if (MathF.Abs(one.Radius - radius) < slack && one.Middle.DistanceSquaredTo(middle) < slack * slack) batch.From = MathF.Max(batch.From, one.End);
+            string?[] ranges = detail == 0 && StandingFaces.TryGetValue(name, out var told) ? told.Split('/') : [null];
+            foreach (string? faces in ranges)
+            {
+                batch.Keep(faces == null ? null : Convert.FromHexString(faces));
+                if (faces != "") pcm.Emit(batch, part, 2);
+                batch.From = MathF.Max(batch.From, far);
+            }
         }
-        foreach (var mesh in landmarks.Finish("Landmarks", merge: true))
+        batch.DropGround(Plates);
+        foreach (var mesh in batch.Finish("Landmarks", merge: true))
             root.AddChild(new MeshInstance3D { Name = "Landmarks", Mesh = mesh,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, true);
-        if (resolved != names) GD.PushWarning($"[NYC] Resolved {resolved}/{names} landmark LODs.");
-        return (boxes, resolved);
     }
 }

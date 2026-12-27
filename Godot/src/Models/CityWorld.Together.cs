@@ -77,7 +77,7 @@ public partial class CityWorld
         var worn = Array.Find(who.Suits, s => GameAssets.Hash(s.Pack) == suit) ??
             (_runtime.Mount.HashNames.TryGetValue(suit, out var pack) ? new HeroCostume(0, pack.ToUpperInvariant(), "") : HeroCostume.Default(who.Symbiote));
         if (!who.Available(_runtime)) (who, worn) = (HeroRole.Spider, HeroCostume.Default(false));
-        else if (who != HeroRole.Sable && !worn.Available(_runtime))
+        else if (!who.Roams && !worn.Available(_runtime))
             worn = Array.Find(who.Suits, s => s.Pack == worn.Pack + "_COSTUME" && s.Available(_runtime)) ?? HeroCostume.Default(who.Symbiote);
         if (AllyOf(number) is { } now && now.Role == who && now.Suit == worn)
         {

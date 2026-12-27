@@ -575,6 +575,8 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         return Health > 0f;
     }
 
+    float IPrey.Points => Health;
+
     public void Discard()
     {
         if (Mood != Mood.Fed) return;

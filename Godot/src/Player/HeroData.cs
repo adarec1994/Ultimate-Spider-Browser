@@ -16,6 +16,7 @@ internal static class HeroData
     internal static SpiderMan Create(GameAssets assets, HeroRole role)
     {
         if (role == HeroRole.Sable) return SableData.Create(assets);
+        if (role == HeroRole.Carnage) return CarnageData.Create(assets);
         bool agent = role == HeroRole.Agent, venom = role.Symbiote || agent;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
@@ -87,6 +88,7 @@ internal static class HeroData
                 : ["ULTIMATE_SPIDERMAN", "ULTIMATE_SPIDERMAN_EN", "STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]);
             sounds.Read(entity);
             if (role.Kit is { } voice) GuestVoice.Teach(voice, assets, sounds);
+            if (role.Kit is { Holds: { } holds } owner) body.Keepsake = Keepsake.Give(body, (Skeleton3D)rig, assets, owner, holds);
             if (role.Kit is { Shocks: true }) body.Volts = VenomShock.Create(assets, sounds);
             body.AddChild(new HeroSounds { Name = "Foley", Table = sounds });
             if (venom)
@@ -111,12 +113,14 @@ internal static class HeroData
             body.Streak = assets.ResolveTexture(model, "fx_m_trail");
             if (!states.ContainsKey("Swing_Cycle_A")) throw new InvalidDataException("Missing swing poses.");
             body.SwingRules = SwingRules.Read(data, assets.Mount.HashNames, states);
+            if (role.Kit is { } flier) GuestMoves.Vary(flier, body);
             var web = body.GetNode<WebStrand>("Web");
             if (assets.ResolveTexture(model, "SPIDEYWEBSTRING") is { } strand)
                 web.Texture = strand;
             else
                 GD.PushWarning("[Player] SPIDEYWEBSTRING is missing.");
             web.Grip = WebGrip((Skeleton3D)rig, entity);
+            if (role.Kit is { TwinZip: true }) web.Spare = OtherGrip((Skeleton3D)rig, web.Grip);
             foreach (string effect in new[] { "SPDYWEBSPLATTER", "WEBSPLAT_CRNR" })
             {
                 if (assets.Find(model, 21, GameAssets.Hash(effect)) is not { } entry) continue;
@@ -161,6 +165,14 @@ internal static class HeroData
             body.Free();
             throw;
         }
+    }
+
+    private static Vector3? OtherGrip(Skeleton3D skeleton, Vector3 grip)
+    {
+        int right = skeleton.FindBone("r_hand"), left = skeleton.FindBone("l_hand");
+        if (right < 0 || left < 0) return null;
+        var spot = skeleton.GetBoneGlobalRest(right) * grip;
+        return skeleton.GetBoneGlobalRest(left).AffineInverse() * (spot with { X = -spot.X });
     }
 
     private static Vector3 WebGrip(Skeleton3D skeleton, byte[] entity)
@@ -237,7 +249,7 @@ internal static class HeroData
         return result;
     }
 
-    private static (Dictionary<string, uint> Ways, Dictionary<string, float> Skips) ReadWays(byte[] data, IReadOnlyDictionary<uint, string> names)
+    internal static (Dictionary<string, uint> Ways, Dictionary<string, float> Skips) ReadWays(byte[] data, IReadOnlyDictionary<uint, string> names)
     {
         var ways = new Dictionary<string, uint>();
         var skips = new Dictionary<string, float>();
@@ -270,22 +282,40 @@ internal static class HeroData
         Dictionary<uint, string> clips, IReadOnlyDictionary<uint, string> names)
     {
         var result = new Dictionary<string, ClipSignal[]>();
+        foreach (var (clip, distance, _, signals) in Clips(data, names))
+        {
+            if (!clips.TryGetValue(clip, out string? name)) continue;
+            var anim = library.GetAnimation(name);
+            if (distance is > 0 and < 100) anim.SetMeta("forward_distance", distance);
+            if (signals.Count > 0) result[name] = [.. signals.OrderBy(e => e.Time)];
+            foreach (var (type, key) in new[] { ("ANIM_ACTION", "action_times"), ("ATTACK", "attack_times"), ("CMBT_CHAIN", "chain_times") })
+            {
+                float[] times = [.. signals.Where(e => e.Is(type)).Select(e => e.Time).Distinct()];
+                if (times.Length > 0) anim.SetMeta(key, times);
+            }
+        }
+        return result;
+    }
+
+    internal static Dictionary<uint, ClipSignal[]> Shares(byte[] data, IReadOnlyDictionary<uint, string> names, string type) =>
+        Clips(data, names).Where(c => c.Length > 0f && c.Signals.Exists(s => s.Is(type))).DistinctBy(c => c.Clip)
+            .ToDictionary(c => c.Clip, c => c.Signals.Where(s => s.Is(type)).Select(s => s with { Time = Math.Clamp(s.Time / c.Length, 0f, 1f) }).ToArray());
+
+    private static IEnumerable<(uint Clip, float Distance, float Length, List<ClipSignal> Signals)> Clips(byte[] data, IReadOnlyDictionary<uint, string> names)
+    {
         int I(int at) => BitConverter.ToInt32(data, at);
         string Name(int at) => names.GetValueOrDefault(BitConverter.ToUInt32(data, at), "");
-        if (data.Length < 120 || I(0) != 0x10101 || I(12) is < 1 or > 256) return result;
+        if (data.Length < 120 || I(0) != 0x10101 || I(12) is < 1 or > 256) yield break;
         int table = I(52);
-        if (table < 64 + 32 * I(12) || table > data.Length - 8) return result;
+        if (table < 64 + 32 * I(12) || table > data.Length - 8) yield break;
         for (int clip = table + 8; clip <= data.Length - 200;)
         {
             int size = I(clip - 4);
             if (size != 0 && (size < 64 || size > data.Length - clip + 16)) break;
             int end = size == 0 ? data.Length : clip + size - 16;
             bool usual = I(clip + 36) == 0x10003 && I(clip + 56) == 96, other = I(clip + 36) == 0x10200 && BitConverter.ToSingle(data, clip + 56) == 30f;
-            if (end - clip >= 200 && (usual || other) && clips.TryGetValue(BitConverter.ToUInt32(data, clip), out string? name))
+            if (end - clip >= 200 && (usual || other))
             {
-                var anim = library.GetAnimation(name);
-                float distance = BitConverter.ToSingle(data, clip + 176);
-                if (distance is > 0 and < 100) anim.SetMeta("forward_distance", distance);
                 var (count, pos) = usual ? (I(clip + 184), clip + 200) : Marks(clip, end);
                 var signals = new List<ClipSignal>();
                 for (int j = 0; j < count && pos <= end - 12; ++j)
@@ -301,17 +331,11 @@ internal static class HeroData
                     }
                     pos = next;
                 }
-                if (signals.Count > 0) result[name] = [.. signals.OrderBy(e => e.Time)];
-                foreach (var (type, key) in new[] { ("ANIM_ACTION", "action_times"), ("ATTACK", "attack_times"), ("CMBT_CHAIN", "chain_times") })
-                {
-                    float[] times = [.. signals.Where(e => e.Is(type)).Select(e => e.Time).Distinct()];
-                    if (times.Length > 0) anim.SetMeta(key, times);
-                }
+                yield return (BitConverter.ToUInt32(data, clip), BitConverter.ToSingle(data, clip + 176), usual ? BitConverter.ToSingle(data, clip + 48) : 0f, signals);
             }
             if (size == 0) break;
             clip += size;
         }
-        return result;
 
         (int Count, int Place) Marks(int clip, int end)
         {

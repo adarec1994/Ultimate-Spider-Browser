@@ -204,6 +204,7 @@ public partial class CityLife
         }
 
         public bool Bite(float damage) => true;
+        public float Points => prey.Points;
         public void Fling(Transform3D from) => Discard();
 
         public void Discard()

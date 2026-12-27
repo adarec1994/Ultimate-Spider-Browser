@@ -30,7 +30,7 @@ public partial class SpiderMan
         public uint Kind, Way;
         public int Count;
         public float Time, Shown, Length, Lands, Age;
-        public bool Later, Fresh = true, Missed;
+        public bool Later, Fresh = true, Missed, Hit;
         public Vector3 Goal, Heading, Perch, Off;
         public Basis Hung;
         public float Strayed = -1f, Rush, Rope;
@@ -74,13 +74,16 @@ public partial class SpiderMan
         _webHeld = WebHeld ? _webHeld + dt : 0f;
         _pressed = _taps;
         _taps = 0;
-        if (Controls.ThrowWeb && Tuning.Flag("loco_allow_web_splat", true)) _pressed |= MoveTree.Web;
+        if (Controls.ThrowWeb && Tuning.Flag("loco_allow_web_splat", true)) _pressed |= Trigger;
         if (_webHeld >= HeldFor && Tuning.Flag("loco_allow_web_tie", true)) _pressed |= MoveTree.HoldWeb;
         if (Controls.Pending) _pressed |= MoveTree.Leap;
+        _pressed |= Kept;
         if ((_pressed & (MoveTree.Punch | MoveTree.Kick)) != 0 && _airAttacks is > 0 and < AirAttacks) _pressed |= MoveTree.Again;
     }
 
     protected virtual bool WebHeld => Controls.Shot != 0;
+    private protected virtual uint Trigger => MoveTree.Web;
+    private protected virtual uint Kept => 0u;
 
     internal void Desist()
     {
@@ -154,7 +157,7 @@ public partial class SpiderMan
 
     private float Asks(Assault move, uint what) => what switch
     {
-        MoveRules.Plight => move.Missed ? 1f : 0f,
+        MoveRules.Plight => move.Hit ? 2f : move.Missed ? 1f : 0f,
         MoveRules.Since or MoveRules.Moment => move.Time,
         MoveRules.Share => move.Length > 0f ? move.Time / move.Length : 1f,
         MoveRules.Left => 30f * (move.Length - move.Time),
@@ -223,7 +226,7 @@ public partial class SpiderMan
         (move.Time, move.Shown, move.Length) = (Skips.GetValueOrDefault(state), 0f, Motion.Duration(state));
         move.Lands = First("attack_times") ?? First("action_times") ?? float.PositiveInfinity;
         if (move.Fresh) move.Later = Motion.Signals(state).Any(s => s.Is("FX_SMALL") && s.Time >= move.Time);
-        move.Fresh = false;
+        (move.Fresh, move.Hit) = (false, false);
         (_heldFrom, _heldFor) = (_held, Motion.BlendTime(state));
         PlayOnce(state);
         ActionTime = float.PositiveInfinity;
@@ -349,6 +352,7 @@ public partial class SpiderMan
             (soon <= Committed && !Within(move) || mark.Expects(Blow(move, mark, 0f), soon))) Lose(mark);
         bool landed = Signals(move, before);
         FireSignals();
+        move.Hit |= landed;
         if (_assault == move) Runs(move.Attack, move.Age - dt, move.Age, landed);
         if (_assault == move) Follow(move, direction, dt);
     }
@@ -440,7 +444,9 @@ public partial class SpiderMan
             Enter(move, to);
             return;
         }
-        bool over = to != null || move.Attack.Style == Style.Timed && move.Age > move.Attack.Damage || move.Time >= move.Length + FrameTime;
+        bool timed = move.Attack.Style == Style.Timed;
+        if (timed && move.Time >= move.Length && Motion.Loops(move.State)) (move.Time, move.Shown) = (move.Time - move.Length, move.Shown - move.Length);
+        bool over = to != null || timed && move.Age > move.Attack.Damage || move.Time >= move.Length + FrameTime;
         if (!over && _next is var (then, whom) && (Beats(move, dt) || Hurries(then)))
         {
             if (then.Cue.Wants is MoveTree.Nobody or MoveTree.Anyhow || whom is { Alive: true }) over = true;

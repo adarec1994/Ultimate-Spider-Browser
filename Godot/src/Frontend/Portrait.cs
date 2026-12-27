@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Models;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,66 +11,86 @@ namespace SpiderBrowser.Frontend;
 
 internal sealed partial class Portrait : Node
 {
-    private const string Pack = "PK_V04_VENOM_VS_SILVER_SABLE", Who = "sable";
+    private sealed record Shot(string Clip, float Time, float Turn, Vector2 Off, float Above, float Far, float Angle, string Bone = "");
+    private sealed record Sitter(string Who, Shot Bust, Shot Figure);
+
+    private static readonly Dictionary<HeroRole, Sitter> Sitters = new()
+    {
+        [HeroRole.Sable] = new("sable", new("ss_idl", 0f, -30f, new(0f, -0.032f), -0.1f, 2f, 18f, "head"), new("ss_jmpflipkck", 0.26f, -60f, new(0.476f, -0.288f), 0.3f, 6f, 18.4f)),
+        [HeroRole.Carnage] = new(CarnageData.Name, new("cng_yank", 0.9f, -34f, new(0f, 0.005f), -0.1f, 1.9f, 18f, "head"), new("cng_slashlt6m", 0.15f, 60f, new(0.1f, -0.2f), 0.3f, 6f, 18.4f, "spine2"))
+    };
+
+    private sealed class Album
+    {
+        public SubViewport? Bust, Small;
+        public Texture2D? Figure;
+        public int Waits = 3;
+    }
+
+    private readonly Dictionary<HeroRole, Album> _albums = [];
+
     private static readonly Vector2I Tall = new(128, 256), Wide = new(160, 128);
     private const float Edge = 3.2f;
     private static readonly Color Rim = Color.Color8(203, 203, 208);
 
-    private SubViewport? _bust, _small;
-    private int _waits;
-    public Texture2D? Bust => _bust?.GetTexture();
-    public Texture2D? Figure { get; private set; }
+    public (Texture2D? Bust, Texture2D? Figure) Of(HeroRole? role) => role != null && _albums.GetValueOrDefault(role) is { } album ? (album.Bust?.GetTexture(), album.Figure) : (null, null);
 
     public Portrait() => (Name, ProcessMode) = ("Portrait", ProcessModeEnum.Always);
 
-    public void Take(GameAssets assets)
+    public void Take(GameAssets assets, HeroRole role)
     {
-        if (_bust != null || DisplayServer.GetName() == "headless") return;
+        if (_albums.ContainsKey(role) || DisplayServer.GetName() == "headless" || !Sitters.TryGetValue(role, out var sitter)) return;
+        var album = _albums[role] = new Album();
         try
         {
-            _bust = Shoot(assets, Tall, "ss_idl", 0f, -30f, new Vector2(0f, -0.032f), -0.1f, 2f, 18f, true);
-            _small = Shoot(assets, Wide, "ss_jmpflipkck", 0.26f, -60f, new Vector2(0.476f, -0.288f), 0.3f, 6f, 18.4f, false);
-            _waits = 3;
+            album.Bust = Shoot(assets, role, sitter, sitter.Bust, Tall);
+            album.Small = Shoot(assets, role, sitter, sitter.Figure, Wide);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
-            GD.PushWarning($"[Frontend] Silver Sable's picture: {e.Message}");
+            GD.PushWarning($"[Frontend] The picture of {role.Title}: {e.Message}");
         }
     }
 
-    private SubViewport Shoot(GameAssets assets, Vector2I size, string clip, float time, float turn, Vector2 off, float above, float far, float angle, bool head)
+    private SubViewport Shoot(GameAssets assets, HeroRole role, Sitter sitter, Shot shot, Vector2I size)
     {
-        if (!assets.TryGet($"game://packs/pc/{Pack}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(Who)) is not { } model)
-            throw new InvalidDataException("she isn't there.");
+        if (!assets.TryGet($"game://packs/pc/{role.Pack}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(sitter.Who)) is not { } model)
+            throw new InvalidDataException("the model isn't there.");
         var view = new SubViewport { Size = size, TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
         AddChild(view);
         var body = assets.Build(model, out _, out _, animate: false);
         view.AddChild(body);
         var middle = Vector3.Zero;
-        if (body is Skeleton3D rig && assets.Borrow(model, GameAssets.Hash(clip)) is var (_, pose, _))
+        if (body is Skeleton3D rig && assets.Borrow(model, GameAssets.Hash(shot.Clip)) is var (_, pose, _))
         {
             for (int track = 0; track < pose.GetTrackCount(); ++track)
             {
-                if (rig.FindBone(pose.TrackGetPath(track).GetConcatenatedSubNames()) is not (>= 0 and var bone)) continue;
-                if (pose.TrackGetType(track) == Animation.TrackType.Rotation3D) rig.SetBonePoseRotation(bone, pose.RotationTrackInterpolate(track, time).Normalized());
-                else if (pose.TrackGetType(track) == Animation.TrackType.Position3D) rig.SetBonePosePosition(bone, pose.PositionTrackInterpolate(track, time));
+                var path = pose.TrackGetPath(track);
+                if (pose.TrackGetType(track) == Animation.TrackType.Value && rig.GetNodeOrNull(path.GetName(path.GetNameCount() - 1).ToString()) is SymbioteChain chain)
+                    chain.Set(path.GetSubName(0), pose.ValueTrackInterpolate(track, shot.Time));
+                if (rig.FindBone(path.GetConcatenatedSubNames()) is not (>= 0 and var bone)) continue;
+                if (pose.TrackGetType(track) == Animation.TrackType.Rotation3D) rig.SetBonePoseRotation(bone, pose.RotationTrackInterpolate(track, shot.Time).Normalized());
+                else if (pose.TrackGetType(track) == Animation.TrackType.Position3D) rig.SetBonePosePosition(bone, pose.PositionTrackInterpolate(track, shot.Time));
             }
-            if (head && rig.FindBone("head") is >= 0 and var top) middle = rig.Transform * rig.GetBoneGlobalPose(top).Origin;
+            if (shot.Bone != "" && rig.FindBone(shot.Bone) is >= 0 and var top) middle = rig.Transform * rig.GetBoneGlobalPose(top).Origin;
         }
-        middle.Y += off.Y;
-        var eye = new Camera3D { Fov = angle, HOffset = off.X, Current = true };
+        middle.Y += shot.Off.Y;
+        var eye = new Camera3D { Fov = shot.Angle, HOffset = shot.Off.X, Current = true };
         view.AddChild(eye);
-        eye.LookAtFromPosition(middle + Vector3.Forward.Rotated(Vector3.Up, Mathf.DegToRad(turn)) * far + Vector3.Up * above, middle);
+        eye.LookAtFromPosition(middle + Vector3.Forward.Rotated(Vector3.Up, Mathf.DegToRad(shot.Turn)) * shot.Far + Vector3.Up * shot.Above, middle);
         return view;
     }
 
     public override void _Process(double delta)
     {
-        if (_waits <= 0 || --_waits > 0 || _small == null) return;
-        using var taken = _small.GetTexture().GetImage();
-        if (taken != null && !taken.IsEmpty()) Figure = Cut(taken);
-        _small.QueueFree();
-        _small = null;
+        foreach (var album in _albums.Values)
+        {
+            if (album.Small is not { } small || --album.Waits > 0) continue;
+            using var taken = small.GetTexture().GetImage();
+            if (taken != null && !taken.IsEmpty()) album.Figure = Cut(taken);
+            small.QueueFree();
+            album.Small = null;
+        }
     }
 
     private static ImageTexture Cut(Image taken)

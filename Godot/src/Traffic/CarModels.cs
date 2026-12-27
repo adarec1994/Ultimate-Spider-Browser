@@ -366,6 +366,7 @@ internal sealed class CarModel
     internal void PrepareStyles()
     {
         if (!IsModular) return;
+        Body(CarStyle.PoliceCar);
         for (int nose = 0; nose < Noses.Length; ++nose)
             for (int tail = 0; tail < Tails.Length; ++tail)
             {

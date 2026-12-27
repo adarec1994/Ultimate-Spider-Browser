@@ -104,19 +104,24 @@ public partial class CityLife
     internal void PreparePeople(GameEntry pack)
     {
         FinishDepartures(false);
-        if (_arrivals.ContainsKey(pack) || !pack.Name.StartsWith("CITY_", StringComparison.OrdinalIgnoreCase) ||
-            !pack.Children.Any(e => e.Type == 56) || !pack.Children.Any(e => e.Type == 3)) return;
+        if (_arrivals.ContainsKey(pack) || !pack.Name.StartsWith("CITY_", StringComparison.OrdinalIgnoreCase)) return;
+        bool animated = pack.Children.Any(e => e.Type == 56) && pack.Children.Any(e => e.Type == 3);
+        const int small = 1 << 20;
+        if (!animated && (pack.Size > small || !pack.Children.Any(e => e.Type == 21))) return;
         var assets = _assets;
-        var reader = assets.NewAnimationReader();
+        var reader = animated ? assets.NewAnimationReader() : null;
         var stop = new CancellationTokenSource();
         var token = stop.Token;
-        _arrivals[pack] = (stop, Task.Run(() => PersonModel.Prepare(assets, pack, reader, token)));
+        _arrivals[pack] = (stop, Task.Run(() => reader != null
+            ? PersonModel.Prepare(assets, pack, reader, token)
+            : new PersonModel.Preparation(token.IsCancellationRequested ? null : pack.Prefetch(small), [])));
     }
 
     internal bool WaitingForPeople(GameEntry pack)
     {
         if (!_arrivals.TryGetValue(pack, out var job)) return false;
         if (!job.Work.IsCompleted) return true;
+        if (job.Work.IsCompletedSuccessfully) return job.Work.Result.Loading();
         if (job.Work.Exception is { } error)
         {
             GD.PushWarning($"[Traffic] {pack.Name}: {error.GetBaseException().Message}");

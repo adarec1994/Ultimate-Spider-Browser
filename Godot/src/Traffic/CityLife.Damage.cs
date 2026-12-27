@@ -26,6 +26,8 @@ public partial class CityLife
         _beaten.Clear();
     }
 
+    internal bool Beaten(IMark mark) => mark is CarPerson person && !_beaten.Add(person);
+
     private float _danger;
     private int _dangerId = -1, _more;
 

@@ -32,7 +32,8 @@ public partial class SpiderMan
     internal Dictionary<uint, Attack> Moves { get; } = [];
     internal IReadOnlySet<uint> Unfelt { get; set; } = new HashSet<uint>();
     internal IReadOnlyDictionary<string, Fall> Limps { get; set; } = new Dictionary<string, Fall>();
-    internal Attack? CurrentAttack => Afar != null ? Afar.Blow : _assault?.Attack;
+    internal Attack? CurrentAttack => Afar != null ? Afar.Blow : Sweeping ?? _assault?.Attack;
+    private protected virtual Attack? Sweeping => null;
     public float HitPoints => Health.Points;
     public float MostHitPoints => Health.Most;
     public bool Stricken => _plight != Plight.None;
@@ -270,7 +271,7 @@ public partial class SpiderMan
         PlayOnce(Motion.Has(fall.State) ? fall.State : "idle");
         ActionTime = float.PositiveInfinity;
         var world = new Surroundings(GetWorld3D().DirectSpaceState) { Ignored = off?.GetRid() ?? default };
-        _doll = new Ragdoll(Rig, Huge ? RagdollParts.Venom : RagdollParts.Man, world, Vector3.Zero, fall.Cold ? null : Motion.ClipFor(fall.State));
+        _doll = new Ragdoll(Rig, Bulky ? RagdollParts.Venom : RagdollParts.Man, world, Vector3.Zero, fall.Cold ? null : Motion.ClipFor(fall.State));
         if (push != Vector3.Zero) _doll.SetSpeed(GameSpace.ToGodot(push));
         if (fall.Keep != 1f) _doll.SetSpeed(_doll.Speed * fall.Keep);
         _doll.Kick(fall.Push(GameSpace.ToGodot(way)));

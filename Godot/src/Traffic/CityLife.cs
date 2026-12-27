@@ -24,7 +24,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private readonly List<Walker> _walkers = [];
     private readonly List<WalkerModel> _bodies = [];
     private readonly Wardrobe.Palette _clothes = new();
-    private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = 1 };
+    private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = BoxWorld.Solid };
+    private readonly RayCast3D _probe = new() { Enabled = false, ExcludeParent = false, TopLevel = true, CollisionMask = BoxWorld.Solid };
     private RoadGraph? _graph;
     private WalkingMaps? _maps;
     private CityWorld _city = null!;
@@ -100,7 +101,9 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             typeof(Combat.MindGraphs), typeof(Combat.Mind), typeof(Story.StoryPerson), typeof(Story.Story), typeof(CityLife),
             typeof(CarView), typeof(Walker), typeof(TrafficCar), typeof(Player.SpiderMan), typeof(Physics.PoseFade),
             typeof(Physics.PoseAim), typeof(Combat.Hanging), typeof(Combat.MindState), typeof(Combat.MoveSet),
-            typeof(Combat.Health), typeof(Story.StoryEntity), typeof(Story.StoryTracker), typeof(Wardrobe), typeof(PointsOfInterest)];
+            typeof(Combat.Health), typeof(Story.StoryEntity), typeof(Story.StoryTracker), typeof(Wardrobe), typeof(PointsOfInterest),
+            typeof(FlightSounds), typeof(Combat.Move), typeof(Combat.Teams), typeof(Combat.Coop), typeof(Combat.Regard),
+            typeof(Combat.Course), typeof(Combat.Detour), typeof(Combat.AimedClip), typeof(Physics.Fall), typeof(Story.ScriptModule)];
         static void Prepare(Type type)
         {
             foreach (var member in type.GetMembers(scope))
@@ -109,7 +112,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
                     RuntimeHelpers.PrepareMethod(method.MethodHandle);
         }
         foreach (var type in types) Prepare(type);
-        foreach (var type in typeof(PersonModel).GetNestedTypes(BindingFlags.NonPublic)) Prepare(type);
+        foreach (var owner in new[] { typeof(PersonModel), typeof(Combat.Mind), typeof(Wardrobe) })
+            foreach (var type in owner.GetNestedTypes(BindingFlags.NonPublic)) Prepare(type);
     }
 
     internal sealed record Streets(RoadGraph Graph, WalkingMaps Maps, List<WebPoles.Arm> Arms, List<(Vector3 Position, Vector3 Forward)> Parking);
@@ -137,6 +141,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         var life = new CityLife { Name = "CityLife", _city = city, _assets = assets, _machines = new Combat.MindGraphs(assets), _lamps = lamps, _tokenModel = world.Shared.GetValueOrDefault("TOKENS") };
         try
         {
+            life._tokenModel?.Preserve();
+            life.AddChild(life._probe);
             (life._graph, life._maps, life._arms, life._parking) = streets.Complete();
             life._voices = VoiceLines.Load(assets, life._random);
             if (cars) life.BuildCars(assets, world);
@@ -154,17 +160,20 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private void BuildCars(GameAssets assets, WorldIndex world)
     {
         int detail = (int)_city.Detail;
-        var models = new[] { CarModel.Taxi, CarModel.Modular }
-            .Select(name => CarModel.Load(assets, world.Shared.GetValueOrDefault(name), detail)).ToArray();
+        var sources = new[] { world.Shared.GetValueOrDefault(CarModel.Taxi), world.Shared.GetValueOrDefault(CarModel.Modular) };
+        var models = sources.Select(pcm => CarModel.Load(assets, pcm, detail)).ToArray();
         if (models.All(m => m == null)) return;
         foreach (var model in models) model?.PrepareStyles();
         _wreckage = CarModel.Wreckage(assets, world.Shared.GetValueOrDefault("CHECKERCAB_PHYS"), detail);
-        var banks = new[] { CarModel.Taxi, CarModel.Modular }.Select(name =>
+        var banks = sources.Select(pcm =>
         {
             var bank = new SoundBank(assets, "CITY_ARENA", "STREAMS_SFX");
-            if (world.Shared.GetValueOrDefault(name) is { } pcm) bank.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
+            if (pcm != null) bank.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
             return bank;
         }).ToArray();
+        for (int i = 0; i < sources.Length; ++i)
+            if (sources[i] is { Indoors: false } source && models[i] is { } prepared)
+                _fleet[source.Entry] = (prepared, banks[i]);
         for (int i = 0; i < CarPool; ++i)
         {
             int kind = 4f * (i % Original) / Original < 1f ? 0 : 1;
@@ -202,7 +211,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         _graph!.OnRoad(goal) is { } road ? _graph.Route(from, road.Lane) : null;
 
     bool ITrafficWorld.DangerAt(TrafficCar car) =>
-        _interests.DangerAt(car.Position, id => _attached.TryGetValue(id, out var point) && point.Owner is CarPerson { Ride: { } ride } && ride.Car == car);
+        _interests.DangerAt(car.Position, (Points: _attached, Car: car), static (source, id) =>
+            source.Points.TryGetValue(id, out var point) && point.Owner is CarPerson { Ride: { } ride } && ride.Car == source.Car);
 
     float? ITrafficWorld.Ground(Vector3 position) => Ground(position);
 
@@ -212,13 +222,19 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
 
     private float? Floor(Vector3 position, float reach = 10f) => Under(position, 0.1f, reach) ?? Under(position, 3f, reach);
 
+    private bool ProbeSolid(Vector3 start, Vector3 step)
+    {
+        _probe.Position = start;
+        _probe.TargetPosition = step;
+        _probe.ForceRaycastUpdate();
+        return _probe.IsColliding();
+    }
+
     private float? Under(Vector3 position, float above, float reach = 10f)
     {
         if (!_city.BuildCollision) return null;
-        _ray.From = GameSpace.ToGodot(position) + Vector3.Up * above;
-        _ray.To = _ray.From + Vector3.Down * (reach + above);
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        return hit.Count == 0 ? null : hit[Player.Hit.PositionKey].AsVector3().Y;
+        var start = GameSpace.ToGodot(position) + Vector3.Up * above;
+        return ProbeSolid(start, Vector3.Down * (reach + above)) ? _probe.GetCollisionPoint().Y : null;
     }
 
     bool IWalkerWorld.Obstructed(Vector3 from, Vector3 to) => Obstructed(from, to);
@@ -227,8 +243,12 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private bool Obstructed(Vector3 from, Vector3 to)
     {
         if (!_city.BuildCollision) return false;
-        _ray.From = GameSpace.ToGodot(from);
-        _ray.To = GameSpace.ToGodot(to);
+        var start = GameSpace.ToGodot(from);
+        var end = GameSpace.ToGodot(to);
+        var step = end - start;
+        if (step != Vector3.Zero && start + step == end) return ProbeSolid(start, step);
+        _ray.From = start;
+        _ray.To = end;
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         return hit.Count != 0;
     }

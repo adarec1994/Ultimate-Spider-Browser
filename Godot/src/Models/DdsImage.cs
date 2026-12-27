@@ -9,15 +9,15 @@ internal static class DdsImage
 {
     public static Image? Read(GameEntry entry) => Read(Source(entry));
 
-    internal static byte[] Source(GameEntry entry) => entry.ReadBytes(32 << 20);
+    internal static ReadOnlyMemory<byte> Source(GameEntry entry) => entry.ReadMemory(32 << 20);
 
-    internal static Image? Read(byte[] data)
+    internal static Image? Read(ReadOnlyMemory<byte> data)
     {
-        if (data.Length < 128 || !data.AsSpan().StartsWith("DDS "u8)) return null;
-        int Int(int at) => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(at));
+        if (data.Length < 128 || !data.Span.StartsWith("DDS "u8)) return null;
+        int Int(int at) => BinaryPrimitives.ReadInt32LittleEndian(data.Span[at..]);
         int w = Int(16), h = Int(12);
         if (w is < 1 or > 8192 || h is < 1 or > 8192) return null;
-        var payload = data.AsSpan(128);
+        var payload = data.Span[128..];
         var format = Int(84) switch
         {
             0x31545844 => Image.Format.Dxt1,
@@ -40,10 +40,10 @@ internal static class DdsImage
             return Image.CreateFromData(w, h, false, Image.Format.Rgba8, rgba);
         }
 
-        data = (byte[])data.Clone();
-        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(28), 1);
+        var copy = data.ToArray();
+        BinaryPrimitives.WriteInt32LittleEndian(copy.AsSpan(28), 1);
         var image = new Image();
-        if (image.LoadDdsFromBuffer(data) == Error.Ok && !image.IsEmpty()) return image;
+        if (image.LoadDdsFromBuffer(copy) == Error.Ok && !image.IsEmpty()) return image;
         image.Dispose();
         return null;
     }

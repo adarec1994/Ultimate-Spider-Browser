@@ -25,6 +25,7 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
     private const int TailPoints = 10;
     public Texture2D? Texture { get; set; }
     public Vector3 Grip { get; set; }
+    internal Vector3? Spare { get; set; }
     public Vector3[] Points { get; private set; } = [];
     public Node3D? Splat { get; private set; }
     public int ReleasedCount => _released.Count;
@@ -57,7 +58,7 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
         Visible = true;
         if (points.Length < 2) return;
         Points = points;
-        Ribbon(points, float.PositiveInfinity);
+        Draw(points);
     }
 
     internal void Paint(Color dye)
@@ -180,6 +181,19 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
         _curve.Add(p[^1]);
     }
 
+    private const int Twin = 3;
+
+    private void Draw(Vector3[] points)
+    {
+        if (points.Length != Twin)
+        {
+            Ribbon(points, float.PositiveInfinity);
+            return;
+        }
+        Ribbon([points[0], points[1]], float.PositiveInfinity);
+        Ribbon([points[2], points[1]], float.PositiveInfinity);
+    }
+
     private void Ribbon(Vector3[] points, float limit, float alpha = 1f, int samples = 10)
     {
         if (points.Length < 2 || limit <= 0.0001f) return;
@@ -274,7 +288,7 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
     void IHeroWeb.Release()
     {
         HideSplat();
-        if (Points.Length > 2)
+        if (Points.Length > Twin)
         {
             if (_released.Count == 3) _released.RemoveAt(0);
             _released.Add(new Tail(Points));
@@ -333,8 +347,8 @@ public partial class WebStrand : MeshInstance3D, IHeroWeb
                 Impact(body, end, body.WebZip.Normal);
                 _progress = 1f;
             }
-            Points = [hand, end];
-            Ribbon(Points, float.PositiveInfinity);
+            Points = Spare is { } spare && body.Rig.FindBone("l_hand") is >= 0 and var left ? [hand, end, body.Rig.ToGlobal(body.Rig.GetBoneGlobalPose(left) * spare)] : [hand, end];
+            Draw(Points);
             return;
         }
         float span = body.Swing.Length;

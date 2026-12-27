@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Runtime.Intrinsics;
 
 namespace SpiderBrowser.Models;
 
@@ -12,23 +13,44 @@ internal sealed class CityOcclusion(BoxWorld boxes)
 
     private readonly record struct Quad(Vector3 A, Vector3 B, Vector3 C, Vector3 D);
 
+    private readonly struct SidePlanes
+    {
+        private readonly Vector128<float> _x, _y, _z, _d, _width, _height, _depth;
+
+        public SidePlanes(Plane a, Plane b, Plane c, Plane d)
+        {
+            _x = Vector128.Create(a.Normal.X, b.Normal.X, c.Normal.X, d.Normal.X);
+            _y = Vector128.Create(a.Normal.Y, b.Normal.Y, c.Normal.Y, d.Normal.Y);
+            _z = Vector128.Create(a.Normal.Z, b.Normal.Z, c.Normal.Z, d.Normal.Z);
+            _d = Vector128.Create(a.D, b.D, c.D, d.D);
+            _width = Vector128.Abs(_x);
+            _height = Vector128.Abs(_y);
+            _depth = Vector128.Abs(_z);
+        }
+
+        private Vector128<float> Distances(Vector3 centre) => _x * centre.X + _y * centre.Y + _z * centre.Z - _d;
+        private Vector128<float> Extents(Vector3 half) => _width * half.X + _height * half.Y + _depth * half.Z;
+
+        public bool Outside(Vector3 centre, float radius) => Vector128.GreaterThanAny(Distances(centre), Vector128.Create(radius));
+        public bool Outside(Vector3 centre, Vector3 half) => Vector128.GreaterThanAny(Distances(centre), Extents(half));
+        public bool Contains(Vector3 centre, Vector3 half) => !Vector128.GreaterThanAny(Distances(centre) + Extents(half), Vector128<float>.Zero);
+    }
+
     private sealed class Occluder
     {
         public Quad Shape;
         public int Hidden;
-        private readonly Plane[] _sides = new Plane[5];
-        private readonly Vector3[] _extent = new Vector3[5];
+        private SidePlanes _sides;
+        private Plane _face;
+        private Vector3 _extent;
 
         public void Aim(Vector3 eye)
         {
             var (a, b, c, d) = Shape;
-            _sides[0] = Away(eye, a, b, c);
-            _sides[1] = Away(eye, b, c, d);
-            _sides[2] = Away(eye, c, d, a);
-            _sides[3] = Away(eye, d, a, b);
+            _sides = new(Away(eye, a, b, c), Away(eye, b, c, d), Away(eye, c, d, a), Away(eye, d, a, b));
             var face = new Plane((b - a).Cross(c - a).Normalized(), a);
-            _sides[4] = face.DistanceTo(eye) < 0f ? -face : face;
-            for (int i = 0; i < _sides.Length; ++i) _extent[i] = _sides[i].Normal.Abs();
+            _face = face.DistanceTo(eye) < 0f ? -face : face;
+            _extent = _face.Normal.Abs();
         }
 
         private static Plane Away(Vector3 eye, Vector3 from, Vector3 to, Vector3 within)
@@ -37,18 +59,11 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             return side.DistanceTo(within) > 0f ? -side : side;
         }
 
-        public bool Hides(Vector3 centre, float radius)
-        {
-            foreach (var side in _sides) if (side.DistanceTo(centre) + radius > 0f) return false;
-            return true;
-        }
+        public bool Hides(Vector3 centre, float radius) =>
+            !_sides.Outside(centre, -radius) && _face.DistanceTo(centre) + radius <= 0f;
 
-        public bool Hides(Vector3 centre, Vector3 half)
-        {
-            for (int i = 0; i < _sides.Length; ++i)
-                if (_sides[i].DistanceTo(centre) + half.Dot(_extent[i]) > 0f) return false;
-            return true;
-        }
+        public bool Hides(Vector3 centre, Vector3 half) =>
+            _sides.Contains(centre, half) && _face.DistanceTo(centre) + half.Dot(_extent) <= 0f;
     }
 
     internal sealed class Follower(Node3D root, float height, float radius)
@@ -97,7 +112,8 @@ internal sealed class CityOcclusion(BoxWorld boxes)
     private readonly List<Follower> _followers = [];
     private readonly Dictionary<ulong, Follower> _followed = [];
     private readonly Plane[] _sides = new Plane[6];
-    private readonly List<(Vector3 Center, Vector3 Half)> _water = [];
+    private SidePlanes _frustum;
+    private readonly List<(Vector3 Center, Vector3 Half)> _water = [], _shore = [];
     private readonly List<Occluder> _walls = [];
     private int _turn;
 
@@ -248,17 +264,28 @@ internal sealed class CityOcclusion(BoxWorld boxes)
         return true;
     }
 
+    private Vector3 _coastEye = Vector3.Inf;
     private int _aimed;
 
     internal bool Reflections(Vector3 eye)
     {
         if (_water.Count == 0) return true;
-        _aimed = 0;
-        for (int i = 0; i < _water.Count; ++i)
+        if (eye.DistanceSquaredTo(_coastEye) >= Travel * Travel)
         {
-            var (center, half) = _water[i];
+            _coastEye = eye;
+            _shore.Clear();
+            foreach (var area in _water)
+            {
+                var near = ((area.Center - eye).Abs() - area.Half).Max(Vector3.Zero);
+                if (near.LengthSquared() <= (ReflectionRange + Travel) * (ReflectionRange + Travel)) _shore.Add(area);
+            }
+        }
+        _aimed = 0;
+        for (int i = 0; i < _shore.Count; ++i)
+        {
+            var (center, half) = _shore[i];
             if (!Exposed(eye, center, half, 0)) continue;
-            if (i > 0) (_water[0], _water[i]) = (_water[i], _water[0]);
+            if (i > 0) (_shore[0], _shore[i]) = (_shore[i], _shore[0]);
             return true;
         }
         return false;
@@ -268,8 +295,9 @@ internal sealed class CityOcclusion(BoxWorld boxes)
     {
         var near = ((center - eye).Abs() - half).Max(Vector3.Zero);
         if (near.LengthSquared() >= ReflectionRange * ReflectionRange) return false;
-        foreach (var side in _sides)
-            if (side.DistanceTo(center) > half.Dot(side.Normal.Abs())) return false;
+        if (_frustum.Outside(center, half)) return false;
+        if (_sides[0].DistanceTo(center) > half.Dot(_sides[0].Normal.Abs()) ||
+            _sides[1].DistanceTo(center) > half.Dot(_sides[1].Normal.Abs())) return false;
         if (_mapped && Screened(center, half, Extent(half), true)) return false;
         foreach (var wall in _occluders)
             if (wall.Hides(center, half)) return false;
@@ -318,7 +346,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
         Hidden = 0;
         var frustum = camera.GetFrustum();
         using ((Godot.Collections.Array)frustum) frustum.CopyTo(_sides, 0);
-        var sides = _sides;
+        _frustum = new(_sides[2], _sides[3], _sides[4], _sides[5]);
         var eye = camera.GlobalPosition;
         Survey(camera, eye, culls);
         if (culls)
@@ -336,7 +364,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             Choose(camera);
             foreach (var thing in _inRange)
             {
-                bool hidden = Within(sides, thing.Centre, thing.Radius) && Covered(thing);
+                bool hidden = Within(thing.Centre, thing.Radius) && Covered(thing);
                 if (hidden) ++Hidden;
                 thing.Hide(hidden);
             }
@@ -363,7 +391,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
                 continue;
             }
             var centre = one.Centre;
-            bool within = Within(sides, centre, one.Radius), hidden = culls && within && Covered(centre, one.Radius);
+            bool within = Within(centre, one.Radius), hidden = culls && within && Covered(centre, one.Radius);
             if (hidden) ++Hidden;
             one.Seen = within && !hidden || centre.DistanceSquaredTo(eye) < 4f * one.Radius * one.Radius;
             if (hidden == one.Hidden) continue;
@@ -400,11 +428,8 @@ internal sealed class CityOcclusion(BoxWorld boxes)
         }
     }
 
-    private static bool Within(Plane[] sides, Vector3 centre, float radius)
-    {
-        foreach (var side in sides) if (side.DistanceTo(centre) > radius) return false;
-        return true;
-    }
+    private bool Within(Vector3 centre, float radius) =>
+        !_frustum.Outside(centre, radius) && _sides[0].DistanceTo(centre) <= radius && _sides[1].DistanceTo(centre) <= radius;
 
     private bool Covered(Fixed thing)
     {

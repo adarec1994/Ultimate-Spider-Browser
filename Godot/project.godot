@@ -14,7 +14,11 @@ config/name="Ultimate Spider-Browser"
 config/description="Browse a local Ultimate Spider-Man installation in the FileSystem dock."
 run/main_scene="res://MainMenu.tscn"
 config/project_settings_override="user://renderer.cfg"
-config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+
+[discord]
+
+application_id="1586728359499534388"
 
 [display]
 
@@ -31,7 +35,6 @@ enabled=PackedStringArray("res://addons/usm_mount/plugin.cfg")
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 
 [shader_globals]

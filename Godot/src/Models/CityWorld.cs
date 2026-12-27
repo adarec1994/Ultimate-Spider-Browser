@@ -81,6 +81,7 @@ public partial class CityWorld : Node3D
     private string _loadSummary = "";
     private readonly List<Node3D> _layers = [];
     private GameAssets? _runtime;
+    private IDisposable? _packFiles;
     private Texture2D[] _waves = [];
     private ShaderMaterial? _sea;
     private double _clock;
@@ -93,6 +94,14 @@ public partial class CityWorld : Node3D
     internal void UseMount(GameMount mount) => _runtime = new GameAssets(mount);
 
     private static void Status(string stage) => GD.Print($"[NYC] {stage}");
+
+    private void StopLoading()
+    {
+        _steps?.Dispose();
+        _steps = null;
+        _packFiles?.Dispose();
+        _packFiles = null;
+    }
 
     private void FailLoading(string message)
     {
@@ -129,14 +138,14 @@ public partial class CityWorld : Node3D
     public override void _ExitTree()
     {
         GameModel.Changed -= Reload;
-        _steps?.Dispose();
-        _steps = null;
+        StopLoading();
         _coast?.Dispose();
         _coast = null;
         ForgetSky();
         PaintedLight.Turn(0);
         _rain = null;
         _runtime = null;
+        _cityAssets?.Materials.ReleaseFrames();
         _cityAssets = null;
         _damage = null;
         Life = null;
@@ -187,8 +196,7 @@ public partial class CityWorld : Node3D
             if (_restart)
             {
                 _restart = _staged = false;
-                _steps?.Dispose();
-                _steps = null;
+                StopLoading();
                 if (_hero != null)
                 {
                     SetPlayerMode(false);
@@ -218,6 +226,7 @@ public partial class CityWorld : Node3D
                 ForgetSky();
                 _rain = null;
                 _sea = null;
+                _cityAssets?.Materials.ReleaseFrames();
                 _cityAssets = null;
                 _ocean = null;
                 _textureFrame = -1;
@@ -258,21 +267,21 @@ public partial class CityWorld : Node3D
             _cityAssets?.Materials.Atlas.Refresh();
             _clock += delta;
             UpdateWeather(delta);
-            if (_sea != null && _waves.Length > 0)
+            if (_sea != null && _waves.Length > 0 && _cityAssets != null)
             {
                 int frame = (int)(Math.Round(_clock * 30) % _waves.Length);
                 if (frame != _frame)
                 {
-                    _sea.SetShaderParameter("diffuse", _waves[frame]);
-                    _oldWater?.SetShaderParameter("diffuse", _waves[frame]);
+                    var image = _cityAssets.Materials.AnimationFrame(_waves[frame]);
+                    _sea.SetShaderParameter(PcmShader.DiffuseSlot, image);
+                    _oldWater?.SetShaderParameter(PcmShader.DiffuseSlot, image);
                 }
                 _frame = frame;
             }
         }
         catch (Exception e)
         {
-            _steps?.Dispose();
-            _steps = null;
+            StopLoading();
             FailLoading("NYC could not finish loading. See Output for details.");
             GD.PushError($"[NYC] {e}");
         }
@@ -281,6 +290,7 @@ public partial class CityWorld : Node3D
     private IEnumerable<float> LoadCity(GameAssets assets)
     {
         _loadTime.Restart();
+        if (!Engine.IsEditorHint()) _packFiles = assets.Mount.OpenPacks(loading: false);
         using var packs = assets.Mount.OpenPacks();
         using var player = PreparePlayer();
         using var audio = PrepareAudio(assets.Mount);
@@ -304,6 +314,7 @@ public partial class CityWorld : Node3D
         yield return 0.17f;
         var sea = Layer("Water");
         _ocean = world.Shared["OCEANMESH"];
+        _ocean.Preserve();
         AddGeometry(sea, _ocean, "Ocean", 0);
         _sea = sea.GetChild<MeshInstance3D>(0).Mesh.SurfaceGetMaterial(0) as ShaderMaterial;
         ReflectSea();
@@ -326,7 +337,7 @@ public partial class CityWorld : Node3D
         }
         yield return 0.18f;
         var distance = Layer("DistantBuildings");
-        var lod = CityLod.Build(distance, world, assets, detail);
+        var lod = new CityLod(distance, world, assets, detail);
         GD.Print($"[NYC] {sky}, {_waves.Length} ocean frames, {lod.Boxes} boxes, {lod.Landmarks} landmarks");
         Status("Loading streets, buildings and interiors…");
         using var programs = BuildCollision ? assets.Materials.PreparePrograms(false) : null;
@@ -350,6 +361,7 @@ public partial class CityWorld : Node3D
         var fronts = new List<CityOcclusion.Front>();
         bool walls = detail == 0 && Boxes != null && !Engine.IsEditorHint();
         programs?.Complete();
+        using var objectPrograms = TellsStory ? assets.Materials.PrepareObjectPrograms() : null;
         var city = Layer("Districts");
         var inside = Layer("Interiors");
         var patches = new CityPatches();
@@ -378,6 +390,8 @@ public partial class CityWorld : Node3D
 
         Status("Placing city objects…");
         placements.Complete();
+        objectPrograms?.Complete();
+        lod.AddLandmarks(distance, world, detail, 147f * DetailScale, DistrictRange, kind => Mathf.Min(PropRange, ReachOf(kind)));
         yield return 0.80f;
         LightLamps(world, assets);
         yield return 0.80f;
@@ -386,7 +400,7 @@ public partial class CityWorld : Node3D
             var effects = new Node3D { Name = "Destruction" };
             AddChild(effects);
             _layers.Add(effects);
-            _damage = new PropDamage(effects, assets, world, () => _effectsGain) { Littered = (pieces, model) => Story?.Litter(pieces, model) };
+            _damage = BuildDamage(effects, assets, world);
             foreach (int _ in _damage.Adopt(Boxes!, world.LookOf, look => Under(_physics, look))) yield return 0.80f;
         }
         using var support = Boxes is { } boxes ? new CityPreparation.Pending<BoxWorld.Floors>(() => new(boxes)) : null;
@@ -431,14 +445,14 @@ public partial class CityWorld : Node3D
                         generated += PlaceCollision(solid, collision, missing, model, 0, look);
                 }
                 if (Detail == LodMode.Automatic && _damage?.HasModel(model) != true && batch.CanBake())
-                    AddProps(home, together, batch, null, model, poses, begin, end, size, look, (pcm, part));
+                    AddProps(home, together, batch, null, model, poses, begin, end, size, look, (pcm, part), i == lods.Count - 1);
                 else foreach (var mesh in batch.Finish(model, merge: true))
                 {
                     Count(mesh);
                     if (SignalLamps.IsBulb(model, mesh))
                         foreach (var (bulb, places) in lamps.Split(pcm.Entry, mesh, poses))
                             AddInstances(home, bulb, model, places, begin, end, look);
-                    else AddProps(home, together, batch, mesh, model, poses, begin, end, mesh.GetAabb().Size.Length(), look, (pcm, part));
+                    else AddProps(home, together, batch, mesh, model, poses, begin, end, mesh.GetAabb().Size.Length(), look, (pcm, part), i == lods.Count - 1);
                     if (solid != null && i == 0)
                         _damage?.AddHitShapes(solid, model, mesh, poses, collision, look);
                 }
@@ -496,6 +510,9 @@ public partial class CityWorld : Node3D
         _loadSummary = $"{world.Regions.Count} districts, {world.Interiors.Count} interiors, " +
             $"{c[0]} entities, {c[1]} members, {c[2]} props, {levels} prop LODs, {_meshes} batches, {_surfaces} surfaces.";
     }
+
+    private PropDamage BuildDamage(Node3D effects, GameAssets assets, WorldIndex world) =>
+        new(effects, assets, world, () => _effectsGain) { Littered = (pieces, model) => Story?.Litter(pieces, model) };
 
     private void AddInstances(Node3D root, ArrayMesh mesh, string model, List<Transform3D> poses,
         float begin = 0, float end = TokenRange, WorldIndex.Look? look = null, (PcmReader Pcm, int Part)? piece = null, float? whole = null, float partition = 0f)

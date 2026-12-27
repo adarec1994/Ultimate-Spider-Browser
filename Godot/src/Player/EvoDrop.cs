@@ -34,7 +34,7 @@ internal sealed partial class EvoDrop : Node3D
             vec3 tone = lit > 0.35 ? bright : dark;
             if (lit > 0.88) tone = mix(rim, vec3(1.0), 0.6);
             if (face < 0.42) tone = rim;
-            ALBEDO = tone;
+            ALBEDO = OUTPUT_IS_SRGB ? tone : pow(tone, vec3(2.2));
         }
         """;
     private const string Ink = """

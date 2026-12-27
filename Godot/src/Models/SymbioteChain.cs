@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Archive;
 using System;
 
 namespace SpiderBrowser.Models;
@@ -24,13 +25,21 @@ public partial class SymbioteChain : MeshInstance3D
     [Export] public Vector3 Point5 { get => _points[4]; set => Change(ref _points[4], value); }
     [Export] public Vector3 Point6 { get => _points[5]; set => Change(ref _points[5], value); }
 
-    internal Color? Dye { get; init; }
-    internal float Taper { get; init; } = 0.72f;
+    internal bool Barbed { get; init; }
+
+    private const float Swell = 4.5f, Thinnest = 0.01f;
+    private const int Sides = 5;
+    internal static readonly Color Suit = Color.Color8(0x53, 0x3E, 0x68), Flesh = Color.Color8(0xFF, 0x2C, 0x2C);
+    private static readonly (float At, float Wide)[] Tapered = [(0f, 0.234f), (0.9046f, 0.045f), (0.97f, 0.028f), (1f, 0f)], Pointed = [(0f, 0.2f), (1f, 0f)],
+        Notched = [(0f, 0.21f), (0.44f, 0.2f), (0.48f, 0.11f), (0.52f, 0.19f), (0.76f, 0.18f), (0.8f, 0.09f), (0.85f, 0.16f), (1f, 0f)];
+
+    private int Knots => Shape == CrossSection.Tongue && !Barbed ? 5 : 6;
+    private float Girth => Shape == CrossSection.Tongue ? Barbed ? 0.15f : 0.22f : Barbed ? 0.2f : 0.4f;
 
     private readonly Vector3[] _points = new Vector3[6];
     private Vector3 _profile;
     private Vector3[] _curve = [], _vertices = [], _normals = [];
-    private Vector2[] _circle = [];
+    private float[] _wide = [];
     private Color[] _colors = [];
     private int[] _indices = [];
     private bool _pending;
@@ -57,57 +66,35 @@ public partial class SymbioteChain : MeshInstance3D
         Callable.From(Rebuild).CallDeferred();
     }
 
-    private void BuildTopology(int steps, int sides)
+    private void BuildTopology(int steps)
     {
-        _curve = new Vector3[5 * steps + 1];
-        _vertices = new Vector3[_curve.Length * sides];
+        _curve = new Vector3[(Knots - 1) * steps + 1];
+        _wide = new float[_curve.Length];
+        _vertices = new Vector3[_curve.Length * Sides];
         _normals = new Vector3[_vertices.Length];
         _colors = new Color[_vertices.Length];
-        _circle = new Vector2[sides];
-        _indices = new int[(_curve.Length - 1) * sides * 6];
-        Color color = Dye ?? Shape switch
-        {
-            CrossSection.Tongue => new(0.55f, 0.060f, 0.095f),
-            CrossSection.Blade => new(0.62f, 0.035f, 0.025f),
-            _ => new(0.16f, 0.055f, 0.23f)
-        };
+        _indices = new int[(_curve.Length - 1) * Sides * 6];
+        Array.Fill(_colors, Barbed || Shape == CrossSection.Tongue ? Flesh : Suit);
+        var outline = Barbed ? Notched : Shape == CrossSection.Tongue ? Pointed : Tapered;
         int cursor = 0;
-        for (int j = 0; j < sides; ++j)
+        for (int ring = 0; ring < _curve.Length; ++ring)
         {
-            _circle[j] = Vector2.FromAngle(Mathf.Tau * j / sides);
-            Color shade = Shape == CrossSection.Tongue && _circle[j].Y > 0.7f
-                ? color.Darkened(0.28f) : color;
-            for (int ring = 0; ring < _curve.Length; ++ring)
+            _wide[ring] = Girth * Swell * Width(outline, ring / (_curve.Length - 1f));
+            if (ring == _curve.Length - 1) break;
+            for (int j = 0; j < Sides; ++j)
             {
-                int a = ring*sides + j;
-                _colors[a] = shade;
-                if (ring == _curve.Length - 1) break;
-                int b = ring*sides + (j + 1) % sides;
-                _indices[cursor++] = a;
-                _indices[cursor++] = b;
-                _indices[cursor++] = a + sides;
-                _indices[cursor++] = b;
-                _indices[cursor++] = b + sides;
-                _indices[cursor++] = a + sides;
+                int a = ring * Sides + j, b = ring * Sides + (j + 1) % Sides;
+                foreach (int corner in (ReadOnlySpan<int>)[a, b, a + Sides, b, b + Sides, a + Sides]) _indices[cursor++] = corner;
             }
         }
     }
 
-    private Vector2 Radii(float along, float diameter)
+    private static float Width((float At, float Wide)[] outline, float along)
     {
-        if (Shape == CrossSection.Tongue)
-        {
-            float root = Math.Min(1, 0.58f + along * 3);
-            float tip = Math.Clamp((1 - along) / 0.48f, 0, 1);
-            return new Vector2(0.22f, 0.052f) * (diameter * root * tip);
-        }
-        if (Shape == CrossSection.Blade)
-        {
-            float root = Math.Min(1, 0.72f + along * 2);
-            float tip = MathF.Pow(Math.Clamp((1 - along) / 0.56f, 0, 1), 1.18f);
-            return new Vector2(0.26f, 0.070f) * (diameter * root * tip);
-        }
-        return Vector2.One * (diameter * 0.5f * (1 - Taper * along));
+        int next = 1;
+        while (next < outline.Length - 1 && along > outline[next].At + 1e-4f) ++next;
+        var (from, to) = (outline[next - 1], outline[next]);
+        return Mathf.Lerp(from.Wide, to.Wide, Math.Clamp((along - from.At) / (to.At - from.At), 0f, 1f));
     }
 
     internal void Lay(Transform3D into, Vector3[] path, float width)
@@ -135,58 +122,66 @@ public partial class SymbioteChain : MeshInstance3D
         Schedule();
     }
 
+    private void Stretch(Span<Vector3> path)
+    {
+        var root = path[0];
+        float whole = root.DistanceTo(path[^1]), reach = root.DistanceTo(_tip);
+        if (whole < 1e-4f || reach < 1e-4f) return;
+        var way = (_tip - root) / reach;
+        foreach (ref var knot in path)
+        {
+            float share = root.DistanceTo(knot) / whole, weight = share * _extension * _extension;
+            var near = whole > reach ? root + (knot - root) * (reach / whole) : knot;
+            knot = near.Lerp(root + way * (reach * share), Math.Clamp(weight, 0f, 1f));
+        }
+    }
+
     private void Rebuild()
     {
         _pending = false;
         if (!IsInsideTree() || _surface == null) return;
-        float diameter = Math.Clamp(Profile.X, 0, 4);
-        if (_extension > 0) diameter = Math.Max(0.22f * _extension, diameter);
-        if (diameter <= 0.0001f || !float.IsFinite(diameter))
+        float width = Math.Clamp(Profile.X, 0f, 4f);
+        if (_extension > 0f) width = Math.Max(0.22f * _extension, width);
+        if (width < Thinnest || !float.IsFinite(width))
         {
             if (_surface.GetSurfaceCount() != 0) _surface.ClearSurfaces();
             return;
         }
-        int steps = Shape == CrossSection.Tube ? 4 : 8;
-        int sides = Shape switch { CrossSection.Tongue => 12, CrossSection.Blade => 10, _ => 8 };
-        if (_circle.Length != sides) BuildTopology(steps, sides);
+        int knots = Knots, steps = knots - 1;
+        if (_wide.Length != (knots - 1) * steps + 1) BuildTopology(steps);
 
-        for (int span = 0; span < 5; ++span)
-            for (int j = 0; j < steps; ++j)
-                _curve[span*steps+j] = _points[span].CubicInterpolate(_points[span+1],
-                    _points[Math.Max(span-1, 0)], _points[Math.Min(span+2, 5)], j / (float)steps);
-        _curve[^1] = _points[^1];
-        if (_extension > 0)
+        Span<Vector3> path = stackalloc Vector3[knots];
+        if (_extension > 0f && Profile.X <= Thinnest)
+            for (int i = 0; i < knots; ++i) path[i] = _base.Lerp(_tip, _extension * i / (knots - 1f));
+        else
         {
-            bool animated = Profile.X > 0.01f;
-            var root = animated ? _points[0] : _base;
-            for (int i = 0; i < _curve.Length; ++i)
-            {
-                float t = i / (float)(_curve.Length - 1);
-                Vector3 curve = animated ? _curve[i] : root;
-                Vector3 line = root.Lerp(_tip, t);
-                if (animated) line += (curve - root.Lerp(_points[^1], t)) * ((1 - t) * 0.45f);
-                _curve[i] = curve.Lerp(line, _extension);
-            }
+            _points.AsSpan(0, knots).CopyTo(path);
+            if (_extension > 0f) Stretch(path);
         }
+        for (int span = 0; span < knots - 1; ++span)
+        {
+            Vector3 from = path[span], to = path[span + 1], before = span > 0 ? path[span - 1] : 2f * from - to, after = span + 2 < knots ? path[span + 2] : 2f * to - from;
+            for (int j = 0; j < steps; ++j) _curve[span * steps + j] = from.CubicInterpolate(to, before, after, j / (float)steps);
+        }
+        _curve[^1] = path[^1];
 
         Vector3 side = Vector3.Zero;
         for (int i = 0; i < _curve.Length; ++i)
         {
-            var tangent = (_curve[Math.Min(i+1, _curve.Length-1)] - _curve[Math.Max(0, i-1)]).Normalized();
+            var tangent = (_curve[Math.Min(i + 1, _curve.Length - 1)] - _curve[Math.Max(0, i - 1)]).Normalized();
             if (tangent.IsZeroApprox()) tangent = Vector3.Up;
             side -= tangent * side.Dot(tangent);
             if (side.LengthSquared() < 1e-8f)
                 side = tangent.Cross(Math.Abs(tangent.Y) > 0.9f ? Vector3.Right : Vector3.Up);
             side = side.Normalized();
             var up = side.Cross(tangent).Normalized();
-            var radius = Radii((float)i / (_curve.Length-1), diameter);
-            for (int j = 0; j < sides; ++j)
+            float radius = _wide[i] * width;
+            for (int j = 0; j < Sides; ++j)
             {
-                var u = side * _circle[j].X;
-                var v = up * _circle[j].Y;
-                int index = i*sides + j;
-                _vertices[index] = _curve[i] + u * radius.X + v * radius.Y;
-                _normals[index] = (u / Math.Max(0.0001f, radius.X) + v / Math.Max(0.0001f, radius.Y)).Normalized();
+                var (sin, cos) = MathF.SinCos(Mathf.Tau * j / Sides);
+                int index = i * Sides + j;
+                _normals[index] = side * cos + up * sin;
+                _vertices[index] = _curve[i] + _normals[index] * radius;
             }
         }
 
@@ -200,18 +195,20 @@ public partial class SymbioteChain : MeshInstance3D
         _surface.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }
 
-    internal static void Attach(Skeleton3D rig, int mask, string model, PcmShader materials)
+    internal static void Attach(Skeleton3D rig, int mask, GameEntry model, GameAssets assets)
     {
-        bool carnage = model.Contains("carnage", StringComparison.OrdinalIgnoreCase);
+        bool barbed = model.Name.Contains("carnage", StringComparison.OrdinalIgnoreCase);
         for (int i = 0; i < Names.Length; ++i)
         {
             if ((mask & (1 << i)) == 0) continue;
+            bool tongue = i == 4;
             rig.AddChild(new SymbioteChain
             {
                 Name = Names[i],
-                Shape = i == 4 ? CrossSection.Tongue : carnage ? CrossSection.Blade : CrossSection.Tube,
+                Shape = tongue ? CrossSection.Tongue : barbed ? CrossSection.Blade : CrossSection.Tube,
+                Barbed = barbed,
                 Skeleton = new NodePath(""),
-                MaterialOverride = materials.Procedural()
+                MaterialOverride = assets.Materials.Glossy(assets.ResolveTexture(model, tongue && !barbed ? "shaded_tongue" : "shaded_tentacles"))
             });
         }
     }

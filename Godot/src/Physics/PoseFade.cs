@@ -22,8 +22,8 @@ internal sealed partial class PoseFade : SkeletonModifier3D
         for (int i = 0; i < count; ++i)
         {
             Vector3 place = rig.GetBonePosePosition(i);
-            var turn = rig.GetBonePoseRotation(i);
-            (_places[i], _turns[i]) = still > 0f ? (place.Lerp(_places[i], still), turn.Slerp(_turns[i], still)) : (place, turn);
+            var turn = rig.GetBonePoseRotation(i).Normalized();
+            (_places[i], _turns[i]) = still > 0f ? (place.Lerp(_places[i], still), turn.Slerp(_turns[i], still).Normalized()) : (place, turn);
         }
         _time = _left = time;
         Influence = 1f;

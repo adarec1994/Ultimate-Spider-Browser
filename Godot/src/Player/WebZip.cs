@@ -152,6 +152,8 @@ public partial class WebZip : RefCounted
         return first.Slerp(last, Travel / Duration).Orthonormalized();
     }
 
+    internal float Cast => Math.Clamp((Elapsed - _shotTime) / MathF.Max(ReleaseTime - _shotTime, 0.01f), 0f, 1f);
+
     internal bool StrandActive =>
         Elapsed + 0.00001f >= _shotTime && (Crawling || Elapsed + 0.00001f < ReleaseTime);
 

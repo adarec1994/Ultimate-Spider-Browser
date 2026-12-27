@@ -12,7 +12,8 @@ internal sealed class VenomShock
     internal const uint Hits = 32, Bursts = 33, Charges = 40;
     internal const string Crackle = "miles_crackle", Zap = "miles_zap", Boom = "miles_burst";
     internal static readonly string[] Limbs = ["BIP01 R HAND", "BIP01 L HAND", "BIP01 R FOOT", "BIP01 L FOOT"];
-    private static readonly Color Yellow = new("ffc800");
+    private static readonly Color Yellow = new("ffc800"), Pale = new("fff3b0");
+    private const float Stray = 0.18f;
     private static readonly (string Name, float Lasts)[] Spark = [("FX_SHOCKHIT_B", 0.3f), ("FX_ELECTROHIT_S_B", 0.34f)], Blast = [("FX_SHOCKHIT_B", 0.3f), ("FX_ELECTROHIT_B", 0.6f)], Glow = [("FX_ELECTROCHARGE_B", 0.4f)];
     private readonly Dictionary<string, GameEntry> _found = [];
     private readonly GameAssets _assets;
@@ -41,15 +42,28 @@ internal sealed class VenomShock
         return new VenomShock(assets);
     }
 
+    private static float Between(float low, float high) => (float)GD.RandRange(low, high);
+
+    private static IEnumerable<(string Name, float Lasts)> Mix(bool burst)
+    {
+        var pool = burst ? Blast : Spark;
+        int chosen = GD.RandRange(burst ? 1 : 0, pool.Length);
+        return chosen == pool.Length ? pool : [pool[chosen]];
+    }
+
+    internal static bool Lucky(uint what) => GD.Randf() < (what >= Charges ? 0.35f : what == Bursts ? 0.85f : 0.45f);
+
     internal void Show(SpiderMan body, uint what, Vector3 at)
     {
         bool charge = what >= Charges && what < Charges + Limbs.Length;
         if (!charge && what is not (Hits or Bursts) || body.GetParent() is not { } world) return;
         int bone = charge ? body.Rig.FindBone(ClipSignal.BoneName(Limbs[what - Charges])) : -1;
-        foreach (var (name, lasts) in charge ? Glow : what == Bursts ? Blast : Spark)
+        foreach (var (name, lasts) in charge ? Glow : Mix(what == Bursts))
         {
             if (!_found.TryGetValue(name, out var entry) || GameEffect.Create(_assets, entry, quiet: true) is not { } effect) continue;
-            (effect.Wash, effect.Left) = (Yellow, lasts);
+            (effect.Wash, effect.Left) = (Yellow.Lerp(Pale, GD.Randf() * 0.5f), lasts * Between(0.6f, 1.35f));
+            effect.Size *= what == Bursts ? Between(0.9f, 1.5f) : Between(0.55f, 1.3f);
+            effect.Rotation = new Vector3(GD.Randf(), GD.Randf(), GD.Randf()) * MathF.Tau;
             if (bone >= 0)
             {
                 var grip = new BoneAttachment3D { BoneIdx = bone };
@@ -59,7 +73,7 @@ internal sealed class VenomShock
                 continue;
             }
             world.AddChild(effect);
-            effect.GlobalPosition = at;
+            effect.GlobalPosition = at + new Vector3(Between(-1f, 1f), Between(-1f, 1f), Between(-1f, 1f)) * Stray;
         }
     }
 }

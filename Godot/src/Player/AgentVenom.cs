@@ -16,7 +16,7 @@ public partial class AgentVenom : Venom
     private float _aloft;
     private string _tread = "";
     private Vector3 _slip, _stood;
-    private bool _pulled, _fast, _holds;
+    private bool _pulled, _fast, _holds, _soars;
     private float _held, _leapLeft, _smoke;
     private Vector3 _dashWay;
     private float _paused = 1f;
@@ -107,6 +107,7 @@ public partial class AgentVenom : Venom
         if (way.IsZeroApprox()) way = Vector3.Forward.Rotated(Up, Yaw);
         (_dash, _dashWay, Facing) = (DashTime, way, way);
         ++_dashed;
+        _soars = false;
         Coyote = 0f;
         Air.Begin(JumpType.Charged);
         PlayOnce("agent_dash");
@@ -162,6 +163,7 @@ public partial class AgentVenom : Venom
         _leap = -1f;
         Flash(share > 0.35f && Wall == Vector3.Zero ? AgentEffects.Bound : AgentEffects.Hop, Wall != Vector3.Zero ? Middle : Foot);
         Bounds(Mathf.Lerp(Lowest, Highest, share) * Of(Gene.Leap), Mathf.Lerp(RunSpeed + 1f, 27f, share), direction, "SuperJumpLaunch");
+        _soars = true;
         Input.StartJoyVibration(0, 0.4f * share, 0.6f * share, 0.15f);
     }
 
@@ -368,7 +370,7 @@ public partial class AgentVenom : Venom
     protected override void Land(float impact, Vector2 move)
     {
         LandSound();
-        (_dash, _dashed) = (0f, 0);
+        (_dash, _dashed, _soars) = (0f, 0, false);
         if (impact < -34f) Flash(AgentEffects.Crash, Foot);
         else if (impact < -15f) Flash(AgentEffects.Lands, Foot);
         if (Burdened) return;
@@ -380,34 +382,20 @@ public partial class AgentVenom : Venom
         Motion.Snap(Action);
     }
 
-    private const float Plunges = -25f, Deep = 32f, Rights = 0.42f;
     private static readonly string[] Launches = ["SuperJumpLaunch", "JumpLaunch"];
 
-    protected override string FallPose()
-    {
-        bool dives = Motion.Selected is "agent_dive" or "agent_diving";
-        if (Velocity.Y > Plunges) return "JumpToFly";
-        var from = Visual.GlobalPosition;
-        if (dives)
-        {
-            if (Ray(from, from + Up * (Velocity.Y * Rights)) == null) return "agent_diving";
-            PlayOnce("agent_undive");
-            return Action;
-        }
-        if (Motion.Selected == "agent_undive" || Gunning || Rooted || Ray(from, from - Up * Deep) != null) return "JumpToFly";
-        PlayOnce("agent_dive");
-        return Action;
-    }
+    protected override string FallPose() => _soars ? "BigJumpFly" : base.FallPose();
 
     private void Plunge()
     {
-        if (IsOnFloor() || Wall != Vector3.Zero || Rooted || Burdened) return;
-        if (ActionTime > 0f && ActionTime < 100f && (Velocity.Y < -3f && Array.IndexOf(Launches, Action) >= 0 || Action is "agent_start" or "agent_sprintstart" or "agent_landrun" or "SoftJmpLandToRun")) ActionTime = 0f;
-        else if (ActionTime > 0f && Action == "agent_dive")
+        if (IsOnFloor() || Wall != Vector3.Zero || Rooted || Burdened)
         {
-            var from = Visual.GlobalPosition;
-            if (Ray(from, from + Up * (Velocity.Y * Rights)) != null) PlayOnce("agent_undive");
+            if (Wall != Vector3.Zero || IsOnFloor() && Action != "SuperJumpLaunch") _soars = false;
+            return;
         }
+        bool lapses = ActionTime > 0f && ActionTime < 100f && (Velocity.Y < -3f && Array.IndexOf(Launches, Action) >= 0 || Action is "agent_start" or "agent_sprintstart" or "agent_landrun" or "SoftJmpLandToRun");
+        if (lapses) ActionTime = 0f;
+        if (_soars && Action == "SuperJumpLaunch" && ActionTime <= 0.00001f) PlayOnce("BigJumpToFly");
     }
 
     private protected override string Poses(string state) => Drills(Postures(state), IsOnFloor());

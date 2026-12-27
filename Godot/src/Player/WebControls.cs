@@ -14,12 +14,12 @@ public partial class WebControls : RefCounted
     public bool Zip { get; set; }
     public bool ThrowWeb { get; set; }
     private const float Patience = 0.1f;
-    private int _blockedTriggers;
+    private int _blockedTriggers, _tapped, _ripe;
     private float _rightPull = -1f, _leftPull = -1f;
 
     public void Reset()
     {
-        Swing = Shot = Reel = _blockedTriggers = 0;
+        Swing = Shot = Reel = _blockedTriggers = _tapped = _ripe = 0;
         Pending = Zip = ThrowWeb = false;
         _rightPull = _leftPull = -1f;
         if (Binds.Down(JoyAxis.TriggerRight)) _blockedTriggers |= 1;
@@ -68,10 +68,18 @@ public partial class WebControls : RefCounted
                 if (trigger.AxisValue <= 0.35f)
                 {
                     _blockedTriggers &= ~flag;
-                    Pull(right) = -1f;
-                    Button(right, Pad, false);
+                    if (Pull(right) >= 0f)
+                    {
+                        Commit(right);
+                        _tapped |= flag;
+                    }
+                    else if (((_tapped | _ripe) & flag) == 0) Button(right, Pad, false);
                 }
-                else if (trigger.AxisValue >= 0.65f && (_blockedTriggers & flag) == 0) Press(right);
+                else if (trigger.AxisValue >= 0.65f && (_blockedTriggers & flag) == 0)
+                {
+                    (_tapped, _ripe) = (_tapped & ~flag, _ripe & ~flag);
+                    Press(right);
+                }
                 break;
         }
     }
@@ -96,8 +104,13 @@ public partial class WebControls : RefCounted
 
     internal void Step(float delta)
     {
+        int over = _ripe;
+        (_ripe, _tapped) = (_tapped, 0);
         foreach (bool right in (ReadOnlySpan<bool>)[true, false])
+        {
+            if ((over & (right ? 1 : 2)) != 0) Button(right, Pad, false);
             if (Pull(right) >= 0f && (Pull(right) += delta) >= Patience) Commit(right);
+        }
     }
 
     private void SetReel(int source, bool pressed) => Reel = pressed ? Reel | source : Reel & ~source;

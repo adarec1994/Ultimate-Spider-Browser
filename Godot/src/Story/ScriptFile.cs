@@ -81,7 +81,9 @@ internal sealed class ScriptFile
         for (int i = 0; i < textCount; ++i)
         {
             int size = Int(p);
-            Texts[i] = Encoding.Latin1.GetString(data, p + 4, size).Split('\0')[0];
+            ReadOnlySpan<byte> text = data.AsSpan(p + 4, size);
+            int end = text.IndexOf((byte)0);
+            Texts[i] = Encoding.Latin1.GetString(end < 0 ? text : text[..end]);
             p = Align(p + 4 + size, 4);
         }
         int first = p;
@@ -100,8 +102,12 @@ internal sealed class ScriptFile
             Starts[i] = new(Called(at), Int(at + 12) / 4, Int(at + 16), Int(at + 20), type, arguments);
         }
         Global = Array.Find(Classes, c => c.Global) ?? throw new InvalidDataException($"{name} has no global object.");
-        foreach (var (function, start, length) in _pending) function.Steps = Decode(code + start, 2 * length, library);
+        var steps = new List<Step>();
+        var offsets = new List<int>();
+        foreach (var (function, start, length) in _pending)
+            function.Steps = Decode(code + start, 2 * length, library, steps, offsets);
         _pending.Clear();
+        _pending.TrimExcess();
         _data = [];
     }
 
@@ -117,13 +123,13 @@ internal sealed class ScriptFile
         return made;
     }
 
-    private Step[] Decode(int start, int size, Func<int, int, object?> library)
+    private Step[] Decode(int start, int size, Func<int, int, object?> library, List<Step> steps, List<int> offsets)
     {
-        var steps = new List<Step>();
-        var at = new Dictionary<int, int>();
+        steps.Clear();
+        offsets.Clear();
         for (int p = start; p < start + size;)
         {
-            at[p] = steps.Count;
+            offsets.Add(p);
             int word = Half(p);
             p += 2;
             var step = new Step { Code = (byte)(word >> 8), Kind = (Operand)(word & 0x7F), Size = 1 };
@@ -163,7 +169,11 @@ internal sealed class ScriptFile
         }
         var result = steps.ToArray();
         for (int i = 0; i < result.Length; ++i)
-            if (result[i].Kind == Operand.Jump) result[i].A = at.GetValueOrDefault(result[i].A, result.Length);
+        {
+            if (result[i].Kind != Operand.Jump) continue;
+            int target = offsets.BinarySearch(result[i].A);
+            result[i].A = target < 0 ? result.Length : target;
+        }
         return result;
     }
 }

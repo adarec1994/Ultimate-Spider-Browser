@@ -369,7 +369,7 @@ public partial class OverheadMap : Control
         var page = Page();
         float height = _at.Y, shrink = height > Storey ? 1f - (height - Storey) * 0.0005f : 1f;
         bool dots = height > High;
-        static Player.HeroRole? Special(Player.HeroRole role) => role.Guest || role == Player.HeroRole.Sable ? role : null;
+        static Player.HeroRole? Special(Player.HeroRole role) => role.Guest || role.Roams ? role : null;
         var self = Special(_city.Role);
         var guest = self;
         Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : dot ? SableMark.Dot : SableMark.Mark;
@@ -381,7 +381,7 @@ public partial class OverheadMap : Control
                 DrawTexture(own, own.GetSize() * -0.5f, tint);
                 DrawSetTransformMatrix(Transform2D.Identity);
             }
-            else panel.Stamp(this, icon, at, page.X * size, page.Y * size, tint);
+            else panel.Stamp(this, icon, at, page.X * size, page.Y * size, tint, guest == Player.HeroRole.Carnage && icon.EndsWith("_venom") ? CarnageMark.Red(panel.Picture(icon)) : null);
         }
         void Show(string icon, Vector3 place, Vector2 aside = default)
         {

@@ -5,6 +5,7 @@ using SpiderBrowser.Physics;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 
@@ -72,7 +73,7 @@ internal sealed partial class PersonModel
 
     public Vector3? Limb(string name)
     {
-        if (_bones == null || !_bones.IsInsideTree()) return null;
+        if (_bones == null || !GodotObject.IsInstanceValid(_bones) || !_bones.IsInsideTree()) return null;
         int cut = name.LastIndexOf('_');
         if (cut > 0 && SymbioteChain.Names.FirstOrDefault(n => n.Equals(name[..cut], StringComparison.OrdinalIgnoreCase)) is { } chain)
             return _bones.GetNodeOrNull<SymbioteChain>(chain) is { } tentacle ? tentacle.GlobalTransform * tentacle.Get("Point" + name[(cut + 1)..]).AsVector3() : null;
@@ -83,7 +84,7 @@ internal sealed partial class PersonModel
 
     public Transform3D? Bone(string name)
     {
-        if (_bones == null || !_bones.IsInsideTree() || Joint(name) is not (>= 0 and var bone)) return null;
+        if (_bones == null || !GodotObject.IsInstanceValid(_bones) || !_bones.IsInsideTree() || Joint(name) is not (>= 0 and var bone)) return null;
         return _bones.GlobalTransform * _bones.GetBoneGlobalPose(bone);
     }
 
@@ -329,7 +330,28 @@ internal sealed partial class PersonModel
         internal Texture2D[][]? Pictures;
         internal (Mesh Mesh, Skin Skin)? Web;
     }
-    internal sealed record Preparation(byte[]? PackData, Dictionary<uint, Prepared> People);
+    internal sealed record Preparation(byte[]? PackData, Dictionary<uint, Prepared> People)
+    {
+        private bool _ready;
+
+        internal bool Loading()
+        {
+            if (_ready) return false;
+            long start = Stopwatch.GetTimestamp();
+            try
+            {
+                foreach (var actor in People.Values)
+                    while (actor.WebModel?.PrepareMaterial() == true || actor.Model?.PrepareMaterial() == true)
+                        if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 1.25) return true;
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                GD.PushWarning($"[Traffic] Preparing materials: {e.Message}");
+            }
+            _ready = true;
+            return false;
+        }
+    }
 
     internal static Preparation Prepare(GameAssets assets, Archive.GameEntry pack, CharacterAnimations reader, System.Threading.CancellationToken stop)
     {
@@ -423,7 +445,7 @@ internal sealed partial class PersonModel
     public float Length(string clip) => _clips.TryGetValue(clip, out var name) ? (float)_player.GetAnimation(name).Length : 0.5f;
 
     public bool Staged { get; set; }
-    internal Skeleton3D? Bones => _bones;
+    internal Skeleton3D? Bones => GodotObject.IsInstanceValid(_bones) ? _bones : null;
 
     public void Show(CarPerson person)
     {

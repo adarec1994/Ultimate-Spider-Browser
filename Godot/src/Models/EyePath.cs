@@ -20,6 +20,14 @@ internal sealed class EyePath
         clip.SetMeta(Key, kept);
     }
 
+    public static void Copy(Animation from, Animation to, float speed = 1f)
+    {
+        if (!from.HasMeta(Key)) return;
+        var kept = from.GetMeta(Key).AsFloat32Array();
+        kept[0] *= speed;
+        to.SetMeta(Key, kept);
+    }
+
     public static EyePath? Of(Animation? clip) => clip != null && clip.HasMeta(Key) ? new(clip.GetMeta(Key).AsFloat32Array()) : null;
 
     private (Vector3 Place, Quaternion Turn) At(int frame, int node)

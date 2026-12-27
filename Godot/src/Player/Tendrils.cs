@@ -6,7 +6,7 @@ namespace SpiderBrowser.Player;
 public partial class Tendrils : Node3D
 {
     private const int Knots = 6, Most = 8, Coils = 3, Ties = 18, LashKnots = 18;
-    private static readonly Color Suit = new(0.16f, 0.055f, 0.23f);
+    private static readonly Color Suit = Models.SymbioteChain.Suit;
 
     private sealed class Arm
     {

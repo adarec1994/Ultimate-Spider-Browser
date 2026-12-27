@@ -449,7 +449,7 @@ public partial class CityLife
         {
             _aside = side;
             if (_hero is not { } hero || touched.Contains(Token) || !Teams.Hostile(who.Team, HeroTeam) || person.Spared.Contains(CarPerson.Hero) ||
-                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck.Huge ? Stout : Girth)) continue;
+                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck.Bulky ? Stout : Girth)) continue;
             touched.Add(Token);
             if (prey == Token) who.Meets();
             landed |= Lands(person, attack, hero, null);

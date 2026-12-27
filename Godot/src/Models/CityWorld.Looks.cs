@@ -18,7 +18,8 @@ public partial class CityWorld
     private readonly HashSet<Node3D> _lost = [];
     internal PropDamage.Ward? WardOf(Node3D node) => _wards.GetValueOrDefault(node);
     internal PropDamage.Ward? Guard(string name, Node3D node, StaticBody3D? body, WorldIndex.DamageSource source, GameEntry? wreck) => _damage?.Guard(name, node, body, source, wreck);
-    private WorldIndex? _index;
+    private Dictionary<uint, List<WorldIndex.Piece>>? _named;
+    private List<(uint Name, Transform3D Pose, WorldIndex.Look? Look)>? _marks;
     private Node3D? _loose;
 
     private void ForgetLooks()
@@ -31,7 +32,7 @@ public partial class CityWorld
         _wards.Clear();
         _first.Clear();
         _lost.Clear();
-        (_index, _loose) = (null, null);
+        (_named, _marks, _loose) = (null, null, null);
         ForgetWater();
         ForgetBaked();
     }
@@ -74,12 +75,13 @@ public partial class CityWorld
     private void KeepNames(WorldIndex world, Node3D[] roots)
     {
         if (!TellsStory) return;
-        _index = world;
+        (_named, _marks) = (world.Named, world.Marks);
         _loose = Layer("Entities");
         foreach (var look in _homes.Keys) if (look.Variant > 0) Boxes?.Show(NameOf(look), false);
         foreach (var pieces in world.Named.Values)
             foreach (var piece in pieces)
             {
+                piece.Pcm.Preserve();
                 _stands[(piece.Pcm, piece.Part, piece.Look, piece.Pose)] = null;
                 _drawn[(piece.Pcm, piece.Part, piece.Look)] = [];
             }
@@ -97,7 +99,7 @@ public partial class CityWorld
 
     internal Node3D? Take(string name)
     {
-        if (_index == null || _loose == null || !_index.Named.TryGetValue(GameAssets.Hash(name), out var all)) return null;
+        if (_named == null || _loose == null || !_named.TryGetValue(GameAssets.Hash(name), out var all)) return null;
         var pieces = all.Where(p => Now(p.Look)).ToArray();
         if (pieces.Length == 0) return null;
         var key = (GameAssets.Hash(name), pieces[0].Look);
@@ -155,7 +157,7 @@ public partial class CityWorld
 
     internal (Transform3D Pose, Aabb Box)? Standing(string name)
     {
-        if (_index == null || !_index.Named.TryGetValue(GameAssets.Hash(name), out var all)) return null;
+        if (_named == null || !_named.TryGetValue(GameAssets.Hash(name), out var all)) return null;
         var pieces = all.Where(p => Now(p.Look)).ToArray();
         if (pieces.Length == 0) return null;
         var batch = new WorldBatch((int)Detail);
@@ -167,11 +169,11 @@ public partial class CityWorld
     internal Node3D? Mark(string name)
     {
         uint hash = GameAssets.Hash(name);
-        return _index?.Marks.FirstOrDefault(m => m.Name == hash && Now(m.Look)) is { Name: not 0 } mark ? Marked(name, mark.Pose) : null;
+        return _marks?.FirstOrDefault(m => m.Name == hash && Now(m.Look)) is { Name: not 0 } mark ? Marked(name, mark.Pose) : null;
     }
 
     internal IEnumerable<(uint Name, Transform3D Pose)> MarksAround(Vector3 at, float radius) =>
-        _index?.Marks.Where(m => m.Pose.Origin.DistanceSquaredTo(at) <= radius * radius && Now(m.Look)).Select(m => (m.Name, m.Pose)) ?? [];
+        _marks?.Where(m => m.Pose.Origin.DistanceSquaredTo(at) <= radius * radius && Now(m.Look)).Select(m => (m.Name, m.Pose)) ?? [];
 
     private Node3D? Marked(string name, Transform3D pose)
     {

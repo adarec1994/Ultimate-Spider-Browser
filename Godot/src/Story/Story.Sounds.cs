@@ -38,7 +38,6 @@ public partial class Story
     {
         var made = new StorySound { Name = name, Owner = owner, Music = music };
         if (!_banks.Has(name) && _silent.Add(name)) GD.Print($"[Story] There is no sound {name}.");
-        _sounds.Add(made);
         return made;
     }
 
@@ -47,6 +46,7 @@ public partial class Story
         sound.Clip ??= _banks.Open(sound.Name);
         (sound.Wanted, sound.Over, sound.Fade, sound.Volume) = (true, sound.Clip == null, 0f, 1f);
         sound.Wait = wait;
+        if (!_sounds.Contains(sound)) _sounds.Add(sound);
         if (!sound.Music) return;
         foreach (var other in _sounds)
             if (other != sound && other.Music && other.Wanted) (other.Fade, other.Owner) = (1f, null);
@@ -54,7 +54,7 @@ public partial class Story
 
     private static void Stop(StorySound sound)
     {
-        (sound.Wanted, sound.Over) = (false, true);
+        (sound.Wanted, sound.Over, sound.Clip) = (false, true, null);
         if (sound.Player != null && GodotObject.IsInstanceValid(sound.Player)) sound.Player.QueueFree();
         sound.Player = null;
     }
@@ -81,7 +81,7 @@ public partial class Story
 
     private bool Speaks(StoryEntity? who, string kind, string what, Cuts cuts, int rank)
     {
-        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable) return false;
+        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable or Carnage) return false;
         string Named(uint sample) => _assets.Mount.HashNames.GetValueOrDefault(sample, _banks.Lent(sample));
         switch (kind)
         {
@@ -232,7 +232,7 @@ public partial class Story
                     break;
             }
         }
-        _sounds.RemoveAll(s => s.Over && s.Owner == null);
+        _sounds.RemoveAll(static s => s.Over);
         _hero.Tongue.Advance();
         foreach (var entity in _entities)
             if (entity is { Voiced: true, Valid: true } && entity != _hero) entity.Tongue.Advance();

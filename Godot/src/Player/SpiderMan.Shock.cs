@@ -20,7 +20,7 @@ public partial class SpiderMan
         if (!Electric(move.Attack)) return;
         if (Motion.Signals(move.State).FirstOrDefault(s => s.Is("ATTACK"))?.Actor is not { } limb) return;
         int which = Array.FindIndex(VenomShock.Limbs, l => l.Equals(limb, StringComparison.OrdinalIgnoreCase));
-        if (which < 0) return;
+        if (which < 0 || !VenomShock.Lucky(VenomShock.Charges)) return;
         Sounds?.Play(VenomShock.Crackle, 0.45f);
         City?.Life?.Flash(Impacts, VenomShock.Charges + (uint)which, Tip(limb) ?? Middle);
     }
@@ -29,6 +29,7 @@ public partial class SpiderMan
     {
         if (!Electric(attack)) return;
         bool last = attack.Name is "Punch5" or "Kick5";
+        if (!VenomShock.Lucky(last ? VenomShock.Bursts : VenomShock.Hits)) return;
         Sounds?.Play(last ? VenomShock.Boom : VenomShock.Zap, last ? 0.9f : 0.75f);
         City?.Life?.Flash(Impacts, last ? VenomShock.Bursts : VenomShock.Hits, at);
     }

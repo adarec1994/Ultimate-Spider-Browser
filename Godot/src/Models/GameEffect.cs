@@ -180,6 +180,12 @@ internal sealed partial class GameEffect : Node3D
         return effect;
     }
 
+    internal static void AddPrograms(List<Shader> programs)
+    {
+        programs.Add(Paint(2));
+        programs.Add(Paint(AddsUp));
+    }
+
     private static Shader Paint(int blend)
     {
         if (Shaders.TryGetValue(blend, out var shader)) return shader;

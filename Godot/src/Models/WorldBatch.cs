@@ -71,16 +71,16 @@ internal sealed partial class PcmReader
     private void Emit(WorldBatch output, int part, int layer, Vector2 range, Transform3D? mount, Dictionary<int, PcmShader.CityBinding>? paints)
     {
         int n = Int(part + 8), table = Table(Int(part + 12), n, 8, 4096);
-        if (layer == -1)
-        {
-            string name = Name(Int(part));
-            int suffix = name.Length;
-            while (suffix > 0 && char.IsDigit(name[suffix-1])) --suffix;
-            layer = suffix > 0 && name[suffix-1] == 'c' ? 1 : 0;
-        }
+        if (layer == -1) layer = IsHouse(part) ? 1 : 0;
         output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), Float(part + 48), range, _assets.Materials, mount ?? Transform3D.Identity);
         for (int i = 0; i < n; ++i)
             AddSection(null, Table(Int(table + 8*i + 4), 1, 76, 1), output, paints);
+    }
+
+    internal bool IsHouse(int part)
+    {
+        string name = Name(Int(part)).TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        return name.EndsWith('c');
     }
 
     internal PcmShader.CityBinding? WorldMaterial(string name)
@@ -185,9 +185,13 @@ internal sealed class WorldBatch(int detail)
             yield return (_materials.Resolve(source), surface);
     }
 
+    internal float From { get; set; }
+    internal void Keep(byte[]? faces) => (_kept, _face) = (faces, 0);
+    private byte[]? _kept;
+    private int _face;
     private int _layer;
     private Vector3 _center;
-    private float _reach;
+    private float _reach, _girth;
     private Vector2 _range;
     private Transform3D _mount = Transform3D.Identity;
 
@@ -195,7 +199,8 @@ internal sealed class WorldBatch(int detail)
 
     internal void Begin(int layer, Vector3 center, float radius, Vector2 range, PcmShader materials, Transform3D mount)
     {
-        _reach = Mathf.Clamp(radius + MathF.Min(CityWorld.Seen(radius), 157f) * materials.DetailScale, 0f, 2047f) / 2048f;
+        _reach = Mathf.Clamp(layer == 2 ? From : radius + MathF.Min(CityWorld.Seen(radius), 157f) * materials.DetailScale, 0f, 2047f) / 2048f;
+        _girth = Mathf.Clamp(radius, 0f, 2047f) / 2048f;
         _materials = materials;
         _layer = layer;
         _center = center;
@@ -204,11 +209,11 @@ internal sealed class WorldBatch(int detail)
     }
 
     internal void Append(PcmShader.CityBinding material, Span<Vector3> vertices, Span<Vector3> normals,
-        Span<Vector2> uv, ReadOnlySpan<Color> colors, List<int> indices, Vector2[]? second = null, bool solid = false)
+        Span<Vector2> uv, ReadOnlySpan<Color> colors, List<int> indices, Vector2[]? second = null, bool solid = false, bool placed = false)
     {
         var key = (material, _layer, _range);
         if (!_surfaces.TryGetValue(key, out var dst)) _surfaces.Add(key, dst = new Surface { Solid = solid });
-        if (_mount != Transform3D.Identity)
+        if (!placed && _mount != Transform3D.Identity)
             for (int i = 0; i < vertices.Length; ++i)
             {
                 vertices[i] = _mount * vertices[i];
@@ -220,14 +225,17 @@ internal sealed class WorldBatch(int detail)
         dst.Colors.AddRange(colors);
         if (_layer is 1 or 2)
         {
-            var xz = new Vector2(_layer == 1 ? MathF.Round(_center.X) + _reach : _center.X, _center.Z);
+            var xz = new Vector2(MathF.Round(_center.X) + _reach, _layer == 1 ? _center.Z : MathF.Round(_center.Z) + _girth);
             Surface.Extend(dst.Centers, vertices.Length).Fill(xz);
             if (_layer == 2)
                 for (int i = 0; i < uv.Length; ++i) uv[i].X = _center.Y;
         }
         else if (second != null) dst.Centers.AddRange(second);
         dst.Uv.AddRange(uv);
-        dst.Connect(indices, start);
+        if (_kept == null) dst.Connect(indices, start);
+        else for (int i = 0; i + 2 < indices.Count; i += 3, ++_face)
+            if ((_kept[_face >> 3] >> (7 - (_face & 7)) & 1) != 0)
+                dst.Indices.AddRange([start + indices[i], start + indices[i + 1], start + indices[i + 2]]);
     }
 
     internal readonly record struct Panel(Vector2 A, Vector2 B, float Bottom, float Top, Vector2 Origin, float ReachSquared, bool Cull);
@@ -322,6 +330,25 @@ internal sealed class WorldBatch(int detail)
         }
     }
 
+    internal void DropGround(float height)
+    {
+        foreach (var (key, surface) in _surfaces.ToArray())
+        {
+            var (points, indices) = (surface.Points, surface.Indices);
+            int kept = 0;
+            for (int i = 0; i + 2 < indices.Count; i += 3)
+            {
+                float a = points[indices[i]].Y, b = points[indices[i + 1]].Y, c = points[indices[i + 2]].Y;
+                float top = MathF.Max(a, MathF.Max(b, c));
+                if (top <= height && top - MathF.Min(a, MathF.Min(b, c)) < 0.02f) continue;
+                (indices[kept], indices[kept + 1], indices[kept + 2]) = (indices[i], indices[i + 1], indices[i + 2]);
+                kept += 3;
+            }
+            indices.RemoveRange(kept, indices.Count - kept);
+            if (kept == 0) _surfaces.Remove(key);
+        }
+    }
+
     private static bool PhysicalSurface(PcmShader.CityBinding material)
     {
         string name = material.Name.ToLowerInvariant();
@@ -367,6 +394,24 @@ internal sealed class WorldBatch(int detail)
         return all ?? default;
     }
 
+    internal float Level(float top)
+    {
+        float area = 0f;
+        foreach (var surface in _surfaces.Values)
+        {
+            if (!surface.Solid) continue;
+            var (points, indices) = (surface.Points, surface.Indices);
+            for (int i = 0; i + 2 < indices.Count; i += 3)
+            {
+                var (a, b, c) = (points[indices[i]], points[indices[i + 1]], points[indices[i + 2]]);
+                if (MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) > top) continue;
+                var across = (b - a).Cross(c - a);
+                if (MathF.Abs(across.Y) > 0.6f * across.Length()) area += 0.5f * MathF.Abs(across.Y);
+            }
+        }
+        return area;
+    }
+
     internal ArrayMesh? Shadows(Surface buffer)
     {
         buffer.Clear();
@@ -391,23 +436,24 @@ internal sealed class WorldBatch(int detail)
 
     internal ArrayMesh? Distant(Surface dst, Material material, bool upper = false)
     {
-        var parts = new List<(Surface Source, Vector2 Tint)>();
+        var parts = new List<(Surface Source, Vector2 Tint, float Lift)>();
         int points = 0, indices = 0;
         foreach (var ((source, layer, _), surface) in _surfaces)
         {
             if (layer != (upper ? 1 : 0)) continue;
             if (!surface.Solid || source.Scrolling) continue;
-            parts.Add((surface, _materials.DistantTint(source)));
+            parts.Add((surface, _materials.DistantTint(source), source.Bias < 0f ? -1.5f : MathF.Min(source.Bias, 1f) * 0.35f));
             points += surface.Points.Count;
             indices += surface.Indices.Count;
         }
         if (indices == 0) return null;
         dst.Clear();
         dst.Reserve(points, indices, upper);
-        foreach (var (surface, paletteUv) in parts)
+        foreach (var (surface, paletteUv, lift) in parts)
         {
             int offset = dst.Points.Count;
-            dst.Points.AddRange(surface.Points);
+            if (lift == 0f) dst.Points.AddRange(surface.Points);
+            else for (int i = 0; i < surface.Points.Count; ++i) dst.Points.Add(surface.Points[i] + surface.Normals[i] * lift);
             dst.Normals.AddRange(surface.Normals);
             if (upper) dst.Centers.AddRange(surface.Centers);
             dst.Colors.AddRange(surface.Colors);
@@ -443,19 +489,23 @@ internal sealed class WorldBatch(int detail)
         foreach (var ((source, layer, range), s) in _surfaces)
         {
             if (scrolling.HasValue && source.Scrolling != scrolling.Value) continue;
-            string name = source.Name.ToLowerInvariant();
-            if (layer is < 0 or > 3 || name.Contains("trffc") || _materials.Placed(source) is not { } place)
+            string name = source.Name;
+            if (layer is < 0 or > 3 || name.Contains("trffc", StringComparison.OrdinalIgnoreCase) || _materials.Placed(source) is not { } place)
             {
                 _apart.Add((source, layer, range, s));
                 continue;
             }
             string label = "city";
             foreach (var special in Known)
-                if (name.Contains(special)) { label = special; break; }
-            int at = _together.FindIndex(g => g.Layer == layer && g.Range == range && g.Name == label && g.Look == place.Look);
-            if (at < 0)
+                if (name.Contains(special, StringComparison.OrdinalIgnoreCase)) { label = special; break; }
+            int at = 0;
+            foreach (ref readonly var group in CollectionsMarshal.AsSpan(_together))
             {
-                at = _together.Count;
+                if (group.Layer == layer && group.Range == range && group.Name == label && group.Look == place.Look) break;
+                ++at;
+            }
+            if (at == _together.Count)
+            {
                 _together.Add((place.Look, layer, range, s, label));
                 sizes.Add(default);
             }

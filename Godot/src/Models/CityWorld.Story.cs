@@ -67,7 +67,7 @@ public partial class CityWorld
         _spiderSuit = HeroCostume.Default(false);
         _venomSuit = HeroCostume.Default(true);
         (_gwenSuit, _milesSuit) = (HeroCostume.Gwen[0], HeroCostume.Miles[0]);
-        _webhead = HeroRole.Spider;
+        (_webhead, _fiend) = (HeroRole.Spider, HeroRole.Venom);
         Story.Begin(saved);
         Become("ULTIMATE_SPIDERMAN");
         _hero.Respawn();
@@ -86,15 +86,15 @@ public partial class CityWorld
             if (spare == null && !venom) GD.Print($"[Story] There is no {pack} to dress as.");
             costume = spare ?? HeroCostume.Default(venom);
         }
-        var role = venom ? HeroRole.Venom : costume == HeroCostume.Default(false) ? _webhead : HeroRole.Spider;
-        if (venom) _venomSuit = costume;
+        var role = venom ? costume == HeroCostume.Default(true) ? _fiend : HeroRole.Venom : costume == HeroCostume.Default(false) ? _webhead : HeroRole.Spider;
+        if (role == HeroRole.Venom) _venomSuit = costume;
         else if (role == HeroRole.Spider) _spiderSuit = costume;
         HeroPack = pack;
         if (role != Role)
         {
             if (!SwitchHero(role, true)) return;
         }
-        else if (venom || role == HeroRole.Spider)
+        else if (role == HeroRole.Venom || role == HeroRole.Spider)
         {
             try { costume.Dress(_runtime, Rig(_hero)); }
             catch (Exception e) { GD.PushWarning($"[Story] {pack}: {e.Message}"); }

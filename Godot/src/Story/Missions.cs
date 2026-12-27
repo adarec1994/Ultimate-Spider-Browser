@@ -142,6 +142,7 @@ internal sealed class Mission
 internal sealed class Missions
 {
     private const float Reach = 200f;
+    private static readonly string[] Clearing = ["kill_shenanigans()", "clear_all_scripts()"];
     private readonly Story _story;
     private readonly MissionTable? _main;
     private readonly Dictionary<string, MissionTable?> _tables = new(StringComparer.OrdinalIgnoreCase);
@@ -204,7 +205,7 @@ internal sealed class Missions
             _next = null;
             Bring(next);
         }
-        else if (Current == null && !Locked && Choose() is { } chosen)
+        else if (Current == null && !Locked && !_story.Machine.Runs(Clearing) && Choose() is { } chosen)
         {
             if (chosen.Entry.Has(0x3000)) _next = chosen;
             else Bring(chosen);
@@ -267,7 +268,7 @@ internal sealed class Missions
     {
         _turn = 0;
         _near.Clear();
-        _near.AddRange(_story.DistrictsAround(_story.Hero.Place, Reach));
+        _story.DistrictsAround(_story.Hero.Place, Reach, _near);
     }
 
     private void Collect(MissionTable table, List<Mission> best, bool sable, ref int rank)

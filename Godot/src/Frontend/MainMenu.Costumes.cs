@@ -68,7 +68,7 @@ public partial class MainMenu
         _turntable.Rotation = new Vector3(0f, -0.25f, 0f);
         bool several = Outfits.Length > 1;
         var camera = _preview!.GetChild<Camera3D>(1);
-        camera.Size = Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
+        camera.Size = Looked == HeroRole.Carnage ? 2.45f : Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
         camera.Position = new Vector3(0f, (Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
         QueueRedraw();
     }
@@ -99,7 +99,12 @@ public partial class MainMenu
         PlayCity(false);
     }
 
-    private static Rect2 Slot(int index) => new(52, 96 + 54 * index, 44, 44);
+    private Rect2 Slot(int index)
+    {
+        float step = MathF.Min(54f, 326f / Math.Max(1, _cast.Length)), size = step - 10f;
+        return new Rect2(74f - 0.5f * size, 96f + step * index, size, size);
+    }
+
     private static Rect2 SuitSlot(int index) => new(197 + (SuitSize + 8) * index, 344, SuitSize, SuitSize);
 
     private int CharacterHit(Vector2 point)

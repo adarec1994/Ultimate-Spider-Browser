@@ -17,8 +17,7 @@ internal static class AgentData
     private static readonly Dictionary<string, string> Clips = new()
     {
         ["idle"] = Idle, ["Idle_No_Blend"] = Idle, ["Walk"] = "agent_walk", ["RUN"] = "agent_run", ["Fidget1"] = "agent_twitch1", ["Fidget2"] = "agent_twitch2",
-        ["JumpLaunch"] = "agent_jump", ["JumpToFly"] = "agent_fall", ["JumpFly"] = "agent_fall", ["BigJumpFly"] = "agent_fall", ["BigJumpToFly"] = "agent_fall", ["CombatFall"] = "agent_fall",
-        ["JumpToFlyNoBlend"] = "agent_fall", ["CrawlToAir"] = "agent_fall", ["CrawlBigJumpFly"] = "agent_fall", ["SuperJumpLaunch"] = "agent_leap",
+        ["JumpLaunch"] = "agent_jump", ["SuperJumpLaunch"] = "agent_leap",
         ["SoftJmpLand"] = "agent_land", ["SoftJmpLandToIdle"] = "agent_land", ["SoftJmpLandToRun"] = "agent_landrun", ["BigJmpLand"] = "agent_landbig", ["BigJmpLandToSlide"] = "agent_landrun",
         ["BigJmpLandToRun"] = "agent_landrun", ["ClawStep1"] = "agent_p1", ["Claw1"] = "agent_p1", ["Claw2"] = "agent_p2", ["Claw3"] = "agent_p3",
         ["JPunch"] = "agent_airaxe", [WallRun] = "agent_wallrun", [WallRun + "_L"] = "agent_wallrun_l", [WallRun + "_R"] = "agent_wallrun_r", [WallRun + "_UL"] = "agent_wallrun_ul", [WallRun + "_UR"] = "agent_wallrun_ur",

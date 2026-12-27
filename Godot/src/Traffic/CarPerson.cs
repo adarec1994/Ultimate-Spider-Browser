@@ -135,6 +135,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     }
     void IPrey.Carry(Transform3D at) => Fight.Hold(GameSpace.ToGodot(at));
     bool IPrey.Bite(float damage) => Fight.Drain(damage);
+    float IPrey.Points => Fight.Health.Points;
     void IPrey.Fling(Transform3D from) => Fight.Spit(GameSpace.ToGodot(from));
     void IPrey.Discard() => Fight.Waste();
     void IPrey.Vanish()

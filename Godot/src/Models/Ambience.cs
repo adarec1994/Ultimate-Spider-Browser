@@ -34,7 +34,8 @@ internal sealed partial class Ambience : Node
     }
 
     private readonly Plan _plan;
-    private readonly List<Voice> _voices = [];
+    private readonly List<Voice> _voices = [], _snapshot = [];
+    private readonly List<Place> _places = [], _blending = [];
     private readonly List<(uint Sound, float Level)> _asked = [];
 
     internal Ambience(Plan plan)
@@ -106,23 +107,31 @@ internal sealed partial class Ambience : Node
         foreach (var region in _plan.Regions)
             if (region.Box.HasPoint(point) && (home is not { } old || region.Box.Volume < old.Box.Volume)) home = region;
         if (home is not { } here) return;
-        var places = here.Places.Where(p => p.Sound != 0 && p.Box.HasPoint(point)).ToArray();
-        var blending = places.Where(p => p.Blends).ToArray();
-        if (blending.Length == 0)
+        _places.Clear();
+        _blending.Clear();
+        foreach (var place in here.Places)
         {
-            foreach (var place in places) _asked.Add((place.Sound, 1f / places.Length));
+            if (place.Sound == 0 || !place.Box.HasPoint(point)) continue;
+            (place.Blends ? _blending : _places).Add(place);
+        }
+        if (_blending.Count == 0)
+        {
+            foreach (var place in _places) _asked.Add((place.Sound, 1f / _places.Count));
             return;
         }
-        if (blending.Length == 1)
+        if (_blending.Count == 1)
         {
-            _asked.Add((blending[0].Sound, 1f));
+            _asked.Add((_blending[0].Sound, 1f));
             return;
         }
-        if (blending.Length > 2) blending = [.. blending.OrderByDescending(p => blending.Sum(o => o == p ? 1f : Share(point, p, o)))];
-        float share = Share(point, blending[0], blending[1]);
-        _asked.Add((blending[0].Sound, share));
-        _asked.Add((blending[1].Sound, 1f - share));
+        var pair = _blending.Count == 2 ? _blending : Loudest(point);
+        float share = Share(point, pair[0], pair[1]);
+        _asked.Add((pair[0].Sound, share));
+        _asked.Add((pair[1].Sound, 1f - share));
     }
+
+    private List<Place> Loudest(Vector3 point) =>
+        [.. _blending.OrderByDescending(p => _blending.Sum(o => o == p ? 1f : Share(point, p, o))).Take(2)];
 
     private static float Share(Vector3 point, Place one, Place other)
     {
@@ -141,16 +150,37 @@ internal sealed partial class Ambience : Node
         return 1f - Math.Clamp((point - from).Dot((to - from) / length) / length, 0f, 1f);
     }
 
+    private List<Voice> Playing()
+    {
+        _snapshot.Clear();
+        _snapshot.AddRange(_voices);
+        return _snapshot;
+    }
+
+    private bool Wanted(uint sound)
+    {
+        foreach (var request in _asked)
+            if (request.Sound == sound) return true;
+        return false;
+    }
+
+    private Voice? Current(uint sound)
+    {
+        foreach (var voice in _voices)
+            if (voice.Sound == sound) return voice;
+        return null;
+    }
+
     internal void Step(Vector3 point, bool above, float gain, float dt)
     {
         _asked.Clear();
         if (above) _asked.Add((Aloft, 1f));
         else Ask(point);
-        foreach (var voice in _voices.ToArray())
-            if (!_asked.Exists(a => a.Sound == voice.Sound)) Fade(voice, Calm);
+        foreach (var voice in Playing())
+            if (!Wanted(voice.Sound)) Fade(voice, Calm);
         foreach (var (sound, level) in _asked)
         {
-            if (_voices.Find(v => v.Sound == sound) is { } known)
+            if (Current(sound) is { } known)
             {
                 known.Turn(level, MathF.Abs(level - known.Level) * (known.Age < Calm ? Calm : Brisk));
                 known.Fades = false;
@@ -160,7 +190,7 @@ internal sealed partial class Ambience : Node
             while (_voices.Exists(v => v.Player == null) && _voices.Where(v => v is { Player: not null, Fades: false }).ToArray() is { Length: >= Most } full) Fade(full.MinBy(v => v.To)!, Brisk);
             _voices.Add(new Voice(bed, sound, level, _voices.Exists(v => v.Player != null) ? Brisk : Calm));
         }
-        foreach (var voice in _voices.ToArray())
+        foreach (var voice in Playing())
         {
             if (voice.Player == null)
             {

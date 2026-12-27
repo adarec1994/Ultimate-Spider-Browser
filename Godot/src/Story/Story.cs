@@ -375,6 +375,10 @@ public partial class Story : Node3D
         Silence(module);
         Raze(module);
         Sweep();
+        _shortcuts.RemoveAll(static s => s.Owner.Gone);
+        if (quiet) return;
+        Dry();
+        _machine.Collect();
     }
 
     public override void _ExitTree()

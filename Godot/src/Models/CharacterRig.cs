@@ -11,38 +11,52 @@ internal sealed class CharacterRig
 {
     private readonly Dictionary<int, (string Name, int Parent)> _nodes = new();
 
-    public static Skeleton3D Create(GameAssets assets, GameEntry model, Transform3D[] poses,
-        out int[] logical, out bool hasChains, GameEntry? entity = null)
+    internal sealed record Layout(int[] Logical, (string Name, int Parent)[] Bones, bool Chains);
+
+    private static Layout Describe(GameAssets assets, GameEntry model, int count, GameEntry? entity)
     {
         var rig = new CharacterRig();
         var skel = assets.Find(model, 2, model.Hash);
         entity ??= assets.Find(model, 4, model.Hash);
-        logical = Enumerable.Range(0, poses.Length).ToArray();
+        var logical = Enumerable.Range(0, count).ToArray();
         if (skel != null)
         {
             if (entity != null)
-                logical = MeshMapping(entity.ReadBytes(16 << 20), poses.Length) ?? logical;
+                logical = MeshMapping(entity.ReadBytes(16 << 20), count) ?? logical;
             try { rig.Read(skel.ReadBytes(16 << 20)); }
             catch (ArgumentException) { GD.PushWarning($"Invalid skeleton table in {skel.Path}"); }
         }
 
-        hasChains = rig._nodes.Values.Any(n => n.Name.Equals("tongue_1", StringComparison.OrdinalIgnoreCase) ||
+        bool chains = rig._nodes.Values.Any(n => n.Name.Equals("tongue_1", StringComparison.OrdinalIgnoreCase) ||
             n.Name.Equals("uplefttent_1", StringComparison.OrdinalIgnoreCase));
-        var skeleton = new Skeleton3D { Name = "Skeleton3D" };
-        for (int i = 0; i < poses.Length; i++)
+        var bones = new (string Name, int Parent)[count];
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < count; ++i)
         {
-            string name = rig._nodes.TryGetValue(logical[i], out var node) ? node.Name : $"bone_{i}";
-            name = name.Replace(':', '_').Replace('/', '_').Replace(',', '_');
-            if (name.Length == 0 || skeleton.FindBone(name) >= 0) name = $"bone_{i}";
-            skeleton.AddBone(name);
-        }
-        for (int i = 0; i < poses.Length; i++)
-        {
-            int parent = -1;
-            if (rig._nodes.TryGetValue(logical[i], out var node))
-                parent = Array.IndexOf(logical, node.Parent);
-            for (int p = parent; p >= 0; p = skeleton.GetBoneParent(p))
+            bool found = rig._nodes.TryGetValue(logical[i], out var node);
+            string name = found ? node.Name.Replace(':', '_').Replace('/', '_').Replace(',', '_') : $"bone_{i}";
+            if (name.Length == 0 || names.Contains(name)) name = $"bone_{i}";
+            names.Add(name);
+            int parent = found ? Array.IndexOf(logical, node.Parent) : -1;
+            for (int p = parent; p >= 0 && p <= i; p = bones[p].Parent)
                 if (p == i) { parent = -1; break; }
+            bones[i] = (name, parent);
+        }
+        return new Layout(logical, bones, chains);
+    }
+
+    public static Skeleton3D Create(GameAssets assets, GameEntry model, Transform3D[] poses,
+        out int[] logical, out bool hasChains, GameEntry? entity = null)
+    {
+        var layout = assets.Rigs.GetOrAdd((model, entity, poses.Length),
+            static (key, source) => Describe(source, key.Model, key.Count, key.Entity), assets);
+        logical = (int[])layout.Logical.Clone();
+        hasChains = layout.Chains;
+        var skeleton = new Skeleton3D { Name = "Skeleton3D" };
+        foreach (var bone in layout.Bones) skeleton.AddBone(bone.Name);
+        for (int i = 0; i < poses.Length; ++i)
+        {
+            int parent = layout.Bones[i].Parent;
             if (parent >= 0)
             {
                 skeleton.SetBoneParent(i, parent);

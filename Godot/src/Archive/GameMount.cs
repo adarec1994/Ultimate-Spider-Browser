@@ -16,7 +16,9 @@ public sealed class GameEntry
         private FileStream? _stream;
         private byte[]? _contents;
         private readonly Dictionary<(uint Type, uint Hash), GameEntry> _local = [];
-        private int _users;
+        private int _users, _loading;
+
+        private FileStream Stream => _stream ??= new FileStream(pack.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
         internal long Size => pack.Size;
         internal void Index(GameEntry entry) => _local.TryAdd((entry.Type, entry.Hash), entry);
@@ -26,25 +28,37 @@ public sealed class GameEntry
         {
             lock (this)
             {
-                if (_users == 0 || _contents != null) return;
-                using var input = new FileStream(pack.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                _contents = pack.ReadAt(input, checked((int)Size));
+                if (_loading == 0 || _contents != null) return;
+                _contents = pack.ReadAt(Stream, checked((int)Size));
             }
         }
 
-        internal void Begin()
-        {
-            lock (this) ++_users;
-        }
-
-        internal void End()
+        internal void Begin(bool loading)
         {
             lock (this)
             {
+                ++_users;
+                if (loading) ++_loading;
+            }
+        }
+
+        internal void End(bool loading)
+        {
+            lock (this)
+            {
+                if (loading && --_loading == 0) _contents = null;
                 if (--_users > 0) return;
                 _stream?.Dispose();
                 _stream = null;
-                _contents = null;
+            }
+        }
+
+        internal ReadOnlyMemory<byte>? View(GameEntry entry)
+        {
+            lock (this)
+            {
+                if (_contents == null || entry.Offset + entry.Size > _contents.Length) return null;
+                return _contents.AsMemory((int)entry.Offset, (int)entry.Size);
             }
         }
 
@@ -55,8 +69,7 @@ public sealed class GameEntry
                 if (_users == 0) return null;
                 if (_contents != null && entry.Offset + count <= _contents.Length)
                     return _contents.AsSpan((int)entry.Offset, count).ToArray();
-                _stream ??= new FileStream(entry.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                return entry.ReadAt(_stream, count);
+                return entry.ReadAt(Stream, count);
             }
         }
     }
@@ -108,6 +121,12 @@ public sealed class GameEntry
         return data;
     }
 
+    internal ReadOnlyMemory<byte> ReadMemory(int maxBytes)
+    {
+        if (Size <= maxBytes && Reader?.View(this) is { } view) return view;
+        return ReadBytes(maxBytes);
+    }
+
     public byte[] ReadBytes(int maxBytes)
     {
         if (Size > maxBytes)
@@ -147,20 +166,23 @@ public sealed class GameMount
     {
         private GameEntry.PackReader[] _readers;
 
-        internal ReadSession(GameEntry.PackReader[] readers)
+        private readonly bool _loading;
+
+        internal ReadSession(GameEntry.PackReader[] readers, bool loading)
         {
             _readers = readers;
-            foreach (var reader in readers) reader.Begin();
+            _loading = loading;
+            foreach (var reader in readers) reader.Begin(loading);
         }
 
         public void Dispose()
         {
-            foreach (var reader in Interlocked.Exchange(ref _readers, [])) reader.End();
+            foreach (var reader in Interlocked.Exchange(ref _readers, [])) reader.End(_loading);
         }
     }
 
     private GameEntry.PackReader[] _readers = [];
-    internal IDisposable OpenPacks() => new ReadSession(_readers);
+    internal IDisposable OpenPacks(bool loading = true) => new ReadSession(_readers, loading);
 
     public const string RootPath = "game://";
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;

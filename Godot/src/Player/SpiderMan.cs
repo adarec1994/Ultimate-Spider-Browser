@@ -77,6 +77,7 @@ public partial class SpiderMan : CharacterBody3D
     private Shape3D _capsule = null!;
     private Vector3 _capsuleCenter, _takeoffFacing = Vector3.Forward, _leapNormal;
     private readonly KinematicCollision3D _stepContact = new();
+    private RayCast3D? _rayCast;
     private readonly PhysicsRayQueryParameters3D _rayQuery = new();
     private bool _boostPressed;
     private Vector3 _lag, _push;
@@ -99,6 +100,8 @@ public partial class SpiderMan : CharacterBody3D
             return;
         }
         Rig = rig;
+        _rayCast = new RayCast3D { Enabled = false, ExcludeParent = false, TopLevel = true };
+        AddChild(_rayCast);
         Motion = GetNode<HeroMotion>("Visual/AnimationTree");
         Sounds = GetNodeOrNull<HeroSounds>("Foley");
         Spawn = GlobalPosition;
@@ -145,8 +148,22 @@ public partial class SpiderMan : CharacterBody3D
         Controls.Reset();
     }
 
+    private HeroRole? _namedRole;
+
+    internal HeroRole NamedRole
+    {
+        get
+        {
+            if (_namedRole != null) return _namedRole;
+            var role = HeroRole.Named(Name) ?? HeroRole.Spider;
+            if (IsInsideTree()) _namedRole = role;
+            return role;
+        }
+    }
+
     public override void _Notification(int what)
     {
+        if (what == NotificationPathRenamed || what == NotificationExitTree) _namedRole = null;
         if (what == NotificationPaused || what == NotificationWMWindowFocusOut) ClearInput();
     }
 
@@ -206,9 +223,21 @@ public partial class SpiderMan : CharacterBody3D
 
     internal Hit? Ray(Vector3 from, Vector3 to, uint mask = 0)
     {
+        mask = mask == 0 ? CollisionMask : mask;
+        var step = to - from;
+        if (_rayCast != null && step != Vector3.Zero && from + step == to)
+        {
+            _rayCast.Transform = new Transform3D(Basis.Identity, from);
+            _rayCast.TargetPosition = step;
+            _rayCast.CollisionMask = mask;
+            _rayCast.ForceRaycastUpdate();
+            if (!_rayCast.IsColliding()) return null;
+            return new Hit(_rayCast.GetCollisionPoint(), _rayCast.GetCollisionNormal(), _rayCast.GetCollider(),
+                _rayCast.GetCollisionFaceIndex(), _rayCast.GetColliderShape());
+        }
         _rayQuery.From = from;
         _rayQuery.To = to;
-        _rayQuery.CollisionMask = mask == 0 ? CollisionMask : mask;
+        _rayQuery.CollisionMask = mask;
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_rayQuery);
         if (hit.Count == 0) return null;
         return Hit.FromRay(hit);
@@ -467,6 +496,8 @@ public partial class SpiderMan : CharacterBody3D
     }
 
     protected virtual bool JumpsTwice => true;
+    internal Func<string, string>? Tricks { get; set; }
+    private string Trick(string state) => Tricks?.Invoke(state) ?? state;
 
     protected virtual void Jump(Vector3 direction)
     {
@@ -490,7 +521,7 @@ public partial class SpiderMan : CharacterBody3D
         if (Wall != Vector3.Zero) WallJump(direction);
         else if (Line == WebLine.Zip)
         {
-            string exit = "LaunchDoubleJump";
+            string exit = Trick("LaunchDoubleJump");
             if (WebZip.Grounded)
             {
                 Air.Begin(JumpType.Run);
@@ -513,7 +544,7 @@ public partial class SpiderMan : CharacterBody3D
             DoubleJump(direction);
             bool reverse = ActionTime > 0f && Transitions.TryGetValue(Action, out var next)
                 && Array.IndexOf(next, "LaunchDoubleJumpRev") >= 0;
-            PlayOnce(reverse ? "LaunchDoubleJumpRev" : "LaunchDoubleJump");
+            PlayOnce(Trick(reverse ? "LaunchDoubleJumpRev" : "LaunchDoubleJump"));
         }
         else return;
         JumpBuffer = Coyote = 0f;
@@ -757,6 +788,7 @@ public partial class SpiderMan : CharacterBody3D
     }
 
     internal virtual bool Huge => false;
+    internal virtual bool Bulky => Huge;
     internal virtual bool Feared => Huge;
     private protected virtual string Poses(string state) => state;
     private protected virtual float Tempo(string state) => 1f;
@@ -1042,13 +1074,16 @@ public partial class SpiderMan : CharacterBody3D
 
     private void CatchUp(float dt)
     {
-        for (int i = 0; i < GetSlideCollisionCount(); ++i)
+        if (_lag != Vector3.Zero)
         {
-            using var touch = GetSlideCollision(i);
-            if (touch.GetNormal() is var normal && _lag.Dot(normal) < 0f) _lag = _lag.Slide(normal);
+            for (int i = 0; i < GetSlideCollisionCount(); ++i)
+            {
+                using var touch = GetSlideCollision(i);
+                if (touch.GetNormal() is var normal && _lag.Dot(normal) < 0f) _lag = _lag.Slide(normal);
+            }
+            Velocity += _lag;
+            _lag = Vector3.Zero;
         }
-        Velocity += _lag;
-        _lag = Vector3.Zero;
         if (Line == WebLine.Swing) Velocity = Swing.Drag(Velocity, dt);
         else if (Line == WebLine.None && Wall == Vector3.Zero && !IsOnFloor()) Velocity = AirControl.Drag(this, Velocity, dt);
     }

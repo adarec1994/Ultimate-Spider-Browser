@@ -26,7 +26,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
     private readonly Dictionary<string, Vector3> _swiping = [];
     private Skeleton3D _rig = null!;
     private string _state = "";
-    private bool _line;
+    private bool _line, _attached, _single;
 
     public override void _Ready()
     {
@@ -38,6 +38,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
     internal void Bind(SpiderMan body)
     {
         _rig = body.Rig;
+        _single = body is not (AgentVenom or Carnage);
         foreach (string chain in new[] { "UpLeftTent", "UpRightTent" })
             if (_rig.GetNodeOrNull<SymbioteChain>(chain) is { } tentacle) Chains.Add(tentacle);
         if (GetNodeOrNull<Node3D>("WallBurst") is not { } puff) return;
@@ -95,7 +96,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
         var tangent = along.Slide(normal);
         if (tangent.LengthSquared() < 0.001f)
             tangent = (MathF.Abs(normal.Y) < 0.9f ? Vector3.Up : Vector3.Forward).Slide(normal);
-        return new Transform3D(Basis.LookingAt(tangent.Normalized(), normal), point + normal * 0.025f);
+        return new Transform3D(Basis.LookingAt(tangent.Normalized(), normal), point + normal * 0.01f);
     }
 
     private static Hit? Contact(SpiderMan body, Vector3 at, Vector3 normal)
@@ -148,16 +149,19 @@ public partial class VenomEffects : Node3D, IHeroWeb
         if (slot.Mesh != model.Mesh)
         {
             slot.Mesh = model.Mesh;
-            slot.MaterialOverride = (Material)slot.Mesh.SurfaceGetMaterial(0).Duplicate();
+            for (int i = 0; i < slot.Mesh.GetSurfaceCount(); ++i) slot.SetSurfaceOverrideMaterial(i, (Material)slot.Mesh.SurfaceGetMaterial(i).Duplicate());
         }
-        slot.GlobalTransform = frame.ScaledLocal(new Vector3(1f, 0.018f / MathF.Max(size.Y, 0.018f), 1f));
+        slot.GlobalTransform = frame;
         Fade(slot, 1f);
         slot.Visible = true;
         ActiveMarks[slot] = new Vector2(life, life);
     }
 
-    private static void Fade(MeshInstance3D mark, float opacity) =>
-        (mark.MaterialOverride as ShaderMaterial)?.SetShaderParameter("opacity", opacity);
+    private static void Fade(MeshInstance3D mark, float opacity)
+    {
+        for (int i = 0; i < mark.GetSurfaceOverrideMaterialCount(); ++i)
+            (mark.GetSurfaceOverrideMaterial(i) as ShaderMaterial)?.SetShaderParameter("opacity", opacity);
+    }
 
     private void WallDamage(SpiderMan body)
     {
@@ -179,6 +183,13 @@ public partial class VenomEffects : Node3D, IHeroWeb
         if (Contact(body, Bone(bone), Vector3.Up) is not { } hit) return;
         Burst(Landing, hit.Position, hit.Normal);
         body.Sounds?.Play("landing", 1f);
+        if (hit.Paved()) Mark(body, LandModel, hit, body.Facing, 30f);
+    }
+
+    internal void Crush(SpiderMan body, Vector3 at)
+    {
+        if (body.Ray(at + Vector3.Up, at + Vector3.Down) is not { } hit) return;
+        Burst(Landing, hit.Position, hit.Normal);
         if (hit.Paved()) Mark(body, LandModel, hit, body.Facing, 30f);
     }
 
@@ -216,7 +227,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
                 WallDamage(body);
             }
             else if (signal.Is("TERRAIN_FX")) Stomp(body, signal.Bone);
-            else if (signal.Bone is "l_hand" or "r_hand" && (state.Contains("Claw") || state == "JPunch"))
+            else if (signal.Bone is "l_hand" or "r_hand" && (state.Contains("Claw") || state.Contains("lash") || state == "JPunch"))
             {
                 if (signal.Is("ATTACK_BEGIN")) _swiping[signal.Bone] = Bone(signal.Bone);
                 else if (signal.Is("ATTACK_END")) _swiping.Remove(signal.Bone);
@@ -230,7 +241,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
     private void Retract()
     {
         _line = false;
-        Extension = 0f;
+        (Extension, _attached) = (0f, false);
         foreach (var chain in Chains) chain.Reach(Vector3.Zero, Vector3.Zero, 0f);
     }
 
@@ -276,10 +287,11 @@ public partial class VenomEffects : Node3D, IHeroWeb
         }
         if (!_line) return;
         bool attached = body.WebZip.StrandActive;
-        if (attached && Extension == 0f && body.WebZip.State == "FallZipJump") body.Sounds?.Play("zip", 1f);
-        Extension = Mathf.MoveToward(Extension, attached ? 1f : 0f, 15f * dt);
+        if (attached && !_attached && body.WebZip.State == "FallZipJump") body.Sounds?.Play("zip", 1f);
+        _attached = attached;
+        Extension = !_single ? Mathf.MoveToward(Extension, attached ? 1f : 0f, 15f * dt) : attached && !body.WebZip.Crawling ? body.WebZip.Cast : 0f;
         var tip = _rig.ToLocal(body.Anchor);
-        for (int i = 0; i < Chains.Count; i++)
+        for (int i = _single ? 1 : 0; i < Chains.Count; i++)
             Chains[i].Reach(tip, _rig.ToLocal(Bone(i == 0 ? "l_clavicle" : "r_clavicle")), Extension);
     }
 }

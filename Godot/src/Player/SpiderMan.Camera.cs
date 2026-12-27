@@ -150,7 +150,7 @@ public partial class SpiderMan
             jolt = pose.Basis.Orthonormalized() * eye.Jolt(Motion.Position);
             pose *= eye.Root(Motion.Position);
         }
-        return new Subject(pose, GlobalPosition + RootOffset, Gait, Huge ? 1.15f : 0.75f, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
+        return new Subject(pose, GlobalPosition + RootOffset, Gait, Bulky ? 1.15f : 0.75f, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
     }
 
     private void CameraStep(float dt)

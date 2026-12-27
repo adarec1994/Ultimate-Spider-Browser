@@ -9,7 +9,7 @@ namespace SpiderBrowser.Story;
 public partial class Story
 {
     private const int MostDecals = 30;
-    private readonly List<(StoryEntity Mark, float Size)> _decals = [];
+    private readonly List<(StoryEntity Mark, float Size, float Life)> _decals = [];
 
     private void AddDecals() => _library.Add("create_decal(str,vector3d,num,vector3d)", c =>
     {
@@ -49,7 +49,17 @@ public partial class Story
         var made = new StoryEntity { Name = $"{name}_{++_count}", File = name, Body = body, Until = time < 0f ? null : _now + time, Spec = (NameOf(HomeOf(mesh) ?? Pack(Arena)!), "decal:" + name) };
         made.Pose = new Transform3D(basis, point + normal * 0.01f);
         _entities.Add(made);
-        _decals.Add((made, size));
+        _decals.Add((made, size, time));
+    }
+
+    private void AgeDecals()
+    {
+        foreach (var (mark, _, life) in _decals)
+        {
+            if (life <= 0f || mark is not { Valid: true, Until: { } until }) continue;
+            float spent = 1f - Math.Clamp((float)(until - _now) / life, 0f, 1f), alpha = 1f - spent * spent * spent * spent;
+            if (MathF.Abs(alpha - mark.Alpha) > 0.004f) mark.Paint(null, alpha);
+        }
     }
 
     private static Basis Lying(Vector3 normal, Vector3 along)

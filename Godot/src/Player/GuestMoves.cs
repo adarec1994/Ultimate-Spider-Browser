@@ -71,6 +71,8 @@ internal static class GuestMoves
                 if (body.States[state].VariantType == Variant.Type.String && body.States[state].AsString() == his) body.States[state] = clip;
         }
         body.States[Swinging] = Enumerable.Range(0, body.States[Swinging].AsStringArray().Length).Select(i => kit.Clip($"swing{i}")).ToArray();
+        Fly(kit, body, motion, library);
+        body.Tricks = state => kit.Air.TryGetValue(state, out var tricks) ? Pick(state, GD.RandRange(0, tricks.Length - 1)) : state;
         body.IdleWeights = new Dictionary<string, float> { ["Fidget1"] = 0.1f, ["Fidget2"] = 0.1f, ["idle"] = 0.8f };
         body.Repertoire = [.. body.Repertoire.Select(a => Button(a) != null ? a with { Cue = a.Cue with { Level = 0 } } : a)];
         body.Weighs = (attack, flair, level) =>
@@ -79,6 +81,57 @@ internal static class GuestMoves
             var now = weights.Last(w => w.From <= level + 0.0001f);
             return attack.Damage * (button == Punch ? now.Punch : now.Kick) + flair * now.Bonus;
         };
+    }
+
+    private static string Pick(string state, int i) => i == 0 ? state : $"{state}_{i + 1}";
+
+    private static void Fly(GuestKit kit, SpiderMan body, HeroMotion motion, AnimationLibrary library)
+    {
+        var (kinds, flags) = (new Dictionary<string, uint>(body.Kinds), new Dictionary<string, uint>(motion.Flags));
+        var (ways, skips) = (new Dictionary<string, uint>(body.Ways), new Dictionary<string, float>(body.Skips));
+        var transitions = new Dictionary<string, string[]>(body.Transitions);
+        foreach (var (state, clips) in kit.Air)
+        {
+            if (!body.States.TryGetValue(state, out var known)) continue;
+            string his = known.AsString();
+            var heard = motion.ClipSignals.GetValueOrDefault(his, []);
+            double length = library.GetAnimation(his).Length;
+            for (int i = 0; i < clips.Length; ++i)
+            {
+                string clip = kit.Clip(clips[i]), own = Pick(state, i);
+                float pace = (float)(library.GetAnimation(clip).Length / length);
+                motion.ClipSignals.TryAdd(clip, [.. heard.Select(s => s with { Time = s.Time * pace })]);
+                body.States[own] = clip;
+                if (i == 0) continue;
+                Copy(kinds, state, own);
+                Copy(flags, state, own);
+                Copy(ways, state, own);
+                Copy(skips, state, own);
+                Copy(transitions, state, own);
+            }
+        }
+        (body.Kinds, motion.Flags, body.Ways, body.Skips, body.Transitions) = (kinds, flags, ways, skips, transitions);
+
+        static void Copy<T>(Dictionary<string, T> all, string from, string to)
+        {
+            if (all.TryGetValue(from, out var value)) all[to] = value;
+        }
+    }
+
+    internal static void Vary(GuestKit kit, SpiderMan body)
+    {
+        foreach (string group in new[] { "Swing_Launch", "Jump_From_Swing" })
+            foreach (var item in body.SwingRules[group].AsGodotArray())
+            {
+                var rule = item.AsGodotDictionary();
+                var varied = new Godot.Collections.Dictionary();
+                foreach (var (state, weight) in rule["choices"].AsGodotDictionary())
+                {
+                    int many = kit.Air.TryGetValue(state.AsString(), out var clips) ? clips.Length : 1;
+                    for (int i = 0; i < many; ++i) varied[Pick(state.AsString(), i)] = weight.AsSingle() / many;
+                }
+                rule["choices"] = varied;
+            }
     }
 
     private static float Built(int hits) => SpiderMan.Varied * (hits - 1) * (hits + 2) / 2f;

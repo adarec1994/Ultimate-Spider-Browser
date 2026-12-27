@@ -97,6 +97,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 && _hero is Carnage) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Carnage.Title);
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -175,7 +176,7 @@ public partial class CombatHud : Control
     private HudPanel? GaugeOf(Player.HeroRole role, int level)
     {
         level = Math.Clamp(level, 0, 3);
-        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Carnages() : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
@@ -222,6 +223,16 @@ public partial class CombatHud : Control
         string name = $"hg_hero_sable_{level}";
         if (!_panels.TryGetValue(name, out var panel)) _panels[name] = panel = HudPanel.Blend(_assets, "hg_tp_sable", Gauges[level], new Vector2(0f, -60f), 120f, 50f + 12.5f * level);
         return panel ?? Panel(Gauges[level]);
+    }
+
+    private HudPanel? Carnages()
+    {
+        const string name = "hg_hero_carnage";
+        if (_panels.TryGetValue(name, out var panel)) return panel;
+        panel = HudPanel.Load(_assets, "hg_hero_venom");
+        if (panel != null && HudPanel.Load(_assets, "hg_boss_carnage") is { } boss)
+            foreach (string look in new[] { "", "_white" }) panel.Refit("HG_hero_venom_icon" + look, CarnageMark.Mirrored(boss.Picture("HG_boss_carnage_icon" + look)));
+        return _panels[name] = panel;
     }
 
     private bool _hintKept;

@@ -80,6 +80,7 @@ internal sealed class CityPatches
                     if (region.Ball(part) is var ball && MathF.Abs(ball.Middle.X - strips.Center.X) < 0.1f && MathF.Abs(ball.Middle.Z - strips.Center.Z) < 0.1f) radius = MathF.Max(radius, ball.Radius);
             batch.Begin(strips.Layer, strips.Center, radius, default, region.Shaders, Transform3D.Identity);
             batch.Append(material, strips.Points, normals, strips.Uv, strips.Colors, strips.Triangles, solid: material.Solid);
+            if (material.Over is { Crossed: false } over) batch.Append(over, strips.Points, normals, strips.Uv, strips.Colors, strips.Triangles, placed: true);
         }
     }
 }

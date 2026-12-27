@@ -19,9 +19,17 @@ uniform float clear_air;
 uniform float coming = 1.0;
 uniform vec3 mirrored;
 uniform bool debug_volume;
+global uniform float usm_painted;
 varying vec3 world;
+varying vec4 tone;
+varying vec2 gloss;
 
 void vertex() {
+    vec3 look = normalize(vec3(-VERTEX.x, CAMERA_POSITION_WORLD.y, -VERTEX.z));
+    float flat_look = 1.0 - look.y * look.y, low = pow(1.0 - abs(look.y), 4.0);
+    float deep = (1.0 - low) * inversesqrt(1.0 + max(0.0, CAMERA_POSITION_WORLD.y * 0.025));
+    tone = clamp(vec4(mix(sky_color, deep_color, deep), 1.0 - pow(low, 8.0)), 0.0, 1.0);
+    gloss = 0.5 - 0.25 * vec2(look.x, -look.z) * (1.0 + flat_look * flat_look);
     VERTEX.xz += CAMERA_POSITION_WORLD.xz;
     world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -71,29 +79,37 @@ void fragment() {
     float d = length(eye);
     vec3 direction = normalize(eye);
     float up = abs(direction.y);
-    float grazing = pow(1.0 - up, 4.0);
     vec2 game_xz = vec2(world.x, -world.z);
     vec2 mask_uv = (game_xz - coast_map.xy) / coast_map.zw;
     if (any(lessThan(mask_uv, vec2(0.0))) || any(greaterThan(mask_uv, vec2(1.0)))) discard;
-    vec4 mask = textureLod(coast, mask_uv, 0.0);
+    bool painted = usm_painted > 0.5;
+    ivec2 cells = textureSize(coast, 0);
+    vec4 mask = painted ? texelFetch(coast, min(ivec2(mask_uv * vec2(cells)), cells - 1), 0) : textureLod(coast, mask_uv, 0.0);
     if (mask.a <= 0.0) discard;
     vec2 st = game_xz * vec2(-1.0, 1.0) * wave_scale;
     vec4 wave = texture(diffuse, st);
     vec4 cross_wave = texture(diffuse, mat2(vec2(0.53, 0.27), vec2(-0.27, 0.53)) * st
         + vec2(0.016, -0.012) * TIME);
-    vec3 pattern = texture(water_map, st * 1.25 + vec2(0.014, 0.003) * TIME).rgb;
-    pattern = mix(pattern, texture(water_map, st.yx * vec2(0.7, 1.3) - TIME * 0.009).rgb, 0.35);
     float swell = texture(diffuse, st * vec2(0.14, 0.26) + vec2(0.018, -0.025) * TIME).a;
     vec2 slope = vec2(wave.a, cross_wave.a) - vec2(0.17);
     slope += (swell - 0.17) * vec2(0.45, 0.65);
-    float altitude = inversesqrt(1.0 + max(0.0, CAMERA_POSITION_WORLD.y) * 0.025);
-    vec3 tint = mix(sky_color, deep_color, (1.0 - grazing) * altitude);
-    vec2 spec_uv = 0.5 - 0.25 * vec2(direction.x, -direction.z) * (1.0 + pow(1.0 - up * up, 2.0));
-    vec3 highlight = texture(specular_map, spec_uv + slope * 0.04).rgb * glint_color;
-    vec3 water = mix(2.0 * wave.rgb * tint, pattern, 0.40);
-    water *= vec3(0.82, 0.94, 1.0);
-    water += (1.5 * wave.a + 0.5 * cross_wave.a) * highlight;
-    water += (slope.x * 0.105 + slope.y * 0.065) * glint_color;
+    vec3 water, pattern = vec3(0.0);
+    if (painted) {
+        if (tone.a + wave.a <= 0.0) discard;
+        water = clamp(wave.rgb * tone.rgb + wave.a * glint_color * texture(specular_map, gloss).rgb, 0.0, 1.0);
+    } else {
+        float grazing = pow(1.0 - up, 4.0);
+        pattern = texture(water_map, st * 1.25 + vec2(0.014, 0.003) * TIME).rgb;
+        pattern = mix(pattern, texture(water_map, st.yx * vec2(0.7, 1.3) - TIME * 0.009).rgb, 0.35);
+        float altitude = inversesqrt(1.0 + max(0.0, CAMERA_POSITION_WORLD.y) * 0.025);
+        vec3 tint = mix(sky_color, deep_color, (1.0 - grazing) * altitude);
+        vec2 spec_uv = 0.5 - 0.25 * vec2(direction.x, -direction.z) * (1.0 + pow(1.0 - up * up, 2.0));
+        vec3 highlight = texture(specular_map, spec_uv + slope * 0.04).rgb * glint_color;
+        water = mix(2.0 * wave.rgb * tint, pattern, 0.40);
+        water *= vec3(0.82, 0.94, 1.0);
+        water += (1.5 * wave.a + 0.5 * cross_wave.a) * highlight;
+        water += (slope.x * 0.105 + slope.y * 0.065) * glint_color;
+    }
 #ifndef STILL_WATER
     float reflectivity = (1.0 - smoothstep(420.0, 1000.0, d)) * (1.0 - up) * mask.r;
     if (reflectivity > 0.02) {
@@ -103,14 +119,16 @@ void fragment() {
         water = mix(water, reflected.rgb, reflected.a * reflectivity * 0.5);
     }
 #endif
-    water = mix(pattern, water, 0.64 + 0.36 * mask.r);
-    float sky_there = max(mirrored.r, max(mirrored.g, mirrored.b));
-    if (sky_there > 0.0) {
-        float shine = dot(water, vec3(0.34, 0.48, 0.18));
-        water = mix(water, mirrored * (0.30 + 1.05 * shine), 0.80);
+    if (!painted) {
+        water = mix(pattern, water, 0.64 + 0.36 * mask.r);
+        float sky_there = max(mirrored.r, max(mirrored.g, mirrored.b));
+        if (sky_there > 0.0) {
+            float shine = dot(water, vec3(0.34, 0.48, 0.18));
+            water = mix(water, mirrored * (0.30 + 1.05 * shine), 0.80);
+        }
+        water = mix(water, horizon, smoothstep(420.0, 2350.0, d) * (1.0 - clear_air));
+        if ((1.0 - pow(1.0 - up, 32.0) + wave.a) * mask.a <= 0.0) discard;
     }
-    water = mix(water, horizon, smoothstep(420.0, 2350.0, d) * (1.0 - clear_air));
     ALBEDO = OUTPUT_IS_SRGB ? water : pow(max(water, vec3(0.0)), vec3(2.2));
-    if ((1.0 - pow(1.0 - up, 32.0) + wave.a) * mask.a <= 0.0) discard;
     ALPHA = coming;
 }

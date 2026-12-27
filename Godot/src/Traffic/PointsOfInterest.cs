@@ -48,9 +48,13 @@ internal sealed class PointsOfInterest
 
     public bool Move(int id, Vector3 position)
     {
-        if (_points.Find(p => p.Id == id) is not { } point) return false;
-        point.Position = position;
-        return true;
+        foreach (var point in _points)
+        {
+            if (point.Id != id) continue;
+            point.Position = position;
+            return true;
+        }
+        return false;
     }
 
     public void Advance(float dt)
@@ -70,11 +74,13 @@ internal sealed class PointsOfInterest
 
     public bool Reaches(Point point, Vector3 position) => _points.Contains(point) && point.Position.DistanceSquaredTo(position) <= point.Radius * point.Radius;
 
-    public bool DangerAt(Vector3 position, Predicate<int>? own = null)
+    public bool DangerAt(Vector3 position) => DangerAt(position, 0, null);
+
+    public bool DangerAt<T>(Vector3 position, T source, Func<T, int, bool>? own)
     {
         foreach (var point in _points)
             if (point.Kind is Interest.Danger or Interest.Hazard &&
-                point.Position.DistanceSquaredTo(position) <= point.Radius * point.Radius && own?.Invoke(point.Id) != true) return true;
+                point.Position.DistanceSquaredTo(position) <= point.Radius * point.Radius && own?.Invoke(source, point.Id) != true) return true;
         return false;
     }
 

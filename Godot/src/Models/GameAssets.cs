@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,6 +26,7 @@ internal sealed class GameAssets
     }
     internal IEnumerable<GameEntry> Resources => _mount.Resources;
     private readonly CharacterAnimations _animations;
+    internal readonly ConcurrentDictionary<(GameEntry Model, GameEntry? Entity, int Count), CharacterRig.Layout> Rigs = new();
     private readonly Dictionary<string, WeakReference<Texture2D>> _textures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WeakReference<ArrayMesh>> _meshes = new(StringComparer.OrdinalIgnoreCase);
 
@@ -81,6 +83,8 @@ internal sealed class GameAssets
 
     internal Texture2D?[] Film(GameEntry model, GameEntry list, bool defer = false)
     {
+        var key = (model.Kind == GameKind.Resource ? model.Reader : null, list, defer);
+        if (_preparing != null && _preparing.Films.TryGetValue(key, out var ready)) return ready;
         var film = new List<Texture2D?>();
         foreach (string line in Encoding.ASCII.GetString(list.ReadPrefix(16384)).Split('\n'))
         {
@@ -91,7 +95,9 @@ internal sealed class GameAssets
             var picture = count > 0 ? ResolveTexture(model, words[0], defer: defer) : null;
             for (int i = 0; i < count; ++i) film.Add(picture);
         }
-        return [.. film];
+        var frames = film.ToArray();
+        if (_preparing != null) _preparing.Films.Add(key, frames);
+        return frames;
     }
 
     public Texture2D? ResolveTexture(GameEntry model, string name, bool timed = false, bool defer = false)
@@ -100,8 +106,12 @@ internal sealed class GameAssets
         string key = Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
         if (Find(model, 8, Hash(key)) is { } ifl)
         {
-            var frames = Encoding.ASCII.GetString(ifl.ReadPrefix(4096))
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (_preparing == null || !_preparing.Names.TryGetValue(ifl, out var frames))
+            {
+                frames = Encoding.ASCII.GetString(ifl.ReadPrefix(4096))
+                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                _preparing?.Names.Add(ifl, frames);
+            }
             int slot = _city && timed ? Materials.SkyIndex : 0;
             if (frames.Length != 0) key = Path.GetFileNameWithoutExtension(frames[slot < frames.Length ? slot : 0]);
         }
@@ -111,23 +121,27 @@ internal sealed class GameAssets
 
     public Texture2D? Texture(GameEntry entry) => Texture(entry, false);
 
-    private Dictionary<GameEntry, Lazy<Image?>>? _preparing;
+    private CityImages? _preparing;
 
     internal sealed class CityImages : IDisposable
     {
-        private sealed class SameData : IEqualityComparer<byte[]>
+        private sealed class SameData : IEqualityComparer<ReadOnlyMemory<byte>>
         {
-            public bool Equals(byte[]? a, byte[]? b) => a.AsSpan().SequenceEqual(b);
+            public bool Equals(ReadOnlyMemory<byte> a, ReadOnlyMemory<byte> b) => a.Span.SequenceEqual(b.Span);
 
-            public int GetHashCode(byte[] data)
+            public int GetHashCode(ReadOnlyMemory<byte> data)
             {
                 var hash = new HashCode();
-                hash.AddBytes(data);
+                hash.AddBytes(data.Span);
                 return hash.ToHashCode();
             }
         }
 
-        private readonly Dictionary<byte[], Lazy<Image?>> _unique = new(new SameData());
+        internal readonly Dictionary<GameEntry, Lazy<Image?>> Pictures;
+        internal readonly Dictionary<GameEntry, string[]> Names = [];
+        internal readonly Dictionary<(GameEntry.PackReader? Pack, GameEntry List, bool Deferred), Texture2D?[]> Films = [];
+
+        private readonly Dictionary<ReadOnlyMemory<byte>, Lazy<Image?>> _unique = new(new SameData());
         private readonly GameAssets _assets;
         private readonly Task _work;
         private volatile bool _stop;
@@ -135,16 +149,17 @@ internal sealed class GameAssets
         internal CityImages(GameAssets assets, List<GameEntry> entries)
         {
             _assets = assets;
-            var images = assets._preparing = new(entries.Count);
+            Pictures = new(entries.Count);
+            assets._preparing = this;
             long available = Math.Min(64L << 20, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 128);
             foreach (var entry in entries)
             {
                 if (entry.Size > available || entry.Size > 1 << 20) continue;
                 available -= entry.Size;
-                images.Add(entry, new Lazy<Image?>(() => Shared(entry)));
+                Pictures.Add(entry, new Lazy<Image?>(() => Shared(entry)));
             }
             entries.Clear();
-            var pending = images.Values.ToArray();
+            var pending = Pictures.Values.ToArray();
             _work = Task.Run(() =>
             {
                 foreach (var image in pending)
@@ -177,7 +192,7 @@ internal sealed class GameAssets
         }
     }
 
-    private Image? Pixels(byte[] data)
+    private Image? Pixels(ReadOnlyMemory<byte> data)
     {
         var image = DdsImage.Read(data);
         if (image == null) return null;
@@ -200,7 +215,7 @@ internal sealed class GameAssets
             }
             return staged;
         }
-        var ready = _preparing?.GetValueOrDefault(entry);
+        var ready = _preparing?.Pictures.GetValueOrDefault(entry);
         using var direct = ready == null ? Pixels(DdsImage.Source(entry)) : null;
         var image = ready != null ? ready.Value : direct;
         if (image == null) return null;
@@ -215,6 +230,15 @@ internal sealed class GameAssets
 
     internal (string Name, Animation Clip, byte[] Container)? Borrow(GameEntry model, uint clip) => _animations.Borrow(model, clip);
     internal byte[]? Holder(uint clip, string rig) => _animations.Holder(clip, Hash(rig));
+
+    internal (AnimationLibrary Clips, Skeleton3D Frame)? School(GameEntry model)
+    {
+        var pcm = new PcmReader(model, this);
+        var frame = CharacterRig.Create(this, model, pcm.BindPoses, out var logical, out _);
+        if (_animations.Load(model, frame, logical, pcm.BindPoses, true) is { } clips) return (clips, frame);
+        frame.Free();
+        return null;
+    }
 
     public Node3D Whole(GameEntry entry)
     {
@@ -270,15 +294,13 @@ internal sealed class GameAssets
         return frame;
     }
 
-    internal ArrayMesh Shape(PcmReader pcm, GameEntry entry, int[]? parts) => Shape(entry, parts, () => pcm);
+    internal ArrayMesh Shape(GameEntry entry, int[] parts) => Shape(null, entry, parts);
 
-    internal ArrayMesh Shape(GameEntry entry, int[] parts) => Shape(entry, parts, () => new PcmReader(entry, this, shown: parts));
-
-    private ArrayMesh Shape(GameEntry entry, int[]? parts, Func<PcmReader> read)
+    internal ArrayMesh Shape(PcmReader? pcm, GameEntry entry, int[]? parts)
     {
-        string key = parts == null ? entry.Path : $"{entry.Path}#{string.Join(',', parts)}";
+        string key = parts == null ? entry.Path : $"{entry.Path}#{string.Join(',', parts.Order())}";
         if (_meshes.TryGetValue(key, out var weak) && weak.TryGetTarget(out var known) && GodotObject.IsInstanceValid(known)) return known;
-        var mesh = read().ReadMesh();
+        var mesh = (pcm ?? new PcmReader(entry, this, shown: parts)).ReadMesh();
         _meshes[key] = new(mesh);
         return mesh;
     }
@@ -294,7 +316,7 @@ internal sealed class GameAssets
         model.Skeleton = new NodePath("..");
         model.Skin = skeleton.CreateSkinFromRestTransforms();
         skeleton.AddChild(new FigureLight());
-        if (chains) SymbioteChain.Attach(skeleton, 31, entry.Name, Materials);
+        if (chains) SymbioteChain.Attach(skeleton, 31, entry, this);
         return skeleton;
     }
 
@@ -318,7 +340,7 @@ internal sealed class GameAssets
             catch (Exception e) { GD.PushWarning($"Animations for {entry.Path}: {e.Message}"); }
         }
         if (library != null && library.HasMeta(SymbioteChain.MaskKey))
-            SymbioteChain.Attach(skeleton, library.GetMeta(SymbioteChain.MaskKey).AsInt32(), entry.Name, Materials);
+            SymbioteChain.Attach(skeleton, library.GetMeta(SymbioteChain.MaskKey).AsInt32(), entry, this);
         return skeleton;
     }
 }

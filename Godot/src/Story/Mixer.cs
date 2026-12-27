@@ -5,20 +5,21 @@ namespace SpiderBrowser.Story;
 
 internal static class Mixer
 {
-    private const string World = "World", Lines = "Lines", Scenes = "Scenes", Signs = "Signs";
+    private static readonly StringName World = "World", Lines = "Lines", Scenes = "Scenes", Signs = "Signs";
+    private static readonly StringName[] Buses = [World, Lines, Scenes, Signs];
     private const string Heard = "Heard";
     private const float Sinking = 0.13333334f, Rising = 0.5f;
 
     private static bool _scene, _line, _mute;
     private static float _level = 1f, _rate, _dark;
 
-    public static string For(string kind)
+    public static StringName For(string kind)
     {
-        foreach (string way in new[] { World, Lines, Scenes, Signs }) Ready(way);
+        foreach (var way in Buses) Ready(way);
         return kind switch { "SCENE" or "MOVIE" => Scenes, "CINEMATIC" => Lines, "INTERFACE" => Signs, _ => World };
     }
 
-    private static void Ready(string name)
+    private static void Ready(StringName name)
     {
         if (AudioServer.GetBusIndex(name) >= 0) return;
         if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter());
@@ -41,7 +42,7 @@ internal static class Mixer
         Set(Scenes, light * _level);
     }
 
-    private static void Set(string name, float level)
+    private static void Set(StringName name, float level)
     {
         if (AudioServer.GetBusIndex(name) is var bus and >= 0) AudioServer.SetBusVolumeDb(bus, Mathf.LinearToDb(MathF.Max(level, 0.00001f)));
     }

@@ -13,25 +13,7 @@ internal static class VenomData
         {
             if (assets.Find(model, 21, GameAssets.Hash(name)) is not { } entry) continue;
             var node = assets.Build(entry, out _, out _, animate: false);
-            if (node is MeshInstance3D { Mesh: ArrayMesh mesh } decal)
-            {
-                for (int i = mesh.GetSurfaceCount() - 1; i >= 0; --i)
-                {
-                    if (mesh.SurfaceGetName(i) is "bounding_box" or "1cap")
-                    {
-                        mesh.SurfaceRemove(i);
-                        continue;
-                    }
-                    if (mesh.SurfaceGetMaterial(i) is ShaderMaterial source)
-                    {
-                        var diffuse = source.GetShaderParameter("diffuse").As<Texture2D>();
-                        var pass = new PcmPass(2, 0, 1, Vector2.Zero, false, false, 0);
-                        mesh.SurfaceSetMaterial(i, assets.Materials.Create(name, mesh.SurfaceGetName(i),
-                            "us_decal3d", diffuse, null, pass: pass));
-                    }
-                }
-                decal.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            }
+            if (node is MeshInstance3D decal) decal.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             node.Name = name;
             node.Visible = false;
             effects.AddChild(node);

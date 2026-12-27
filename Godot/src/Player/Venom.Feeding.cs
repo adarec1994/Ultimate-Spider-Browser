@@ -28,7 +28,7 @@ public partial class Venom
 
     protected override bool WebHeld => base.WebHeld || _feedHeld || !Deaf && (Binds.Down(Key.G) || Binds.Down(JoyButton.LeftShoulder));
 
-    public void HoldFeed(bool held)
+    public virtual void HoldFeed(bool held)
     {
         if (held && !_feedHeld) Tap(MoveTree.Web);
         _feedHeld = held;

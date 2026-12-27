@@ -198,6 +198,7 @@ public partial class StoryHud
 
         private readonly StoryHud _hud;
         private readonly Control _window = new() { Name = "Window", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        private readonly List<(Vector3 Place, int Icon, int Ring, float Distance, int Order)> _marked = [];
         private readonly List<(ColorRect Sheet, ShaderMaterial Look, int Street)> _sheets = [];
         private Vector3 _ahead = Vector3.Back;
         private Vector2 _center = Vector2.Inf;
@@ -323,14 +324,29 @@ public partial class StoryHud
                 items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
             }
             bool sable = _hud._city.Role == Player.HeroRole.Sable;
-            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : Marks[0], 0);
-            var marked = _hud._story.Trackers.Where(t => t is { Gone: false, Mapped: true, Target.Valid: true }).Select(t => (t.Target.Place, t.Icon, t.Ring))
-                .Concat(_hud._story.Alarms.Select(a => (a.Place, StoryTracker.Danger, 0)))
-                .Concat((_hud._city.Life?.Marked ?? []).Select(p => (p, StoryTracker.Enemy, 0)))
-                .OrderBy(m => m.Item1.DistanceSquaredTo(here)).ToArray();
-            for (int i = marked.Length - 1; i >= 0; --i)
-                if (i < Most || marked[i].Item1.DistanceTo(here) <= Near)
-                    Mark("map_icon_others", marked[i].Item1, Marks[Math.Clamp(marked[i].Item2, 0, Marks.Length - 1)], marked[i].Item3);
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : Marks[0], 0);
+            _marked.Clear();
+            void Add(Vector3 place, int icon, int ring) =>
+                _marked.Add((place, icon, ring, place.DistanceSquaredTo(here), _marked.Count));
+            var trackers = _hud._story.Trackers;
+            for (int i = 0; i < trackers.Count; ++i)
+                if (trackers[i] is { Gone: false, Mapped: true, Target.Valid: true } tracker)
+                    Add(tracker.Target.Place, tracker.Icon, tracker.Ring);
+            var alarms = _hud._story.Alarms;
+            for (int i = 0; i < alarms.Count; ++i) Add(alarms[i].Place, StoryTracker.Danger, 0);
+            if (_hud._city.Life is { } life)
+                foreach (var place in life.Marked) Add(place, StoryTracker.Enemy, 0);
+            _marked.Sort(static (a, b) =>
+            {
+                int distance = a.Distance.CompareTo(b.Distance);
+                return distance != 0 ? distance : a.Order.CompareTo(b.Order);
+            });
+            for (int i = _marked.Count - 1; i >= 0; --i)
+            {
+                var point = _marked[i];
+                if (i < Most || point.Place.DistanceTo(here) <= Near)
+                    Mark("map_icon_others", point.Place, Marks[Math.Clamp(point.Icon, 0, Marks.Length - 1)], point.Ring);
+            }
             foreach (var mate in _hud._city.Others)
             {
                 var (spot, up) = Spot(GameSpace.ToGodot(mate.Place), here, low, sin, cos);

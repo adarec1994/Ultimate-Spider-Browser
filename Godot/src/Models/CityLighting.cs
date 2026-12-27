@@ -18,7 +18,8 @@ internal sealed partial class PcmShader
         public Texture2D? Picture, Mask;
         public int Room;
         public float Reference, Bias, Opacity = 1f;
-        public bool Solid, Blended, Scrolling, Checked, Glow;
+        public bool Solid, Blended, Scrolling, Checked, Glow, Beneath, Crossed;
+        public CityBinding? Over;
         public CityAtlas.Place? Location;
     }
 
@@ -28,16 +29,16 @@ internal sealed partial class PcmShader
     {
         private Texture2D? _shown;
         public void Forget() => _shown = null;
-        public void Show(int sky, int frame)
+        public void Show(PcmShader owner, int sky, int frame)
         {
             if (frames[(timed ? sky + 4 * frame : frame) % frames.Length] is not { } texture || texture == _shown) return;
             _shown = texture;
-            using Variant picture = texture;
-            material.SetShaderParameter(slot, picture);
+            material.SetShaderParameter(slot, owner.AnimationFrame(texture));
         }
     }
 
-    private static readonly StringName DiffuseSlot = "diffuse", InkSlot = "ink";
+    internal static readonly StringName DiffuseSlot = "diffuse";
+    private static readonly StringName InkSlot = "ink";
     private readonly List<Reel> _animated = [];
     private readonly Dictionary<(CityBinding Source, int Layer, int Detail, Vector2 Range), ShaderMaterial> _variants = [];
 
@@ -68,7 +69,7 @@ internal sealed partial class PcmShader
         {
             ResourceName = binding.Name,
             Shader = fades ? Fading(binding.Program!) : binding.Program,
-            RenderPriority = binding.Blended ? Overlay : 0
+            RenderPriority = Order(binding.Blended, binding.Beneath)
         };
         if (binding.Solid) source.SetMeta("solid", true);
         if (binding.Blended) source.SetMeta("blended", true);
@@ -200,9 +201,23 @@ internal sealed partial class PcmShader
         }
     }
 
+    private readonly Dictionary<Texture2D, Variant> _animationFrames = [];
+
+    internal Variant AnimationFrame(Texture2D texture)
+    {
+        if (!_animationFrames.TryGetValue(texture, out var picture)) _animationFrames[texture] = picture = texture;
+        return picture;
+    }
+
+    internal void ReleaseFrames()
+    {
+        foreach (var frame in _animationFrames.Values) frame.Dispose();
+        _animationFrames.Clear();
+    }
+
     internal void AdvanceTimeOfDay(int frame)
     {
-        foreach (var reel in _animated) reel.Show(SkyIndex, frame);
+        foreach (var reel in _animated) reel.Show(this, SkyIndex, frame);
     }
 
     internal void Clear(bool on)
@@ -213,9 +228,9 @@ internal sealed partial class PcmShader
 
     internal (Vector3 Near, Vector3 Glass, Vector3 Far) Strength() => SkyIndex switch
     {
-        1 => (new(0.50f, 0.50f, 0.41f), new(0.74f, 0.74f, 0.78f), new Vector3(0.34f, 0.35f, 0.46f) * Horizon.Lerp(Vector3.One, 0.21f)),
-        2 => (new(0.48f, 0.42f, 0.52f), new(0.40f, 0.30f, 0.75f), new(0.26f, 0.25f, 0.47f)),
-        3 => (new(0.66f, 0.42f, 0.22f), new(1.16f, 0.52f, 0.20f), new(0.53f, 0.38f, 0.29f)),
+        1 => (new(0.50f, 0.50f, 0.41f), new(0.74f, 0.74f, 0.78f), new(0.22f, 0.22f, 0.24f)),
+        2 => (new(0.48f, 0.42f, 0.52f), new(0.40f, 0.30f, 0.75f), new(0.16f, 0.13f, 0.23f)),
+        3 => (new(0.66f, 0.42f, 0.22f), new(1.16f, 0.52f, 0.20f), new(0.42f, 0.21f, 0.07f)),
         _ => (new(0.73f, 0.84f, 0.80f), Vector3.One, new(0.39f, 0.46f, 0.52f))
     };
 

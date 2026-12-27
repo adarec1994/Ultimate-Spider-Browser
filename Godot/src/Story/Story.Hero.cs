@@ -80,7 +80,7 @@ public partial class Story
         string name = hero.Huge ? "VENOM" : "ULTIMATE_SPIDERMAN";
         if (Pack(name) is not { } pack || Read(pack, name) is not { } file) return;
         _person = _machine.Load(file, bare: true);
-        _machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero));
+        if (_machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero)) is { } self && hero is Carnage) self.Omits = "drain_management";
         hero.Told = signal =>
         {
             if (signal.StartsWith("entity::")) _machine.Raise(signal, _hero);

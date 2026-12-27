@@ -51,7 +51,7 @@ public partial class CityWorld
     {
         _fromAbove = on;
         _cityAssets?.Materials.Clear(on);
-        _sea?.SetShaderParameter("clear_air", on ? 1f : 0f);
+        foreach (var level in new[] { _sea, _ground }) level?.SetShaderParameter("clear_air", on ? 1f : 0f);
     }
 
     private void BuildSkies(WorldIndex world, GameAssets assets)

@@ -56,6 +56,7 @@ public partial class MainMenu
         "resolution" => (_display.Resolution, true),
         "apply" => ("", _display.Changed),
         "tips" => (Tips.Value, true),
+        "discord" => (OnDiscord ? "ON" : "OFF", DiscordApplication.Length > 0),
         "show_fps" => (_display.ShowFps ? "ON" : "OFF", true),
         _ when GraphicsOptions.Knows(key) => (_graphics.Value(key), _graphics.Open(key)),
         _ => ("", true)
@@ -67,6 +68,7 @@ public partial class MainMenu
     {
         "mode" or "resolution" or "apply" => _display.Hint,
         "tips" => Tips.Hint,
+        "discord" => DiscordHint,
         "music" or "effects" or "show_fps" => "LEFT / RIGHT TO ADJUST",
         var key when GraphicsOptions.Knows(key) => _graphics.Hint(key, _inPause),
         _ => "ENTER TO SELECT"
@@ -83,6 +85,7 @@ public partial class MainMenu
             case "mode": _display.CycleMode(by); return true;
             case "resolution": _display.CycleSize(by); return true;
             case "tips": Tips.Cycle(by); return true;
+            case "discord": OnDiscord = !OnDiscord; return true;
             case "show_fps": _counter.Visible = _display.ShowFps = !_display.ShowFps; return true;
             case var key when GraphicsOptions.Knows(key):
                 if (!_graphics.Adjust(key, by)) return false;

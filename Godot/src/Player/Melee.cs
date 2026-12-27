@@ -106,7 +106,7 @@ public partial class SpiderMan
         var up = Visual.GlobalBasis.Y;
         var origin = GlobalPosition + up;
         var lunge = move.Way == Drawn && move.Mark == null && Motion.Path(move.State) is { } path ? Facing.Slide(up).Normalized() * MathF.Max(0f, path.Between(0f, move.Lands).Step.Z) : Vector3.Zero;
-        float harm = Repertoire.Where(a => a.Category == move.Attack.Category).Max(a => a.Damage);
+        float harm = Repertoire.Where(a => a.Category == move.Attack.Category).Append(move.Attack).Max(a => a.Damage);
         bool hit = city.Smash(origin, point, point + lunge, move.Attack.Radius, harm);
         if (limb.EndsWith(" HAND", StringComparison.OrdinalIgnoreCase) && (point - origin).Slide(up) is var reach && reach.Dot(Facing) > 0.75f)
             hit |= city.Smash(origin, point, origin + reach.Normalized() * 0.75f, MathF.Min(move.Attack.Radius, 0.8f), harm);

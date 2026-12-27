@@ -11,11 +11,11 @@ namespace SpiderBrowser.Models;
 internal sealed partial class PcmReader
 {
     private readonly record struct Piece(int Material, Vector3[] Positions, Vector3[] Normals, Vector2[] Uv,
-        Color[] Colors, List<int> Triangles, int[] Bones, float[] Weights);
+        Color[] Colors, List<int> Triangles, int[] Bones, float[] Weights, Vector2[]? Second);
     private Dictionary<int, Piece>? _decoded;
     private readonly GameEntry _entry;
     private readonly GameAssets _assets;
-    private readonly byte[] _data;
+    private ReadOnlyMemory<byte> _data;
     private readonly Dictionary<int, (int Offset, int Size)> _materials = new();
     private readonly Dictionary<int, PcmShader.CityBinding> _built = new();
     private readonly List<(int At, int Part)> _sections = new();
@@ -24,9 +24,9 @@ internal sealed partial class PcmReader
     public Transform3D[] BindPoses { get; }
     internal const string PartsKey = "_usm_parts";
 
-    private int Int(int at) => BitConverter.ToInt32(_data, at);
-    private int Short(int at) => BitConverter.ToUInt16(_data, at);
-    private float Float(int at) => BitConverter.ToSingle(_data, at);
+    private int Int(int at) => BitConverter.ToInt32(_data.Span[at..]);
+    private int Short(int at) => BitConverter.ToUInt16(_data.Span[at..]);
+    private float Float(int at) => BitConverter.ToSingle(_data.Span[at..]);
     private Vector3 Vec(int at) => new(Float(at), Float(at + 4), Float(at + 8));
     internal (Vector3 Middle, float Radius) Ball(int mesh) => mesh + 52 <= _data.Length ? (GameSpace.ToGodot(Vec(mesh + 32)), Float(mesh + 48)) : default;
 
@@ -60,8 +60,9 @@ internal sealed partial class PcmReader
     private string Name(int at)
     {
         if (at <= 0 || at > _data.Length - 32) return "";
-        int end = Array.IndexOf(_data, (byte)0, at + 4, 28);
-        return Encoding.ASCII.GetString(_data, at + 4, end < 0 ? 28 : end - at - 4);
+        var name = _data.Span.Slice(at + 4, 28);
+        int end = name.IndexOf((byte)0);
+        return Encoding.ASCII.GetString(end < 0 ? name : name[..end]);
     }
 
     public PcmReader(GameEntry entry, GameAssets assets, bool world = false, int[]? shown = null, PcmReader? source = null)
@@ -69,8 +70,8 @@ internal sealed partial class PcmReader
         _entry = entry;
         _assets = assets;
         if (source?._entry != entry) source = null;
-        _data = source?._data ?? entry.ReadBytes(64 * 1024 * 1024);
-        if (_data.Length < 16 || !_data.AsSpan().StartsWith("PCM "u8))
+        _data = source?._data ?? entry.ReadMemory(64 * 1024 * 1024);
+        if (_data.Length < 16 || !_data.Span.StartsWith("PCM "u8))
             throw new InvalidDataException("Missing PCM header.");
         int count = Int(8), table = Table(Int(12), count, 12, 65536);
         int[] parts = shown ?? entry.Name.ToLowerInvariant() switch
@@ -150,6 +151,20 @@ internal sealed partial class PcmReader
         }
     }
 
+    private int _nextMaterial;
+
+    internal bool PrepareMaterial()
+    {
+        while (_decoded != null && _nextMaterial < _sections.Count)
+        {
+            int at = _sections[_nextMaterial++].At;
+            if (!_decoded.TryGetValue(at, out var part) || _built.ContainsKey(part.Material)) continue;
+            _built[part.Material] = ReadMaterial(part.Material);
+            return true;
+        }
+        return false;
+    }
+
     public ArrayMesh ReadMesh()
     {
         var mesh = new ArrayMesh { ResourceName = _entry.Name };
@@ -187,9 +202,9 @@ internal sealed partial class PcmReader
         int vertices = Table(Int(at + 60), count, stride, 100000);
         bool shiny = stride == 60;
         string painter = stride == 32 && _materials.TryGetValue(material, out var source) ? Name(Int(source.Offset + 4)).ToLowerInvariant() : "";
-        bool grunge = painter.StartsWith("us_grunge"), inked = painter is "us_outline" or "usoutlineinterior";
-        int colorAt = shiny ? 56 : grunge ? 28 : 20;
-        var second = grunge && batch != null ? new Vector2[count] : null;
+        bool grunge = painter.StartsWith("us_grunge"), glazed = painter == "usbuildingglass", inked = painter is "us_outline" or "usoutlineinterior";
+        int colorAt = shiny ? 56 : grunge ? 28 : 20, secondAt = glazed ? 24 : 20;
+        var second = grunge || glazed ? new Vector2[count] : null;
         var buffer = batch != null && paints != null && count <= SectionBuffer.Limit && indexCount <= 8192 ? _section ??= new() : null;
         var positions = buffer?.Positions ?? new Vector3[count];
         var normals = buffer?.Normals ?? new Vector3[count];
@@ -205,6 +220,7 @@ internal sealed partial class PcmReader
         int[] bones = skinned ? new int[count * 4] : [];
         float[] weights = skinned ? new float[count * 4] : [];
         int paletteCount = skinned ? Int(at + 8) : 0;
+        var bytes = _data.Span;
         int palette = paletteCount == 0 ? 0 : Table(Int(at + 12), paletteCount, 2, 1024);
         for (int i = 0; i < count; ++i)
         {
@@ -221,10 +237,10 @@ internal sealed partial class PcmReader
             {
                 int texture = p + (shiny ? 48 : 12), color = p + colorAt;
                 uv[i] = new Vector2(Float(texture), Float(texture + 4));
-                if (second != null) second[i] = new Vector2(Float(p + 20), Float(p + 24));
+                if (second != null) second[i] = new Vector2(Float(p + secondAt), Float(p + secondAt + 4));
                 if (shiny || inked) normals[i] = GameSpace.ToGodot(Vec(p + (shiny ? 12 : 20))).Normalized();
                 if (stride >= 24 && !inked)
-                    colors[i] = Color.Color8(_data[color+2], _data[color+1], _data[color], _data[color+3]);
+                    colors[i] = Color.Color8(bytes[color+2], bytes[color+1], bytes[color], bytes[color+3]);
             }
             if (!skinned) continue;
             float sum = 0;
@@ -275,10 +291,16 @@ internal sealed partial class PcmReader
             if (paint.Hidden) return;
             var verticesInUse = positions.AsSpan(0, count);
             if (paint.Solid) OpenEdges.LetOut(verticesInUse, triangles);
-            batch.Append(paint, verticesInUse, normals.AsSpan(0, count), uv.AsSpan(0, count), colors.AsSpan(0, count), triangles, second, paint.Solid);
+            var across = second != null ? second.AsSpan() : uv.AsSpan(0, count);
+            batch.Append(paint, verticesInUse, normals.AsSpan(0, count), paint.Crossed ? across : uv.AsSpan(0, count), colors.AsSpan(0, count), triangles, grunge ? second : null, paint.Solid);
+            if (paint.Over is { } over)
+            {
+                for (int i = 0; i < count; ++i) colors[i].A = 1f;
+                batch.Append(over, verticesInUse, normals.AsSpan(0, count), over.Crossed ? across : uv.AsSpan(0, count), colors.AsSpan(0, count), triangles, placed: true);
+            }
             return;
         }
-        var piece = new Piece(material, positions, normals, uv, colors, triangles, bones, weights);
+        var piece = new Piece(material, positions, normals, uv, colors, triangles, bones, weights, second);
         if (store != null) store.Add(at, piece);
         else AddPiece(mesh!, piece);
     }
@@ -295,6 +317,7 @@ internal sealed partial class PcmReader
         Set(Mesh.ArrayType.Vertex, part.Positions);
         Set(Mesh.ArrayType.Normal, part.Normals);
         Set(Mesh.ArrayType.TexUV, part.Uv);
+        if (part.Second != null) Set(Mesh.ArrayType.TexUV2, part.Second);
         Set(Mesh.ArrayType.Color, part.Colors);
         Set(Mesh.ArrayType.Index, CollectionsMarshal.AsSpan(part.Triangles));
         if (part.Bones.Length != 0)
@@ -316,7 +339,71 @@ internal sealed partial class PcmReader
         return material;
     }
 
+    internal void Preserve()
+    {
+        if (MemoryMarshal.TryGetArray(_data, out var segment) && segment.Array?.Length != _data.Length)
+            _data = _data.ToArray();
+    }
+
     internal void Forget() => _built.Clear();
+
+    private int Edges(int at, int size, string shader)
+    {
+        int first = shader switch
+        {
+            "smsimple" or "ussimpletrilinear" or "ussimpleprop" or "usmsimplemorphable" or "smtranslucent" or "ustranslucenttrilinear"
+                or "usstreet" or "us_grunge" or "us_grunge_morphable" or "usbuildingsimple" => 104,
+            "ussimpleinterior" or "ustranslucentinterior" or "usmsimplemorphableinterior" or "usfloor" => 36,
+            _ => size
+        };
+        return first + 8 > size ? 0 : (Int(at + first) != 0 ? 32 : 0) + (Int(at + first + 4) != 0 ? 64 : 0);
+    }
+
+    private string Dirt(int at)
+    {
+        string picture = Name(Int(at + 112));
+        return _assets.Find(_entry, 8, GameAssets.Hash(Path.GetFileNameWithoutExtension(picture))) != null ? "" : picture;
+    }
+
+    private string Highlight(int at, string shader) => Name(Int(at + (shader.EndsWith("interior") ? 40 : 108)));
+
+    private (int Kind, Texture2D? Picture)? Extra(int at, string shader)
+    {
+        if (shader == "usbuildingglass") return (1, null);
+        bool dirty = shader is "us_grunge" or "us_grunge_morphable", shiny = shader.Contains("shiny");
+        if (!dirty && !shiny || _assets.ResolveTexture(_entry, dirty ? Dirt(at) : Highlight(at, shader)) is not { } picture) return null;
+        return (dirty ? 2 : 3, picture);
+    }
+
+    private PcmShader.CityBinding? Second(int at, string model, string name, string shader, string diffuse, Texture2D? texture,
+        Vector3[]? tints, bool timed, int place, PcmPass pass, bool defer)
+    {
+        bool dirty = shader is "us_grunge" or "us_grunge_morphable", shiny = shader.Contains("shiny");
+        if (!dirty && !shiny && shader != "usbuildingglass") return null;
+        string mask = shiny ? Highlight(at, shader) : "";
+        if (dirty)
+        {
+            diffuse = Dirt(at);
+            texture = _assets.ResolveTexture(_entry, diffuse, defer: defer);
+            timed = false;
+        }
+        var light = _assets.ResolveTexture(_entry, mask, defer: defer);
+        if (texture == null || shiny && light == null) return null;
+        var over = _assets.Materials.Describe(model, name + " +", "smtranslucent", texture, null, true,
+            new PcmPass(shiny ? 3 : 2, 0, pass.Opacity, Vector2.Zero, 0, pass.CullBack, 1f), defer);
+        (over.Beneath, over.Crossed) = (true, dirty);
+        _assets.Materials.PrepareWeather(over, _assets, _entry, shiny ? null : tints, diffuse, mask, timed, place + (shiny ? 7 : dirty ? 0 : 2), light);
+        if (over.Material is not { } result) return over;
+        result.RenderPriority = PcmShader.Order(true, true);
+        result.SetShaderParameter("room", (float)over.Room);
+        if (over.Tints != null) result.SetShaderParameter("lod_color", over.Tints[_assets.Materials.SkyIndex]);
+        if (light != null)
+        {
+            result.SetShaderParameter("window_mask", true);
+            result.SetShaderParameter("ink", light);
+        }
+        return over;
+    }
 
     private PcmShader.CityBinding ReadMaterial(int key, bool world = false, bool defer = false)
     {
@@ -336,8 +423,8 @@ internal sealed partial class PcmReader
         var pass = ReadPass(at, size, shader);
         bool character = size >= 80 && (shader.Contains("person") || size == 84);
         int line = shader switch { "us_outline" => 104, "usoutlineinterior" => 36, _ => size };
-        bool outline = line + 24 <= size && _data[at + line] != 0;
-        defer = defer && !outline && !character && pass.Scroll == Vector2.Zero && !pass.StencilOnly && shader is not ("usocean" or "usocean2" or "uscolorvol" or "usshadowvol")
+        bool outline = line + 24 <= size && _data.Span[at + line] != 0;
+        defer = defer && !outline && !character && pass.Scroll == Vector2.Zero && pass.Hole == 0 && shader is not ("usocean" or "usocean2" or "uscolorvol" or "usshadowvol")
             && !model.StartsWith("sky_", StringComparison.OrdinalIgnoreCase) && !model.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase);
         bool timed = size is >= 108 and <= 136 && Int(at + 92) != 0;
         Texture2D? texture = shader is "uscolorvol" or "uslod" ? null : _assets.ResolveTexture(_entry, diffuse, timed, defer)
@@ -355,7 +442,8 @@ internal sealed partial class PcmReader
             person = new(ink, tint, Int(at+68) != 0, Int(at+64) != 0, Int(at+60) != 0);
         }
         var binding = _assets.Materials.Describe(model, name, shader, texture, person, world, pass, defer);
-        int kind = 0;
+        bool shiny = shader.Contains("shiny");
+        int kind = 0, edges = Edges(at, size, shader);
         if (world)
         {
             kind = shader switch
@@ -364,6 +452,7 @@ internal sealed partial class PcmReader
             };
             if (Indoors || kind == 1) kind += 8;
             if (Rides || model.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase)) kind += 16;
+            kind += edges + (shiny ? 128 : 0);
         }
         Vector3[]? tints = null;
         bool far = shader == "uslod" && size >= 92;
@@ -380,12 +469,21 @@ internal sealed partial class PcmReader
         string windowName = size == 116 && shader is ("usm_building" or "usbuildingglass")
             ? Name(Int(at + 104)) : "";
         var windows = _assets.ResolveTexture(_entry, windowName, timed, defer);
-        if (world) _assets.Materials.PrepareWeather(binding, _assets, _entry, tints, diffuse, windowName, timed, kind, windows);
+        if (world)
+        {
+            _assets.Materials.PrepareWeather(binding, _assets, _entry, tints, diffuse, windowName, timed, kind, windows);
+            if (binding.Program != null)
+            {
+                binding.Crossed = shader == "usbuildingglass";
+                binding.Over = Second(at, model, name, shader, diffuse, texture, tints, timed, kind & 24, pass, defer);
+            }
+        }
         if (binding.Material is not { } result) return binding;
         if (kind != 0) result.SetShaderParameter("room", (float)kind);
+        if (binding.Program == null && edges != 0) result.SetShaderParameter("edges", edges);
         if (tints != null)
         {
-            if (world || far) result.SetShaderParameter("lod_color", tints[_assets.Materials.SkyIndex]);
+            if ((world || far) && pass.Hole == 0) result.SetShaderParameter("lod_color", tints[_assets.Materials.SkyIndex]);
             else
             {
                 result.SetShaderParameter("timed", true);
@@ -395,7 +493,12 @@ internal sealed partial class PcmReader
         if (windows != null)
         {
             result.SetShaderParameter("window_mask", true);
-            result.SetShaderParameter("ink", windows);
+            result.SetShaderParameter(world ? "ink" : "other", windows);
+        }
+        if (!world && Extra(at, shader) is { } extra)
+        {
+            result.SetShaderParameter("extra", extra.Kind);
+            if (extra.Picture != null) result.SetShaderParameter(extra.Kind == 3 ? "ink" : "other", extra.Picture);
         }
         if (texture != null && (!world || model.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase)))
         {

@@ -81,6 +81,14 @@ internal sealed class MoveRules
         }
     }
 
+    public MoveRules With(MoveRules other, Func<uint, bool> wanted)
+    {
+        foreach (var (mine, theirs) in new[] { (_states, other._states), (_kinds, other._kinds) })
+            foreach (var (name, ways) in theirs)
+                if (wanted(name)) mine.TryAdd(name, ways);
+        return this;
+    }
+
     public string? Next(Move move, Func<uint, float> reading) => Next(Models.GameAssets.Hash(move.State), move.Kind, reading);
 
     public string? Next(uint state, uint kind, Func<uint, float> reading)

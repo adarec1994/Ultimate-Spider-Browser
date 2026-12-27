@@ -16,7 +16,8 @@ internal sealed class SceneFigure
     private readonly bool _stiff;
     private readonly int _root;
 
-    public Node3D? Body { get; }
+    private readonly Node3D? _body;
+    public Node3D? Body => GodotObject.IsInstanceValid(_body) ? _body : null;
     private Skeleton3D? Bones => Body as Skeleton3D;
     public int[] Logical { get; }
     public int[] Parents { get; }
@@ -26,7 +27,7 @@ internal sealed class SceneFigure
 
     private SceneFigure(Skeleton3D bones, int[] logical, Transform3D[] bind, byte[] rig)
     {
-        (Body, Logical, Rig) = (bones, logical, rig);
+        (_body, Logical, Rig) = (bones, logical, rig);
         Parents = [.. Enumerable.Range(0, bind.Length).Select(bones.GetBoneParent)];
         Bind = new float[bind.Length * 16];
         for (int i = 0; i < bind.Length; ++i)
@@ -41,7 +42,7 @@ internal sealed class SceneFigure
 
     private SceneFigure(Node3D? body, (int Bone, Node3D[] Pieces)[] pieces)
     {
-        Body = body;
+        _body = body;
         Logical = [0, .. pieces.Select(p => p.Bone)];
         Parents = [.. Logical.Select(_ => -1)];
         _pieces = [[], .. pieces.Select(p => p.Pieces)];

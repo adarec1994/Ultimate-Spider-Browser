@@ -6,6 +6,9 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     private const double Swing = 1500.0;
+    private static readonly NodePath SunPath = "Sun";
+    private static readonly StringName TurnSlot = "usm_turn", GlassSlot = "usm_turn_glass", FarSlot = "usm_turn_far";
+    private static readonly StringName ComingSlot = "coming", HorizonSlot = "horizon", MirroredSlot = "mirrored";
     private StylizedSky? _movingSky;
     private (Basis Pose, float Opacity)? _stillSun;
     private float _hour = 11f;
@@ -81,7 +84,7 @@ public partial class CityWorld
             _sunned = (Sky, true, true, false);
             return;
         }
-        var sun = GetNodeOrNull<DirectionalLight3D>("Sun");
+        var sun = GetNodeOrNull<DirectionalLight3D>(SunPath);
         if (!DynamicSky)
         {
             if (_movingSky == null)
@@ -167,10 +170,10 @@ public partial class CityWorld
     {
         _turned = MathF.Min(1f, to);
         float t = 1f - Mathf.SmoothStep(0f, 1f, _turned);
-        RenderingServer.GlobalShaderParameterSet("usm_turn", Vector3.One.Lerp(_turn, t));
-        RenderingServer.GlobalShaderParameterSet("usm_turn_glass", Vector3.One.Lerp(_turnGlass, t));
-        RenderingServer.GlobalShaderParameterSet("usm_turn_far", Vector3.One.Lerp(_turnFar, t));
-        _sea?.SetShaderParameter("coming", 1f - t);
+        RenderingServer.GlobalShaderParameterSet(TurnSlot, Vector3.One.Lerp(_turn, t));
+        RenderingServer.GlobalShaderParameterSet(GlassSlot, Vector3.One.Lerp(_turnGlass, t));
+        RenderingServer.GlobalShaderParameterSet(FarSlot, Vector3.One.Lerp(_turnFar, t));
+        _sea?.SetShaderParameter(ComingSlot, 1f - t);
         if (_turned >= 1f) ForgetSea();
     }
 
@@ -182,7 +185,7 @@ public partial class CityWorld
         if (water.GetChildCount() == 0 || water.GetChild(water.GetChildCount() - 1) is not Node3D mounted || mounted.GetChildCount() == 0 || mounted.GetChild(0) is not MeshInstance3D now) return;
         _oldWater = (ShaderMaterial)_sea.Duplicate();
         _oldWater.RenderPriority = _sea.RenderPriority - 1;
-        _oldWater.SetShaderParameter("coming", 1f);
+        _oldWater.SetShaderParameter(ComingSlot, 1f);
         var old = (MeshInstance3D)now.Duplicate();
         old.Name = "OldSea";
         old.MaterialOverride = _oldWater;
@@ -204,10 +207,13 @@ public partial class CityWorld
     private void Haze(Vector3? color)
     {
         _cityAssets!.Materials.Haze(color);
-        foreach (var water in new[] { _sea, _oldWater })
+        Tint(_sea);
+        Tint(_oldWater);
+
+        void Tint(ShaderMaterial? water)
         {
-            water?.SetShaderParameter("horizon", _cityAssets.Materials.Horizon);
-            water?.SetShaderParameter("mirrored", _movingSky?.Water ?? Vector3.Zero);
+            water?.SetShaderParameter(HorizonSlot, _cityAssets.Materials.Horizon);
+            water?.SetShaderParameter(MirroredSlot, _movingSky?.Water ?? Vector3.Zero);
         }
     }
 

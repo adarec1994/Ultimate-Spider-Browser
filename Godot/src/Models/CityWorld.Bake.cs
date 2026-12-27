@@ -12,7 +12,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     private const float Close = 80f;
-    private const int MostRepeated = 2048, MostWaiting = 5_000_000;
+    private const int MostRepeated = 2048, MostWaiting = 5_000_000, Landmark = 14;
 
     private readonly record struct Level(WorldBatch Batch, float Begin, float End, float Size);
     private sealed record PreparedProp(WorldIndex.Prop Key, List<Transform3D> Poses, ConcavePolygonShape3D? Collision, int Lods, List<Level> Levels, List<Transform3D> Missing);
@@ -49,7 +49,9 @@ public partial class CityWorld
                 plan.Add(batch, lods[i].Part, 3, new Vector2(begin, end), key.Mount);
                 var floor = batch.Extent(out float size);
                 bool paves = floor.Size is { Y: < 0.1f, X: > 15f, Z: > 15f } or { Y: < 0.25f, X: > 4.001f, Z: > 4.001f };
-                if (paves)
+                bool lot = key.Reach >= Landmark && i == lods.Length - 1 && floor.Size is { X: > 20f, Y: < 40f, Z: > 20f } &&
+                    poses.TrueForAll(p => (p * floor).Position.Y < 8f) && batch.Level(floor.Position.Y + 7f) > 0.25f * floor.Size.X * floor.Size.Z;
+                if (paves || lot)
                 {
                     (end, batch) = (Everywhere, new WorldBatch(detail));
                     plan.Add(batch, lods[i].Part, 3, new Vector2(begin, end), key.Mount);
@@ -73,6 +75,15 @@ public partial class CityWorld
     {
         public float Begin = float.MaxValue, End;
         public readonly List<Part> Parts = [];
+
+        public Part For(CityAtlas.Look look)
+        {
+            foreach (var part in Parts)
+                if (part.Look == look) return part;
+            var added = new Part(look);
+            Parts.Add(added);
+            return added;
+        }
     }
 
     private sealed class Part(CityAtlas.Look look)
@@ -98,8 +109,14 @@ public partial class CityWorld
     private long _bakedPoints;
 
     private void AddProps(Node3D root, Node3D together, WorldBatch batch, ArrayMesh? mesh, string model, List<Transform3D> poses, float begin, float end, float size,
-        WorldIndex.Look? look, (PcmReader Pcm, int Part) piece)
+        WorldIndex.Look? look, (PcmReader Pcm, int Part) piece, bool last = false, bool stays = false)
     {
+        if (last && end < Everywhere && poses.FindAll(p => CityLod.Closes(model, p.Origin)) is { Count: > 0 } closing)
+        {
+            AddProps(root, together, batch, mesh, model, closing, begin, Everywhere, size, look, piece, stays: true);
+            poses = poses.FindAll(p => !CityLod.Closes(model, p.Origin));
+            if (poses.Count == 0) return;
+        }
         float range = end >= Everywhere ? end : RangeOf(size);
         if (begin >= range) return;
         bool bakes = Detail == LodMode.Automatic;
@@ -113,7 +130,7 @@ public partial class CityWorld
         }
         float cell = Mathf.Min(end, range) >= 600f ? 520f : 260f;
         List<Transform3D> few = poses, many = [];
-        if (poses.Count > 1 && poses.Count * (long)points > MostRepeated)
+        if (!stays && poses.Count > 1 && poses.Count * (long)points > MostRepeated)
         {
             few = [];
             foreach (var group in poses.GroupBy(p => CellOf(p.Origin, cell)))
@@ -133,9 +150,10 @@ public partial class CityWorld
         }
         if (few.Count == 0) return;
 
-        float last = end >= Everywhere ? end : Mathf.Min(Mathf.Min(end, PropRange), range + 0.5f * size);
+        float until = end >= Everywhere ? end : Mathf.Min(Mathf.Min(end, PropRange), range + 0.5f * size);
         bool shaded = begin < _shadowRange + 2f * size;
         var atlas = _cityAssets!.Materials.Atlas;
+        var damage = mesh != null && _damage?.HasModel(model) == true ? _damage : null;
         List<(Transform3D, int)>? named = null;
         if (_drawn.ContainsKey((piece.Pcm, piece.Part, look)) && !_bakedOf.TryGetValue((piece.Pcm, piece.Part, look), out named))
             _bakedOf[(piece.Pcm, piece.Part, look)] = named = [];
@@ -145,7 +163,7 @@ public partial class CityWorld
             if (veils.Count > 0) Put(pose, veils, true, Mathf.Max(begin, Close));
         }
         _waiting += points * few.Count;
-        if (veils.Count != 0 && begin < Close && batch.Veil(model, new Vector2(begin, Mathf.Min(Close, last))) is { } veil)
+        if (veils.Count != 0 && begin < Close && batch.Veil(model, new Vector2(begin, Mathf.Min(Close, until))) is { } veil)
             AddInstances(root, veil, model, few, begin, Mathf.Min(Close, end), look, piece, size);
         if (batch.Rest(model) is not { } rest) return;
         _single += few.Count * rest.GetSurfaceCount();
@@ -153,26 +171,28 @@ public partial class CityWorld
 
         void Put(Transform3D pose, List<(CityAtlas.Look, WorldBatch.Surface)> surfaces, bool blended, float from)
         {
-            if (from >= last) return;
-            int thing = atlas.AddThing(pose.Origin, from, last);
+            if (from >= until) return;
+            int thing = atlas.AddThing(pose.Origin, from, until);
             ++_bakedThings;
             float side = blended ? 260f : cell;
-            var lot = new Lot(together, CellOf(pose.Origin, side), side, shaded && !blended, blended, Step(from), Step(last));
+            var lot = new Lot(together, CellOf(pose.Origin, side), side, shaded && !blended, blended, Step(from), Step(until));
             if (!_heaps.TryGetValue(lot, out var heap)) _heaps[lot] = heap = new();
-            (heap.Begin, heap.End) = (Mathf.Min(heap.Begin, from), Mathf.Max(heap.End, last));
+            (heap.Begin, heap.End) = (Mathf.Min(heap.Begin, from), Mathf.Max(heap.End, until));
             var local = pose;
             local.Origin -= MiddleOf(lot);
             foreach (var (wear, surface) in surfaces)
             {
-                var part = heap.Parts.Find(p => p.Look == wear);
-                if (part == null) heap.Parts.Add(part = new Part(wear));
+                var part = heap.For(wear);
                 part.Points += surface.Points.Count;
                 part.Indices += surface.Indices.Count;
                 part.Copies.Add((surface, local, thing));
             }
             named?.Add((pose, thing));
-            if (mesh != null && _damage?.HasModel(model) == true)
-                _damage.Register(model, pose, mesh, begin <= 0, look, () => atlas.Hide(thing));
+            if (damage != null)
+            {
+                int id = thing;
+                damage.Register(model, pose, mesh!, begin <= 0, look, () => atlas.Hide(id));
+            }
         }
     }
 

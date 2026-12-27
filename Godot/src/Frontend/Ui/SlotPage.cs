@@ -17,13 +17,16 @@ public partial class SlotPage : Page
         base.Open();
         Restart(Player("Logo"), "open");
         (_age, _picked) = (0f, -1);
+        SetProcess(true);
         GetNode<Control>("Highlight").Visible = false;
     }
 
     public override void _Process(double delta)
     {
         _age += (float)delta;
-        GetNode<Control>("Highlight").Visible = _age >= 0.35f;
+        if (_age < 0.35f) return;
+        GetNode<Control>("Highlight").Visible = true;
+        SetProcess(false);
     }
 
     public void Show(string header, string[] names, string[] stamps, bool[] empty, int picked)

@@ -27,6 +27,8 @@ internal sealed class ScriptInstance
     public required int[] Fields { get; init; }
     public List<ScriptThread> Threads { get; } = [];
     public ScriptFunction? Arguments;
+    public string Omits = "";
+    public bool Starts(ScriptFunction function) => Omits == "" || !function.Name.Contains(Omits, StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class ScriptThread
@@ -184,6 +186,55 @@ internal sealed class ScriptMachine
                 foreach (var thread in instance.Threads) thread.Ended = true;
         foreach (var list in _watches.Values) list.RemoveAll(w => w.Instance.Module == module);
         _modules.Remove(module);
+    }
+
+    public void Collect()
+    {
+        var live = new bool[_things.Count];
+        void Mark(ReadOnlySpan<int> cells)
+        {
+            foreach (int cell in cells)
+                if ((uint)cell < (uint)live.Length) live[cell] = true;
+        }
+        Mark(Shared.Cells);
+        Mark(Saved.Cells);
+        foreach (var module in _modules)
+        {
+            foreach (var cells in module.Statics.Values) Mark(cells);
+            foreach (var list in module.Instances.Values)
+                foreach (var instance in list)
+                {
+                    Mark([_ids.GetValueOrDefault(instance)]);
+                    Mark(instance.Fields);
+                    foreach (var thread in instance.Threads)
+                    {
+                        Mark(thread.Cells);
+                        Mark([thread.Signaller]);
+                    }
+                }
+        }
+        foreach (var list in _watches.Values)
+            foreach (var watch in list)
+            {
+                Mark([watch.Source]);
+                Mark(watch.Arguments);
+            }
+        for (int id = 1; id < live.Length; ++id)
+        {
+            if (live[id] || _things[id] is not { } thing) continue;
+            _ids.Remove(thing);
+            _things[id] = null;
+        }
+    }
+
+    public bool Runs(string[] functions)
+    {
+        foreach (var module in _modules)
+            foreach (var list in module.Instances.Values)
+                foreach (var instance in list)
+                    foreach (var thread in instance.Threads)
+                        if (!thread.Ended && Array.IndexOf(functions, thread.Code?.Name) >= 0) return true;
+        return false;
     }
 
     public bool Alive(ScriptModule module) => module.Running || _watches.Values.Any(l => l.Any(w => w.Instance.Module == module));
@@ -424,7 +475,7 @@ internal sealed class ScriptMachine
                     var target = step.Code == 7 ? ThingOf(cells[--top]) as ScriptInstance : thread.Instance;
                     var function = (ScriptFunction)step.Target!;
                     top -= function.Arguments;
-                    if (target != null) Start(target, function, cells.AsSpan(top, function.Arguments), thread);
+                    if (target != null && target.Starts(function)) Start(target, function, cells.AsSpan(top, function.Arguments), thread);
                     break;
                 }
                 case 8: cells[top - 1] = I(F(cells[top - 1]) - 1f); break;

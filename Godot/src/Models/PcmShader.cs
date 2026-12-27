@@ -39,7 +39,7 @@ internal sealed partial class PcmShader
         uniform vec4 render_color = vec4(1.0);
         uniform vec2 uv_speed = vec2(0.0);
         uniform bool person;
-        uniform bool procedural_lit;
+        uniform bool glossy;
         uniform vec4 tint = vec4(1.0);
         uniform bool ink_dims;
         uniform bool ink_shines;
@@ -47,6 +47,11 @@ internal sealed partial class PcmShader
         FIGURE_LIGHT
         varying vec3 shade;
         varying vec2 rounded;
+        uniform sampler2D other : hint_default_black, repeat_enable, filter_linear_mipmap;
+        uniform int extra;
+        uniform int edges;
+        varying vec2 across;
+        varying vec3 spot;
         uniform bool water;
         uniform vec3 lod_color = vec3(1.0);
         uniform bool timed;
@@ -62,7 +67,12 @@ internal sealed partial class PcmShader
         uniform float ocean_scale = 1.0;
         uniform bool debug_volume;
 
+        EDGES
+        SPOT
+
         void vertex() {
+            across = UV2;
+            if (extra == 3) spot = spot_of(normalize(mat3(MODEL_MATRIX) * NORMAL), CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
             UV += fract(uv_speed * TIME);
             if (layer == 4) {
                 MODELVIEW_MATRIX = VIEW_MATRIX * mat4(mat3(MODEL_MATRIX));
@@ -78,6 +88,7 @@ internal sealed partial class PcmShader
                 UV *= ocean_scale;
                 UV += vec2(TIME * 0.012, TIME * 0.009);
             }
+            if (glossy) rounded = (mat3(VIEW_MATRIX) * normalize(mat3(MODEL_MATRIX) * NORMAL)).xy * 0.5 + 0.5;
             if (person) {
                 vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
                 vec3 low = 0.5 * tint.rgb * lamp_base;
@@ -104,16 +115,22 @@ internal sealed partial class PcmShader
                 float fresnel = pow(1.0 - elevation, 3.0);
                 vec3 base = mix(mix(deep, shallow, ripple), shallow, fresnel * 0.4);
                 result = vec4(base + vec3(pow(elevation, 8.0) * 0.25), mix(0.78, 0.94, fresnel));
-            } else if (procedural_lit) {
-                vec3 normal = mat3(INV_VIEW_MATRIX) * normalize(NORMAL);
-                float light = max(dot(normal, vec3(0.0, 0.57735026, -0.81649655)), 0.0);
-                result = vec4(COLOR.rgb * (0.18 + 0.82 * light), COLOR.a);
+            } else if (glossy) {
+                result = vec4(texture(ink, rounded).rgb * COLOR.rgb, 1.0);
             } else if (debug_volume) {
                 result = vec4(0.85, 0.85, 0.9, 0.18);
             } else {
-                vec4 texel = has_texture ? texture(diffuse, UV) : vec4(1.0);
+                vec2 uv = edged(UV, max(abs(dFdx(UV)), abs(dFdy(UV))), vec2(textureSize(diffuse, 0)), edges);
+                vec4 texel = has_texture ? texture(diffuse, uv) : vec4(1.0);
+                vec3 shine = vec3(0.0);
                 if (window_mask) {
-                    texel.rgb = mix(texture(ink, UV).rgb, texel.rgb, texel.a);
+                    texel.rgb = mix(texture(other, extra == 1 ? across : UV * 0.2).rgb, texel.rgb, texel.a);
+                    texel.a = 1.0;
+                } else if (extra == 2) {
+                    vec4 dirt = texture(other, across);
+                    texel = mix(texel, dirt, dirt.a);
+                } else if (extra >= 3) {
+                    if (extra == 3) shine = texture(ink, spot.xy).rgb * texel.a * spot.z;
                     texel.a = 1.0;
                 }
                 if (person) {
@@ -124,11 +141,14 @@ internal sealed partial class PcmShader
                         if (ink_shines) result.rgb += round.rgb;
                     }
                     result.rgb = min(result.rgb, vec3(1.0)) * lamp_veil;
+                } else if (extra == 4) {
+                    result = vec4(texel.rgb * COLOR.rgb * hours[usm_sky], 1.0);
                 } else if (timed) {
                     result = texel * (usm_painted > 0.5 ? COLOR.rrra : COLOR) * vec4(hours[usm_sky], 1.0);
                 } else {
                     result = texel * COLOR * vec4(lod_color, 1.0);
                 }
+                result.rgb += shine;
             }
             result *= render_color;
             result.a *= opacity;
@@ -136,11 +156,27 @@ internal sealed partial class PcmShader
             if (city) {
                 float haze = smoothstep(80.0, 2350.0, length(VERTEX)) * (1.0 - clear_air);
                 if (layer == 4)
-                    haze = 1.0 - smoothstep(0.0, 0.13, -normalize(mat3(INV_VIEW_MATRIX) * VIEW).y);
+                    haze = (1.0 - usm_painted) * (1.0 - smoothstep(0.0, 0.13, -normalize(mat3(INV_VIEW_MATRIX) * VIEW).y));
                 result.rgb = mix(result.rgb, horizon, haze);
             }
             ALBEDO = OUTPUT_IS_SRGB ? result.rgb : pow(max(result.rgb, vec3(0.0)), vec3(2.2));
             OUTPUT_ALPHA
+        }
+        """;
+
+    private const string Edges = """
+        vec2 edged(vec2 uv, vec2 wide, vec2 size, int sides) {
+            if ((sides & 96) == 0) return uv;
+            vec2 rim = min(vec2(0.5), 0.5 * exp2(max(ceil(log2(max(max(wide.x * size.x, wide.y * size.y), 1.0))), 0.0)) / size);
+            return vec2((sides & 32) != 0 ? clamp(uv.x, rim.x, 1.0 - rim.x) : uv.x, (sides & 64) != 0 ? clamp(uv.y, rim.y, 1.0 - rim.y) : uv.y);
+        }
+        """;
+
+    private const string Spot = """
+        vec3 spot_of(vec3 normal, vec3 to_eye) {
+            vec3 middle = normalize(normalize(to_eye) + vec3(0.0, 1.0001, 0.0));
+            vec3 side = normalize(cross(normal, vec3(0.2981, 0.1987, 0.9336))), up = cross(normal, side);
+            return vec3(vec2(dot(middle, side), dot(middle, up)) * 0.5 + 0.5, step(0.0, normal.y));
         }
         """;
 
@@ -176,12 +212,32 @@ internal sealed partial class PcmShader
                 programs.Add(Merged(single)!);
             }
         }
-        return new(() =>
+        if (opaque)
         {
-            foreach (var program in programs) program.GetRid();
-            return true;
-        });
+            programs.Add(Program(0, sky: true));
+            programs.Add(Program(2, sky: true));
+        }
+        else programs.Add(Program(2));
+        return Compile(programs);
     }
+
+    internal CityPreparation.Pending<bool>? PrepareObjectPrograms()
+    {
+        if (!SurfaceMaps.TakesOcclusion || Engine.IsEditorHint()) return null;
+        List<Shader> programs = [
+            Program(1), Program(Inside, cullBack: true),
+            Program(0, cullBack: true), Program(1, cullBack: true), Program(2, cullBack: true), Program(3, cullBack: true),
+            Program(0, cullBack: true, figure: true), Program(1, cullBack: true, figure: true)
+        ];
+        GameEffect.AddPrograms(programs);
+        return Compile(programs);
+    }
+
+    private static CityPreparation.Pending<bool> Compile(List<Shader> programs) => new(() =>
+    {
+        foreach (var program in programs) program.GetRid();
+        return true;
+    });
 
     private Shader Program(int blend, bool sky = false, bool city = false, bool cullBack = false, bool figure = false)
     {
@@ -191,7 +247,7 @@ internal sealed partial class PcmShader
         if (_programs.TryGetValue(key, out var shader)) return shader;
         string mode = blend switch
         {
-            3 or 6 => "blend_add", 4 or 7 => "blend_sub", 8 => "blend_mul", _ => "blend_mix"
+            3 or 6 => "blend_add", 4 or 7 => "blend_sub", 8 => "blend_mul", Inside => "blend_mix, depth_draw_always", _ => "blend_mix"
         };
         string coverage = blend == 0 ? "" : "if (result.a <= alpha_reference) discard;";
         string alpha = blend switch
@@ -208,6 +264,7 @@ internal sealed partial class PcmShader
         string code = (city ? CitySource.Replace("SURFACE_UNIFORMS", SurfaceMaps.Uniforms)
                 .Replace("SURFACE_FRAGMENT", SurfaceMaps.Fragment).Replace("SURFACE_LIGHT", SurfaceMaps.Light).Replace("SURFACE_SLICE", SurfaceMaps.Single)
                 .Replace(SurfaceMaps.Unlit, SurfaceMaps.TakesOcclusion ? "" : SurfaceMaps.Unlit) : Source.Replace("FIGURE_LIGHT", figure ? Figured : Plain))
+                .Replace("EDGES", Edges).Replace("SPOT", Spot)
                 .Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled").Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha);
         return _programs[key] = new Shader { Code = city && blend != 0 ? WithFade(code) : code };
     }
@@ -277,23 +334,45 @@ internal sealed partial class PcmShader
         return material;
     }
 
-    private ShaderMaterial? _procedural;
+    private readonly Dictionary<Texture2D, ShaderMaterial> _glossy = [];
 
-    public ShaderMaterial Procedural()
+    internal ShaderMaterial Glossy(Texture2D? picture)
     {
-        if (_procedural != null) return _procedural;
-        _procedural = new ShaderMaterial { ResourceName = "Procedural", Shader = Program(0) };
-        _procedural.SetShaderParameter("procedural_lit", true);
-        return _procedural;
+        if (picture != null && _glossy.TryGetValue(picture, out var known)) return known;
+        var made = new ShaderMaterial { ResourceName = "Glossy", Shader = Program(0) };
+        made.SetShaderParameter("glossy", true);
+        if (picture == null) return made;
+        made.SetShaderParameter("ink", picture);
+        return _glossy[picture] = made;
     }
 
     private static readonly HashSet<string> Uppermost = new(StringComparer.OrdinalIgnoreCase)
     {
         "obj_busstop_lights", "obj_busstop_st", "b0_rh_ofcvertwind", "b0_pi_ofcvertwind", "cos_le_grass", "cos_gh_gutter",
-        "bs0_qh_brkside32", "bs0_rg_brkside32", "qh_brkside32_cos", "str_crosswlk"
+        "bs0_qh_brkside32", "bs0_rg_brkside32", "qh_brkside32_cos", "str_crosswlk", "bs0_blg_parapit_deco"
     };
 
     internal const int Overlay = -1;
+    private const int Inside = 9;
+
+    internal static int Order(bool blended, bool beneath) => !blended ? 0 : beneath ? Overlay - 1 : Overlay;
+
+    private static Shader? _rim, _shaft;
+
+    private static ShaderMaterial Hole(string name, bool rim)
+    {
+        const string begin = "shader_type spatial;\nrender_mode unshaded, blend_mix, shadows_disabled, fog_disabled, ", end = "ALBEDO = vec3(0.0); ALPHA = 0.0;", nearer = """
+            void vertex() {
+                vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+                float unit = 0.00002 * (1.0 - CLIP_SPACE_FAR) * max(clip.w, 0.0);
+                clip.z += min(unit, abs(PROJECTION_MATRIX[3][2]) * max(0.01 / max(clip.w, 0.001), 0.001));
+                POSITION = clip;
+            }
+            """;
+        var shader = rim ? _rim ??= new Shader { Code = begin + "cull_disabled, depth_draw_never;\nstencil_mode write, 1;\n" + nearer + "\nvoid fragment() { " + end + " }" }
+            : _shaft ??= new Shader { Code = begin + "cull_disabled, depth_draw_always, depth_test_inverted;\nstencil_mode read, compare_equal, 1;\nvoid fragment() { " + end + " DEPTH = 0.0; }" };
+        return new ShaderMaterial { ResourceName = name, Shader = shader, RenderPriority = rim ? Overlay - 5 : Overlay - 4 };
+    }
 
     private static float Nudge(string name, int blend) =>
         name.StartsWith("lod", StringComparison.OrdinalIgnoreCase) ? -1f : blend >= 2 || Uppermost.Contains(name) ? 1f : 0f;
@@ -307,16 +386,17 @@ internal sealed partial class PcmShader
     {
         bool sky = world && model.StartsWith("sky_", StringComparison.OrdinalIgnoreCase);
         bool water = shader is "usocean" or "usocean2";
-        bool debug = shader is "uscolorvol" or "usshadowvol" || pass is { StencilOnly: true };
-        int blend = water || debug ? 2 : pass?.Blend ?? 0;
+        bool debug = shader is "uscolorvol" or "usshadowvol", inside = pass is { Hole: 3 };
+        if (pass is { Hole: 1 or 2 } hole) return new CityBinding { Name = name, Blended = true, Material = Hole(name, hole.Hole == 1) };
+        int blend = water || debug ? 2 : inside ? Inside : pass?.Blend ?? 0;
 
-        bool city = world && !sky && !water && !debug && person == null;
+        bool city = world && !sky && !water && !debug && !inside && person == null;
         float bias = pass is { } layer ? (layer.DepthBias > 0 ? layer.DepthBias : Nudge(name, blend)) : 0f;
         bool cull = !sky && !water && !debug && pass?.CullBack == true;
         var program = Program(blend, sky, city, cull, person != null);
         var binding = new CityBinding
         {
-            Name = name, Hidden = debug, CullBack = cull, Program = city ? program : null, Picture = diffuse, Solid = city && blend == 0,
+            Name = name, Hidden = debug || world && shader == "usocean", CullBack = cull, Program = city ? program : null, Picture = diffuse, Solid = city && blend == 0,
             Blended = blend >= 2, Glow = blend is 3 or 6, Bias = bias,
             Reference = blend == 1 ? (pass?.Reference ?? 0) / 255f : 0f,
             Opacity = pass?.Opacity ?? 1f, Scrolling = pass is { } settings && settings.Scroll != Vector2.Zero
@@ -332,7 +412,7 @@ internal sealed partial class PcmShader
                 {
                     "usm_building" or "usbuildingglass" => "Opaque · window mask",
                     "usocean2" => "Ocean · shoreline mask",
-                    _ when state.StencilOnly => "Stencil only",
+                    _ when inside => "Inside of a hole",
                     _ when debug => "Volume",
                     _ => blend switch
                     {
@@ -361,6 +441,11 @@ internal sealed partial class PcmShader
             if (blend == 0) result.SetMeta("solid", true);
             else if (blend >= 2) result.RenderPriority = Overlay;
             LightSource(result, blend is 3 or 6);
+        }
+        else if (inside)
+        {
+            result.SetShaderParameter("extra", 4);
+            result.RenderPriority = Overlay - 3;
         }
         else if (world)
         {

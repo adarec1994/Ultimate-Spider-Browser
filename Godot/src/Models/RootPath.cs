@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace SpiderBrowser.Models;
@@ -31,12 +32,34 @@ internal sealed class RootPath
             if (from.HasMeta(key)) to.SetMeta(key, from.GetMeta(key));
     }
 
-    public static void Copy(Animation from, Animation to, float start, float end)
+    public static void Copy(Animation from, Animation to, float start, float end, float speed = 1f)
     {
         if (!from.HasMeta(Key)) return;
         var kept = from.GetMeta(Key).AsFloat32Array();
         int count = (kept.Length - 1) / Values, first = Math.Clamp((int)MathF.Round(start * kept[0]), 0, count - 1), last = Math.Clamp((int)MathF.Round(end * kept[0]), first, count - 1);
-        to.SetMeta(Key, (float[])[kept[0], .. kept[(1 + first * Values)..(1 + (last + 1) * Values)]]);
+        to.SetMeta(Key, (float[])[kept[0] * speed, .. kept[(1 + first * Values)..(1 + (last + 1) * Values)]]);
+    }
+
+    public static void Join(Animation to, Animation[] parts)
+    {
+        const int Side = 3;
+        if (Array.Exists(parts, p => !p.HasMeta(Key))) return;
+        const float Rate = 30f;
+        List<float> kept = [Rate];
+        float[] shift = [0f, 0f, 0f];
+        foreach (var part in parts)
+        {
+            var own = part.GetMeta(Key).AsFloat32Array();
+            int count = (own.Length - 1) / Values, frames = Math.Max(1, (int)MathF.Round((float)part.Length * Rate));
+            bool ends = part == parts[^1];
+            for (int i = 0; i < frames + (ends ? 1 : 0); ++i)
+            {
+                int row = 1 + Values * Math.Clamp((int)MathF.Round(i / Rate * own[0]), 0, count - 1);
+                for (int k = 0; k < Values; ++k) kept.Add(own[row + k] + (k is >= Side and < Side + 3 ? shift[k - Side] - own[1 + k] : 0f));
+            }
+            for (int k = 0; k < 3; ++k) shift[k] += own[1 + Values * (count - 1) + Side + k] - own[1 + Side + k];
+        }
+        to.SetMeta(Key, kept.ToArray());
     }
 
     public static void Level(Animation clip, float? first, float? last)
@@ -48,6 +71,21 @@ internal sealed class RootPath
         ref float Of(int frame) => ref kept[1 + frame * Values + High];
         float from = first - Of(0) ?? 0f, to = last - Of(count - 1) ?? 0f;
         for (int i = 0; i < count; ++i) Of(i) += Mathf.Lerp(from, to, count > 1 ? (float)i / (count - 1) : 1f);
+        clip.SetMeta(Key, kept);
+    }
+
+    public static void Rise(Animation clip, float high)
+    {
+        const int Tall = 4, Floor = 6;
+        if (!clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        int count = (kept.Length - 1) / Values;
+        for (int i = 0; i < count; ++i)
+        {
+            float share = count > 1 ? (float)i / (count - 1) : 1f, by = high * share * share;
+            kept[1 + i * Values + Tall] += by;
+            kept[1 + i * Values + Floor] += by;
+        }
         clip.SetMeta(Key, kept);
     }
 

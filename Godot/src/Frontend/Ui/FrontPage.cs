@@ -19,6 +19,7 @@ public partial class FrontPage : Page
         base.Open();
         Restart(Player("Logo"), "open");
         (_age, _picked) = (0f, -1);
+        SetProcess(true);
         Reveal();
     }
 
@@ -26,6 +27,7 @@ public partial class FrontPage : Page
     {
         _age += (float)delta;
         Reveal();
+        if (_age >= Marked) SetProcess(false);
     }
 
     private void Reveal()
@@ -36,7 +38,11 @@ public partial class FrontPage : Page
 
     public void Show(string header, string message, string[] choices, int picked, bool firstClosed)
     {
-        _count = choices.Length;
+        if (_count != choices.Length)
+        {
+            _count = choices.Length;
+            Reveal();
+        }
         Say(GetNode<Label>("Header"), header);
         Say(GetNode<Label>("Message"), message);
         float down = message.Length != 0 ? 57f : choices.Length > 6 ? -12f - 22f * (choices.Length - 7) : 0f;

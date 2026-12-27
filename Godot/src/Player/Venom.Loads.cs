@@ -111,18 +111,20 @@ public partial class Venom
         Unlead();
     }
 
-    private Transform3D Hold()
+    private protected (ILoad Load, string State, float Time, float Mark, Transform3D At)? Heaved => _heave is { Gone: false } heave ? (heave.Load, heave.State, heave.Time, heave.Mark, heave.At) : null;
+
+    private protected virtual Transform3D Grasps()
     {
         int bone = Rig.FindBone("l_prophand");
         if (bone < 0) bone = Rig.FindBone("l_hand");
         return GameSpace.ToGodot((Rig.GlobalTransform * Rig.GetBoneGlobalPose(bone)).Orthonormalized());
     }
 
-    private Transform3D Palm(Burden heave) => Hold() * heave.Grip;
+    private Transform3D Palm(Burden heave) => Grasps() * heave.Grip;
 
     private void Raise(Burden heave)
     {
-        heave.Grip = Hold().AffineInverse() * heave.Load.Pose;
+        heave.Grip = Grasps().AffineInverse() * heave.Load.Pose;
         heave.State = heave.Hasty ? Hard : Slowly;
         (heave.Time, heave.Mark, heave.Fresh) = (0f, Signal(heave.State), true);
         Tell("INTERACTION_INTERACT_PHASE");
