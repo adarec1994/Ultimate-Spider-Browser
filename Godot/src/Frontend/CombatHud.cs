@@ -97,7 +97,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 && _hero is Carnage) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Carnage.Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or AgentVenom) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -114,7 +114,7 @@ public partial class CombatHud : Control
         [("~square", "Q"), ("~circle", "F"), ("~triangle", "E"), ("~cross", "SPACE"), ("~l2", "LEFT MOUSE"), ("~r2", "RIGHT MOUSE"), ("~r3", "B"), ("~select", "M"),
             ("~start", "ESC"), ("~forward", "W"), ("~left", "A"), ("~right", "D"), ("~updown", "UP & DOWN"), ("~both_lr", "LEFT MOUSE & RIGHT MOUSE")];
 
-    private HudPanel? Panel(string name)
+    internal HudPanel? Panel(string name)
     {
         if (!_panels.TryGetValue(name, out var panel)) _panels[name] = panel = HudPanel.Load(_assets, name);
         return panel;
@@ -164,19 +164,21 @@ public partial class CombatHud : Control
             _gaugeOn = false;
             return;
         }
-        bool venom = hero.Huge, sable = hero is Sable, peter = !venom && !sable && level == 5;
+        bool venom = hero.Huge, sable = hero is Sable;
         var role = Player.HeroRole.Of(hero);
-        var gauge = peter && !role.Guest ? Panel("hg_hero_peter") : GaugeOf(role, level);
+        bool peter = !venom && !role.Guest && !role.Roams && level == 5;
+        var gauge = peter ? Panel("hg_hero_peter") : GaugeOf(role, level);
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
-        _icon = sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(venom ? "venom" : peter && !role.Guest ? "peter" : "spiderman")}_icon_white";
+        _icon = sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(venom ? "venom" : peter ? "peter" : "spiderman")}_icon_white";
     }
 
     private HudPanel? GaugeOf(Player.HeroRole role, int level)
     {
         level = Math.Clamp(level, 0, 3);
-        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Carnages() : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") :
+            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
@@ -225,13 +227,13 @@ public partial class CombatHud : Control
         return panel ?? Panel(Gauges[level]);
     }
 
-    private HudPanel? Carnages()
+    private HudPanel? Faced(string who, string gauge = "hg_hero_venom", string face = "venom")
     {
-        const string name = "hg_hero_carnage";
+        string name = $"{who}/{gauge}";
         if (_panels.TryGetValue(name, out var panel)) return panel;
-        panel = HudPanel.Load(_assets, "hg_hero_venom");
-        if (panel != null && HudPanel.Load(_assets, "hg_boss_carnage") is { } boss)
-            foreach (string look in new[] { "", "_white" }) panel.Refit("HG_hero_venom_icon" + look, CarnageMark.Mirrored(boss.Picture("HG_boss_carnage_icon" + look)));
+        panel = HudPanel.Load(_assets, gauge);
+        if (panel != null && HudPanel.Load(_assets, "hg_boss_" + who) is { } boss)
+            foreach (string look in new[] { "", "_white" }) panel.Refit($"HG_hero_{face}_icon{look}", CarnageMark.Mirrored(boss.Picture($"HG_boss_{who}_icon{look}")));
         return _panels[name] = panel;
     }
 

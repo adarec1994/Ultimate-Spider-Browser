@@ -15,7 +15,7 @@ public partial class CityWorld
     internal bool Hosts { get; set; }
     internal int Seat { get; set; }
     internal byte[] Taken { get; set; } = [];
-    internal bool Lent { get; set; }
+    internal HeroRole? Lent { get; set; }
     private readonly SortedDictionary<int, Ally> _allies = [];
     private readonly HashSet<int> _refused = [];
     internal IEnumerable<Ally> Allies => _allies.Values.Where(a => a.Alive);
@@ -23,12 +23,14 @@ public partial class CityWorld
     internal IEnumerable<Ally> Mates => Visiting ? [] : Others;
     internal Ally? AllyOf(int number) => _allies.GetValueOrDefault(number) is { Alive: true } ally ? ally : null;
     public bool PartnerShown => Others.Any();
+    internal bool Leads => Hosts && _allies.Count > 0;
+    internal bool LeadsMission => Leads && Story?.Missions is { Active: true } or { Loading: true };
     public int PartnerCount => Others.Count();
     public Vector3 PartnerPlace => Allies.FirstOrDefault()?.Place ?? Vector3.Zero;
     public string PartnerName => string.Join(" ", Allies.Select(a => $"{a.Role.Name}:{a.Suit.Pack}"));
     internal string OwnTitle { get; set; } = "";
 
-    private bool Open(HeroRole role) => Visiting ? role == HeroRole.Agent ? Lent : role.Joins && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Joins);
+    private bool Open(HeroRole role) => Visiting ? role == Lent || role.Joins && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Joins);
 
     internal bool BeVisitor(HeroRole role)
     {
@@ -65,6 +67,7 @@ public partial class CityWorld
             var at = rig.GetBonePosePosition(i);
             if (at.DistanceSquaredTo(rig.GetBoneRest(i).Origin) > Slight * Slight) pose.Moves.Add(((byte)i, at));
         }
+        SymbioteChain.Tell(rig, pose.Moves);
         if (hero.Web is WebStrand { Visible: true } web) pose.Web = web.Points;
         pose.Sounds.AddRange(sounds);
         return pose;

@@ -12,7 +12,7 @@ public partial class Venom
     private const float Near = 10f, SlowThrow = 15f, Far = 20f, FastThrow = 30f, Steepest = 50f, Amiss = 0.5f;
     private protected const float Weight = 2f;
     private const float Ahead = 30f, Over = 10f;
-    private const float LooksAway = 0.25f, Picks = 0.8f, PickTime = 0.2f, Hurry = 1.25f;
+    private const float LooksAway = 0.25f, Picks = 0.8f, PickTime = 0.2f, Hurry = 1.25f, Straight = 0.2f, Swings = 3.2f;
 
     private sealed class Burden(ILoad load, Transform3D from, Transform3D goal)
     {
@@ -39,18 +39,22 @@ public partial class Venom
     protected override bool PicksUp()
     {
         if (Heaving || Feeding || _preparing || !MayUse || !IsOnFloor() || Wall != Vector3.Zero || !Tuning.Flag("interact_throwable_enabled", true) || !Motion.Has(Grab)) return false;
-        Vector3 spot = GameSpace.ToGodot(GlobalPosition + RootOffset), ahead = GameSpace.ToGodot(Facing);
-        ILoad? car = City?.Life?.Within(spot, ahead), thing = City?.Story?.Within(spot, ahead);
-        var load = car == null || thing != null && thing.Pose.Origin.DistanceSquaredTo(spot) < car.Pose.Origin.DistanceSquaredTo(spot) ? thing : car;
-        if (load == null) return false;
+        var spot = GameSpace.ToGodot(GlobalPosition + RootOffset);
+        if (Liftable(spot, Facing) is not { } load) return false;
         Take(load, spot);
         return true;
+    }
+
+    private protected virtual ILoad? Liftable(Vector3 spot, Vector3 ahead)
+    {
+        ILoad? car = City?.Life?.Within(spot, GameSpace.ToGodot(ahead)), thing = City?.Story?.Within(spot, GameSpace.ToGodot(ahead));
+        return car == null || thing != null && thing.Pose.Origin.DistanceSquaredTo(spot) < car.Pose.Origin.DistanceSquaredTo(spot) ? thing : car;
     }
 
     private void Take(ILoad load, Vector3 spot)
     {
         Tell("INTERACTION_PRE_ANIMS_PHASE");
-        var (place, side) = Handle.Grasp(load, spot, Radius, load.Apart);
+        var (place, side) = Handle.Grasp(load, spot, Radius, load.Apart + Beside);
         var foot = GameSpace.ToGodot(place);
         float height = Ray(foot + Up, foot + Vector3.Down * 3f, Models.BoxWorld.Solid) is { } ground ? ground.Position.Y + RootOffset.Y : spot.Y;
         var from = GameSpace.ToGodot(new Transform3D(Basis.LookingAt(Facing, Up), GlobalPosition + RootOffset));
@@ -73,8 +77,8 @@ public partial class Venom
     private void Again()
     {
         if (_heave is not { Gone: false } heave) return;
-        if (heave.State == Grab) heave.Hasty = true;
-        else heave.Rate = MathF.Max(1f, heave.Mark - heave.Time + Hurry);
+        heave.Hasty = true;
+        if (heave.State != Grab) heave.Rate = MathF.Max(1f, heave.Mark - heave.Time + Hurry);
     }
 
     protected override void LeadOn(float dt)
@@ -92,6 +96,12 @@ public partial class Venom
         else Turn(heave, before);
         bool now = !heave.Gone && heave.Time >= heave.Mark;
         if (heave.State == Grab && now) heave.At = heave.Goal;
+        if (heave.State != Grab && now && Then(heave.State, Bearing(heave), heave.Hasty) is { } next)
+        {
+            heave.Load.Carry(Palm(heave));
+            (heave.State, heave.Time, heave.Mark, heave.Fresh, heave.Rate, heave.Meant) = (next, 0f, Signal(next), true, 1f, Vector3.Zero);
+            now = false;
+        }
         Lead(GameSpace.ToGodot(heave.At), heave.State, dt * heave.Rate, null, heave.Fresh);
         heave.Fresh = false;
         if (heave.State == Grab)
@@ -105,7 +115,7 @@ public partial class Venom
             Draw(heave);
             if (now) Throw(heave);
         }
-        if (heave.Time < length) return;
+        if (heave.Time < length || !heave.Gone) return;
         Tell("INTERACTION_SUCCESS");
         _heave = null;
         Unlead();
@@ -122,10 +132,20 @@ public partial class Venom
 
     private Transform3D Palm(Burden heave) => Grasps() * heave.Grip;
 
+    private protected virtual string Lifting(bool hasty, float bearing) => hasty ? Hard : Slowly;
+    private protected virtual string? Then(string state, float bearing, bool hasty) => null;
+    private protected virtual float Beside => 0f;
+
+    private float Bearing(Burden heave)
+    {
+        var way = (Goal(heave) - heave.At.Origin) with { Y = 0f };
+        return way.IsZeroApprox() ? 0f : Mathf.RadToDeg(heave.At.Basis.Z.SignedAngleTo(way.Normalized(), Vector3.Up));
+    }
+
     private void Raise(Burden heave)
     {
         heave.Grip = Grasps().AffineInverse() * heave.Load.Pose;
-        heave.State = heave.Hasty ? Hard : Slowly;
+        heave.State = Lifting(heave.Hasty, Bearing(heave));
         (heave.Time, heave.Mark, heave.Fresh) = (0f, Signal(heave.State), true);
         Tell("INTERACTION_INTERACT_PHASE");
         City?.Life?.Heaves(heave.Load, false);
@@ -137,6 +157,14 @@ public partial class Venom
         var way = Goal(heave) - heave.At.Origin;
         way = (way with { Y = 0f }).Normalized();
         if (way.IsZeroApprox()) way = heave.At.Basis.Z;
+        if (MathF.Abs(path.Turn) < Straight)
+        {
+            float most = Swings * (heave.Time - before), left = heave.At.Basis.Z.SignedAngleTo(way, Vector3.Up);
+            var (ahead, _) = path.Between(before, heave.Time);
+            var now = heave.At;
+            heave.At = new Transform3D(new Basis(Vector3.Up, Math.Clamp(left, -most, most)) * now.Basis, now.Origin + now.Basis * (ahead with { Y = 0f })).Orthonormalized();
+            return;
+        }
         if (heave.Meant == Vector3.Zero || heave.Meant.Dot(way) < 0.9f) (heave.Meant, heave.Share) = (way, path.Stretch(heave.At.Basis.Z, way));
         var (step, turn) = path.Between(before, heave.Time);
         var at = heave.At;

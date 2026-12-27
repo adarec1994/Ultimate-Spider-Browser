@@ -116,9 +116,9 @@ internal static class CarnageData
     internal static Attack Lashing(bool aimed) => aimed ? Aims : Lashes;
     private static readonly string[] Combos = [.. Strikes.Select(s => s.Kind).Distinct(), DodgesLeft, DodgesRight, Over];
 
-    private readonly record struct Known(string State, uint Kind, uint Clip, uint Flags, uint Way);
+    internal readonly record struct Known(string State, uint Kind, uint Clip, uint Flags, uint Way);
 
-    private static List<Known> Read(byte[] data, IReadOnlyDictionary<uint, string> names)
+    internal static List<Known> Read(byte[] data, IReadOnlyDictionary<uint, string> names)
     {
         uint Word(int at) => BitConverter.ToUInt32(data, at);
         var found = new List<Known>();
@@ -163,6 +163,8 @@ internal static class CarnageData
                 Put(piece.State, piece.Back ? ClipWork.Sway(source, from, to, piece.Speed) : ClipWork.Cut(source, from, to, piece.Round, piece.Speed), [.. Slice(heard.GetValueOrDefault(piece.Clip, []), from, to, piece.Speed, piece)]);
                 if (!kinds.ContainsKey(piece.State)) (kinds[piece.State], flags[piece.State], ways[piece.State]) = (GameAssets.Hash(piece.State), Soft, Steered);
             }
+            var height = new ClipHeight(rig, RootPath.Of(library.GetAnimation(Idle))?.Floor(0f) ?? visual.Position.Y);
+            foreach (string gait in new[] { "Walk", "RUN" }) height.Level(moves.GetAnimation(Prefix + gait), ClipHeight.Rule.Treads);
             foreach (var piece in Pieces.Where(p => p.Rise > 0f)) RootPath.Rise(moves.GetAnimation(Prefix + piece.State), piece.Rise);
             foreach (var known in first)
                 if (names.TryGetValue(known.Clip, out var clip) && !states.ContainsKey(known.State) && (Array.IndexOf(Hurt, clip) >= 0 ? Struck : clip == RisesOf ? Rises : null) is { } mine) Share(known.State, mine);
@@ -193,7 +195,7 @@ internal static class CarnageData
                         var marks = Slice(said.GetValueOrDefault(clip, []), 0f, End, speed, default).ToList();
                         if (scratches.GetValueOrDefault(state.State) is { } claws) marks.AddRange(claws.Select(c => c with { Time = c.Time * (float)moved.Length }));
                         moves.AddAnimation(made, moved);
-                        Mark(moved, signals[made] = [.. marks.OrderBy(m => m.Time)]);
+                        ClipMarks.Keep(moved, signals[made] = [.. marks.OrderBy(m => m.Time)]);
                         bare.Add(made);
                     }
                     states[state.State] = made;
@@ -243,7 +245,7 @@ internal static class CarnageData
                 moves.AddAnimation(made, clip);
                 signals[made] = marks;
                 states[state] = made;
-                Mark(clip, marks);
+                ClipMarks.Keep(clip, marks);
             }
 
             void Share(string state, string clip)
@@ -253,7 +255,7 @@ internal static class CarnageData
                 {
                     var copy = ClipWork.Cut(library!.GetAnimation(clip), 0f, End);
                     moves.AddAnimation(made, copy);
-                    Mark(copy, signals[made] = heard.GetValueOrDefault(clip, []));
+                    ClipMarks.Keep(copy, signals[made] = heard.GetValueOrDefault(clip, []));
                 }
                 states[state] = made;
             }
@@ -288,16 +290,6 @@ internal static class CarnageData
 
     private static bool Hits(ClipSignal signal) => signal.Is("ATTACK") || signal.Is("ATTACK_BEGIN") || signal.Is("ATTACK_END") || signal.Is("GRAB_START") || signal.Is("GRAB_END");
 
-    private static void Mark(Animation clip, ClipSignal[] signals)
-    {
-        foreach (var (type, key) in new[] { ("ANIM_ACTION", "action_times"), ("ATTACK", "attack_times"), ("CMBT_CHAIN", "chain_times") })
-        {
-            float[] times = [.. signals.Where(e => e.Is(type)).Select(e => e.Time).Distinct().Order()];
-            if (times.Length > 0) clip.SetMeta(key, times);
-            else if (clip.HasMeta(key)) clip.RemoveMeta(key);
-        }
-    }
-
     private static IEnumerable<(string State, Animation Clip, (float At, string Type, string Actor, string Args)[] Marks)> Lifts(AnimationLibrary library)
     {
         Animation Part(string clip, float from, float to, float speed = 1f) => ClipWork.Cut(library.GetAnimation(clip), from, to, false, speed);
@@ -311,7 +303,7 @@ internal static class CarnageData
         }
     }
 
-    private static Dictionary<string, ClipSignal[]> Scratches(GameAssets assets, GameEntry elder, List<Known> states, IReadOnlyDictionary<uint, string> names)
+    internal static Dictionary<string, ClipSignal[]> Scratches(GameAssets assets, GameEntry elder, List<Known> states, IReadOnlyDictionary<uint, string> names)
     {
         var found = new Dictionary<string, ClipSignal[]>();
         if (elder.Children.FirstOrDefault(e => e.Type == 1 && e.Hash == GameAssets.Hash(Elder)) is not { } pages) return found;

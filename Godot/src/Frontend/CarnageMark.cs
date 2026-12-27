@@ -10,14 +10,18 @@ internal static class CarnageMark
     private static readonly Dictionary<Texture2D, Texture2D> Made = [];
     internal static readonly Color Light = Color.Color8(0xE4, 0x34, 0x2C);
 
-    internal static Texture2D? Red(Texture2D? art) => Remade(art, image =>
+    internal static Texture2D? Red(Texture2D? art) => Painted(art, _ => true, Blood, Richer);
+    internal static Texture2D? Stained(Texture2D? art) => Painted(art, hue => hue is > 0.58f and < 0.92f, Blood, Richer);
+    internal static Texture2D? Steeled(Texture2D? art) => Painted(art, hue => hue is > 0.58f and < 0.92f, 0.56f, 0.35f);
+
+    private static Texture2D? Painted(Texture2D? art, Func<float, bool> takes, float into, float richer) => Remade(art, image =>
     {
         byte[] data = image.GetData();
         for (int at = 0; at < data.Length; at += 4)
         {
-            Color.Color8(data[at], data[at + 1], data[at + 2]).ToHsv(out _, out float rich, out float bright);
-            if (rich <= Plain) continue;
-            var red = Color.FromHsv(Blood, MathF.Min(1f, rich * Richer), bright);
+            Color.Color8(data[at], data[at + 1], data[at + 2]).ToHsv(out float hue, out float rich, out float bright);
+            if (rich <= Plain || !takes(hue)) continue;
+            var red = Color.FromHsv(into, MathF.Min(1f, rich * richer), bright);
             (data[at], data[at + 1], data[at + 2]) = ((byte)red.R8, (byte)red.G8, (byte)red.B8);
         }
         return Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);

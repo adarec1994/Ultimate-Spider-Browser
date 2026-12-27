@@ -106,7 +106,7 @@ public partial class Story
         add("hero()", c => c.ReturnThing(_hero.Valid ? _hero : null));
         add("hero_exists()", c => c.Return(_hero.Valid));
         add("is_hero_spidey()", c => c.Return(HeroKind == 1));
-        add("is_hero_venom()", c => c.Return(_city.IsVenom));
+        add("is_hero_venom()", c => c.Return(HeroKind == 2));
         add("is_hero_peter_parker()", c => c.Return(HeroKind == 3));
         wait("swap_hero_costume(str)", c =>
         {

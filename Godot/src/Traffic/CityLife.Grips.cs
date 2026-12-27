@@ -12,7 +12,7 @@ namespace SpiderBrowser.Traffic;
 
 public partial class CityLife
 {
-    private const byte GripSeizes = 0, GripMoves = 1, GripFrees = 2, GripEats = 3, GripThrows = 4, GripLowers = 5;
+    private const byte GripSeizes = 0, GripMoves = 1, GripFrees = 2, GripEats = 3, GripThrows = 4, GripLowers = 5, GripBites = 6;
     private const float Tells = 1f / 25f, Lingers = 0.4f, Forgotten = 1.5f, Handy = 16f;
 
     private sealed class Grip
@@ -128,6 +128,9 @@ public partial class CityLife
         switch (verb)
         {
             case GripMoves: held.Goal = from.Pose3(); break;
+            case GripBites when from.Small() is var harm and > 0f && float.IsFinite(harm):
+                if (held.Prey is { Fed: true } bitten) bitten.Bite(harm);
+                break;
             case GripFrees:
                 var last = from.Pose3();
                 _loans.Remove(key);
@@ -203,7 +206,12 @@ public partial class CityLife
             if (_grip != null) life.Haul(key, _grip, at);
         }
 
-        public bool Bite(float damage) => true;
+        public bool Bite(float damage)
+        {
+            if (_grip != null) life.Deed(GripBites, key, to => to.Small(damage));
+            return prey.Points > damage;
+        }
+
         public float Points => prey.Points;
         public void Fling(Transform3D from) => Discard();
 

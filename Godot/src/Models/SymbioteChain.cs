@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Archive;
 using System;
+using System.Collections.Generic;
 
 namespace SpiderBrowser.Models;
 
@@ -27,8 +28,9 @@ public partial class SymbioteChain : MeshInstance3D
 
     internal bool Barbed { get; init; }
 
-    private const float Swell = 4.5f, Thinnest = 0.01f;
-    private const int Sides = 5;
+    private const float Swell = 4.5f, Thinnest = 0.01f, Folded = 0.1f, Furthest = 9.9f;
+    private const int Sides = 5, First = 200, Each = 7;
+    internal static readonly int Told = Names.Length * Each;
     internal static readonly Color Suit = Color.Color8(0x53, 0x3E, 0x68), Flesh = Color.Color8(0xFF, 0x2C, 0x2C);
     private static readonly (float At, float Wide)[] Tapered = [(0f, 0.234f), (0.9046f, 0.045f), (0.97f, 0.028f), (1f, 0f)], Pointed = [(0f, 0.2f), (1f, 0f)],
         Notched = [(0f, 0.21f), (0.44f, 0.2f), (0.48f, 0.11f), (0.52f, 0.19f), (0.76f, 0.18f), (0.8f, 0.09f), (0.85f, 0.16f), (1f, 0f)];
@@ -136,28 +138,77 @@ public partial class SymbioteChain : MeshInstance3D
         }
     }
 
+    private float Course(Span<Vector3> path)
+    {
+        float width = Math.Clamp(Profile.X, 0f, 4f);
+        if (_extension > 0f) width = Math.Max(0.22f * _extension, width);
+        if (width < Thinnest || !float.IsFinite(width)) return 0f;
+        if (_extension > 0f && Profile.X <= Thinnest)
+            for (int i = 0; i < path.Length; ++i) path[i] = _base.Lerp(_tip, _extension * i / (path.Length - 1f));
+        else
+        {
+            _points.AsSpan(0, path.Length).CopyTo(path);
+            if (_extension > 0f) Stretch(path);
+        }
+        return width;
+    }
+
+    internal static void Tell(Skeleton3D rig, List<(byte Bone, Vector3 At)> into)
+    {
+        Span<Vector3> path = stackalloc Vector3[6];
+        for (int i = 0; i < Names.Length; ++i)
+        {
+            if (rig.GetNodeOrNull<SymbioteChain>(Names[i]) is not { } chain) continue;
+            var knots = path[..chain.Knots];
+            float width = chain.Course(knots);
+            into.Add(((byte)(First + i * Each), new Vector3(width, 0f, 0f)));
+            if (width <= 0f) continue;
+            for (int k = 0; k < knots.Length; ++k) into.Add(((byte)(First + i * Each + 1 + k), (chain.Transform * knots[k] * Folded).LimitLength(Furthest)));
+        }
+    }
+
+    internal static void Heed(List<(byte Bone, Vector3 At)> from, Vector3[] into)
+    {
+        Array.Clear(into);
+        foreach (var (bone, at) in from)
+            if (bone >= First && bone - First < into.Length) into[bone - First] = at;
+    }
+
+    internal static void Echo(Skeleton3D rig, Vector3[] from, Vector3[] to, float share)
+    {
+        var path = new Vector3[6];
+        for (int i = 0; i < Names.Length; ++i)
+        {
+            if (rig.GetNodeOrNull<SymbioteChain>(Names[i]) is not { } chain) continue;
+            float before = from[i * Each].X, after = to[i * Each].X;
+            if (after <= 0f)
+            {
+                chain.Fold();
+                continue;
+            }
+            for (int k = 0; k < path.Length; ++k)
+            {
+                var knot = to[i * Each + 1 + k];
+                path[k] = (before > 0f ? from[i * Each + 1 + k].Lerp(knot, share) : knot) / Folded;
+            }
+            chain.Lay(Transform3D.Identity, path, before > 0f ? Mathf.Lerp(before, after, share) : after);
+        }
+    }
+
     private void Rebuild()
     {
         _pending = false;
         if (!IsInsideTree() || _surface == null) return;
-        float width = Math.Clamp(Profile.X, 0f, 4f);
-        if (_extension > 0f) width = Math.Max(0.22f * _extension, width);
-        if (width < Thinnest || !float.IsFinite(width))
+        int knots = Knots, steps = knots - 1;
+        Span<Vector3> path = stackalloc Vector3[knots];
+        float width = Course(path);
+        if (width <= 0f)
         {
             if (_surface.GetSurfaceCount() != 0) _surface.ClearSurfaces();
             return;
         }
-        int knots = Knots, steps = knots - 1;
         if (_wide.Length != (knots - 1) * steps + 1) BuildTopology(steps);
 
-        Span<Vector3> path = stackalloc Vector3[knots];
-        if (_extension > 0f && Profile.X <= Thinnest)
-            for (int i = 0; i < knots; ++i) path[i] = _base.Lerp(_tip, _extension * i / (knots - 1f));
-        else
-        {
-            _points.AsSpan(0, knots).CopyTo(path);
-            if (_extension > 0f) Stretch(path);
-        }
         for (int span = 0; span < knots - 1; ++span)
         {
             Vector3 from = path[span], to = path[span + 1], before = span > 0 ? path[span - 1] : 2f * from - to, after = span + 2 < knots ? path[span + 2] : 2f * to - from;

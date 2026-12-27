@@ -426,7 +426,7 @@ public partial class CityLife
         return !attack.Grips || hero.Down || hero.Grip(() => Clutches(person), person.Fight.Moves.Number("feed_test_difficulty", 1f), who.LoseGrip);
     }
 
-    private const float Girth = 0.72f, Stout = 1.07f, Bystander = 0.75f;
+    private const float Girth = 0.72f, Bystander = 0.75f;
 
     bool IBrawlWorld.Sweeps(Brawler who, Attack attack, Dictionary<string, Vector3?> limbs, HashSet<object> touched)
     {
@@ -449,7 +449,7 @@ public partial class CityLife
         {
             _aside = side;
             if (_hero is not { } hero || touched.Contains(Token) || !Teams.Hostile(who.Team, HeroTeam) || person.Spared.Contains(CarPerson.Hero) ||
-                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck.Bulky ? Stout : Girth)) continue;
+                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck.Breadth)) continue;
             touched.Add(Token);
             if (prey == Token) who.Meets();
             landed |= Lands(person, attack, hero, null);

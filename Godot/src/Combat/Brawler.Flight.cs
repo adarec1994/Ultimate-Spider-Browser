@@ -77,7 +77,7 @@ internal sealed partial class Brawler
         if (_flight == null || Stance == Stance.Idle && (Move == null || !Move.State.Equals(_flight.State, StringComparison.OrdinalIgnoreCase)))
         {
             if (Move != null && moves.Flights.GetValueOrDefault(Move.State) is { } on && (on.Rules.Length > 0 || moves.State("Fly_Idle") == null)) Enter(on);
-            else Enter("Fly_Idle");
+            else Enter((moves.State("Fly_Idle") ?? moves.Kind("Fly").FirstOrDefault())?.State ?? "Fly_Idle");
         }
         if (_flight is not { } flight) return;
         if (Stance == Stance.Idle)

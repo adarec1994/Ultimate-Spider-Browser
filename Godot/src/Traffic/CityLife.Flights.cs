@@ -1,6 +1,8 @@
 using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
+using SpiderBrowser.Online;
+using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 
@@ -223,6 +225,51 @@ public partial class CityLife
             if (thing.Basis.Y.Y >= Upright) Consider(thing.Origin, thing.Origin + Vector3.Up * 0.5f, load);
         return best?.Invoke();
     }
+
+    internal int Bowls(Vector3 from, Vector3 to, float radius, Vector3 speed, float stray, int harm)
+    {
+        int many = 0;
+        foreach (var ride in _cars.ToArray())
+        {
+            if (!ride.Car.Active || Tumbles(ride) || ride.Invulnerable || !IsInstanceValid(ride.View)) continue;
+            var inverse = ride.View.GlobalTransform.AffineInverse();
+            var box = ride.View.Bounds;
+            bool near = false;
+            for (int i = 0; i <= 2 && !near; ++i)
+            {
+                var spot = inverse * from.Lerp(to, 0.5f * i);
+                near = spot.DistanceSquaredTo(spot.Clamp(box.Position, box.End)) < radius * radius;
+            }
+            if (!near || Engine.GetPhysicsFrames() < ride.Bowled) continue;
+            ride.Bowled = Engine.GetPhysicsFrames() + Between;
+            ++many;
+            if (!Mirrored)
+            {
+                Bowl(ride, GameSpace.ToGodot(speed), stray, harm, _city.ActiveHero);
+                continue;
+            }
+            Tell(News.Bowl, to =>
+            {
+                to.Write((ushort)ride.Tag);
+                to.Write((ushort)harm);
+                to.Point(GameSpace.ToGodot(speed));
+            });
+        }
+        return many;
+    }
+
+    private void Bowl(Ride ride, Vector3 speed, float stray, int harm, SpiderMan? by)
+    {
+        if (!ride.Car.Active || Tumbles(ride)) return;
+        if (harm > 0) Hurt(ride, harm, ride.Car.Position);
+        if (!ride.Car.Active) return;
+        Toss(ride, speed, stray, 1.5f);
+        if (ride.Flight != null && by != null) ride.Flight.Hit.Add(by);
+    }
+
+    private const ulong Between = 24;
+    private const float Settled = 3f;
+    private static bool Tumbles(Ride ride) => ride.Flight is { } flight && flight.Body.LinearVelocity.LengthSquared() > Settled * Settled;
 
     private int _beat;
 

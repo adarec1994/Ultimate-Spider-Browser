@@ -34,31 +34,9 @@ public partial class Carnage : Venom
     private protected override bool Hurries(Attack next) => next.Damage <= 0f;
     private protected override uint Trigger => CarnageData.Blasts;
     private protected override uint Kept => _kick >= Presses ? CarnageData.KeepsKick : 0u;
-    private protected override Attack? Sweeping => _sweep;
     protected override bool WebHeld => Controls.Shot == 0 && base.WebHeld;
     private protected override bool Starves => false;
     private protected override float Tempo(string state) => state switch { "RUN" => RunSpeed / _stride * (HoldsSomeone ? Burdened : 1f), "Walk" => WalkSpeed / _step, _ => 1f };
-
-    private static Attack Blow(string name, float damage, string reaction, float radius) =>
-        new(GameAssets.Hash(name), name, reaction, "Dodge", damage, Style.Heavy, Approach.None, 0f, radius, 3f, false, new Cue(0u, 0u, MoveTree.Nobody, 0f, 1000f, 0f, 1000f, 0, []));
-
-    private Attack? _sweep;
-
-    private int Strikes(string name, float damage, string reaction, Vector3 from, Vector3 to, float radius, bool anew = true)
-    {
-        if (City is not { } city) return 0;
-        _sweep = Blow(name, damage, reaction, radius);
-        if (anew) city.BeginPropAttack();
-        city.Strike(from, from, to, radius, damage);
-        _sweep = null;
-        var swept = city.Life?.Swept;
-        foreach (var (surface, at) in swept ?? [])
-        {
-            Sounds?.Foley("ATTACK_IMPACT", surface, 1f);
-            city.Life?.Flash(Impacts, Impacts.Lands, at);
-        }
-        return swept?.Count ?? 0;
-    }
 
     private const float Presses = 0.24f, Longest = 2.6f, Least = 0.35f;
     private float _kick, _clock;

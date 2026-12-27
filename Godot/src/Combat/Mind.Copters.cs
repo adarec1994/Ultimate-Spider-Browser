@@ -145,7 +145,12 @@ internal sealed partial class Mind
 
     private sealed class CopterLooks : CopterStep
     {
-        public override void Begin() => It.Yields();
+        public override void Begin()
+        {
+            It.Yields();
+            Mind.World.Pursues(Body, "HERO");
+        }
+
         public override Word Advance(float dt) => Foe != null ? Word.Success : Word.Stay;
     }
 

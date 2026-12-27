@@ -80,13 +80,13 @@ public partial class Story
         string name = hero.Huge ? "VENOM" : "ULTIMATE_SPIDERMAN";
         if (Pack(name) is not { } pack || Read(pack, name) is not { } file) return;
         _person = _machine.Load(file, bare: true);
-        if (_machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero)) is { } self && hero is Carnage) self.Omits = "drain_management";
+        if (_machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero)) is { } self && hero is Carnage or Rhino) self.Omits = "drain_management";
         hero.Told = signal =>
         {
             if (signal.StartsWith("entity::")) _machine.Raise(signal, _hero);
             else _machine.Raise(signal);
         };
-        hero.Health.Widen(hero is Venom ? hero.MostHitPoints : Math.Max(1f, Var("gv_current_max_hitpoints")));
+        hero.Health.Widen(hero.KeepsHealth ? hero.MostHitPoints : Math.Max(1f, Var("gv_current_max_hitpoints")));
     }
 
     private void HeroHurt(float damage)
@@ -139,6 +139,7 @@ public partial class Story
             game.Cells[offsets[i].Key] = _machine.Saved.Cells[start..end];
         }
         foreach (var (name, value) in _facts) game.Facts[name] = value;
+        Keeps(game);
         return game;
     }
 

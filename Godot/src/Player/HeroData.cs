@@ -17,6 +17,8 @@ internal static class HeroData
     {
         if (role == HeroRole.Sable) return SableData.Create(assets);
         if (role == HeroRole.Carnage) return CarnageData.Create(assets);
+        if (role == HeroRole.Rhino) return RhinoData.Create(assets);
+        if (role == HeroRole.Wolverine) return WolverineData.Create(assets);
         bool agent = role == HeroRole.Agent, venom = role.Symbiote || agent;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
@@ -339,8 +341,9 @@ internal static class HeroData
 
         (int Count, int Place) Marks(int clip, int end)
         {
+            int frames = I(clip + 60) + (I(clip + 44) == 1 ? 1 : 0);
             for (int at = clip + 120; at <= end - 16; at += 4)
-                if (BitConverter.ToUInt16(data, at) == I(clip + 60) && BitConverter.ToUInt16(data, at + 2) is > 0 and <= 64 and var many && Name(at + 8) is { Length: > 0 } type &&
+                if (BitConverter.ToUInt16(data, at) == frames && BitConverter.ToUInt16(data, at + 2) is > 0 and <= 64 and var many && Name(at + 8) is { Length: > 0 } type &&
                     type == type.ToUpperInvariant()) return (many, at + 4);
             return (0, end);
         }

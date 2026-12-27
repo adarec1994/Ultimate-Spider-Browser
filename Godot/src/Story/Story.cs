@@ -65,11 +65,16 @@ public partial class Story : Node3D
         story._machine = new ScriptMachine(new ScriptVariables(shared.ReadBytes(1 << 20)), new ScriptVariables(saved.ReadBytes(1 << 20)));
         story._machine.Fixture = (_, name) => name == "CONTROLLER_1" ? story._controller : null;
         story._hero = new StoryHero(() => city.ActiveHero) { Name = "HERO" };
-        story._hero.Tongue.Team = () => GameAssets.Hash(city.IsVenom ? "VENOM" : "SPIDERMAN");
+        story._hero.Tongue.Team = () => GameAssets.Hash(story.Beastly ? "VENOM" : "SPIDERMAN");
         story.Lead = story._hero;
         story._hoods = Neighborhoods.Load(assets);
         story._missions = new Missions(story);
-        story._missions.Ended += _ => story.Changed();
+        story._missions.Started += story.HuntBegins;
+        story._missions.Ended += _ =>
+        {
+            story.HuntEnds();
+            story.Changed();
+        };
         story.AddWorld();
         story.AddThings();
         story.AddTexts();

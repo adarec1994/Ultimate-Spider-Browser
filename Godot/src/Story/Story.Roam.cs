@@ -55,11 +55,12 @@ public partial class Story
 
     private void KeepUp(float dt)
     {
+        Calms();
         if (!Roams) return;
         if (Var("gv_health_ulocked") < StrongestHealth && _hero.Player is { } hero and not Venom)
         {
             Strengthen();
-            hero.SetMostHitPoints(MostHealth);
+            if (!hero.KeepsHealth) hero.SetMostHitPoints(MostHealth);
             _city.ShowHealth(StrongestHealth);
         }
         if (_unkept < 0f || !MaySave || _missions.Active) return;

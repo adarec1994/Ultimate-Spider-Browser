@@ -43,7 +43,7 @@ public partial class CityLife
 
     private void Tell(News news, Action<BinaryWriter> tell)
     {
-        if (!Mirrored || news is News.Hit or News.Hang or News.Walker or News.Car or News.Flash) _city.Out?.Add(news, tell);
+        if (!Mirrored || news is News.Hit or News.Hang or News.Walker or News.Car or News.Bowl or News.Flash) _city.Out?.Add(news, tell);
     }
 
     private const char Cried = '@';
@@ -267,6 +267,13 @@ public partial class CityLife
                 var at = from.Point();
                 bool shot = from.ReadBoolean();
                 if (_cars.Find(r => r.Tag == tag) is { Car.Active: true } ride) Hurt(ride, damage, at, shot);
+                break;
+            }
+            case News.Bowl:
+            {
+                int tag = from.ReadUInt16(), harm = from.ReadUInt16();
+                var speed = from.Point();
+                if (_cars.Find(r => r.Tag == tag) is { } ride) Bowl(ride, speed.LimitLength(60f), 3f, Math.Min(harm, 1000), mate);
                 break;
             }
             case News.Flash: ShowFlash(from, who); break;

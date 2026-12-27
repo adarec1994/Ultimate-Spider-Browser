@@ -46,7 +46,7 @@ public partial class CityLife
             into.Add(new(other.Position, other.Position.Y, other.Fight.Speed, other.Fight.Speed) { Girth = other.Fight.Girth });
         }
         if (_hero is { } hero && _city.ActiveHero is { Mounted: false, Limp: false } player && who.Team != HeroTeam && me?.Ignores.Contains(CarPerson.Hero) != true && Close(hero))
-            into.Add(new(hero, hero.Y, GameSpace.ToGodot(player.Velocity), GameSpace.ToGodot(player.Velocity)));
+            into.Add(new(hero, hero.Y, GameSpace.ToGodot(player.Velocity), GameSpace.ToGodot(player.Velocity)) { Girth = player.Slimness });
         foreach (var walker in _walkers)
             if (walker is { Active: true, Mood: not (Mood.Down or Mood.Fed) } && Close(walker.Position))
                 into.Add(new(walker.Position, walker.Position.Y, walker.Forward * walker.Speed, walker.Forward * walker.Speed));

@@ -10,9 +10,9 @@ namespace SpiderBrowser.Frontend;
 public partial class MainMenu
 {
     private const string SelectCharacter = "SELECT CHARACTER";
-    private const int SuitSize = 30;
+    private const int SuitSize = 30, FacesShown = 6;
     private const float Tilt = 0.08f, Before = 2.5f;
-    private static readonly Rect2 PreviewArea = new(187, 134, 392, 248);
+    private static readonly Rect2 PreviewArea = new(187, 134, 392, 248), Above = new(44, 38, 60, 60), Below = new(44, 408, 60, 60);
 
     private HeroRole[] _cast = [];
     private readonly Dictionary<HeroRole, HeroCostume[]> _closets = [];
@@ -21,6 +21,7 @@ public partial class MainMenu
     private SubViewport? _preview;
     private Node3D? _turntable;
     private bool _outfitReady;
+    private int _topFace;
 
     private HeroRole Looked => _cast[_selection];
     private HeroCostume[] Outfits => _closets[Looked];
@@ -55,6 +56,7 @@ public partial class MainMenu
     private void ShowOutfit()
     {
         if (_turntable == null) return;
+        _topFace = Math.Clamp(_topFace, Math.Max(0, _selection - FacesShown + 1), Math.Min(_selection, Math.Max(0, _cast.Length - FacesShown)));
         var key = (Looked, Outfit);
         if (!_figures.TryGetValue(key, out var figure))
         {
@@ -68,8 +70,8 @@ public partial class MainMenu
         _turntable.Rotation = new Vector3(0f, -0.25f, 0f);
         bool several = Outfits.Length > 1;
         var camera = _preview!.GetChild<Camera3D>(1);
-        camera.Size = Looked == HeroRole.Carnage ? 2.45f : Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
-        camera.Position = new Vector3(0f, (Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
+        camera.Size = Looked == HeroRole.Carnage ? 2.45f : Looked == HeroRole.Rhino ? 5.9f : Looked == HeroRole.Wolverine ? 1.95f : Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
+        camera.Position = new Vector3(0f, (Looked == HeroRole.Rhino ? 0.28f : Looked == HeroRole.Wolverine ? -0.05f : Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
         QueueRedraw();
     }
 
@@ -99,19 +101,22 @@ public partial class MainMenu
         PlayCity(false);
     }
 
-    private Rect2 Slot(int index)
-    {
-        float step = MathF.Min(54f, 326f / Math.Max(1, _cast.Length)), size = step - 10f;
-        return new Rect2(74f - 0.5f * size, 96f + step * index, size, size);
-    }
+    private Rect2 Slot(int index) => new(52, 96 + 54 * (index - _topFace), 44, 44);
+    private int LastFace => Math.Min(_cast.Length, _topFace + FacesShown);
 
     private static Rect2 SuitSlot(int index) => new(197 + (SuitSize + 8) * index, 344, SuitSize, SuitSize);
 
     private int CharacterHit(Vector2 point)
     {
-        for (int i = 0; i < _cast.Length; ++i)
+        for (int i = _topFace; i < LastFace; ++i)
             if (Slot(i).Grow(5).HasPoint(point)) return i;
         return PreviewArea.HasPoint(point) ? _selection : -1;
+    }
+
+    private int FurtherHit(Vector2 point)
+    {
+        point = (point - Origin) / Zoom;
+        return _topFace > 0 && Above.Grow(-10).HasPoint(point) ? _topFace - 1 : LastFace < _cast.Length && Below.Grow(-10).HasPoint(point) ? LastFace : -1;
     }
 
     private int SuitHit(Vector2 point)
@@ -129,7 +134,7 @@ public partial class MainMenu
         {
             panel.Clear();
             for (int i = 0; i < 16; i++)
-                if (i != 9) panel.Show(i);
+                if (i is not (1 or 2 or 9)) panel.Show(i);
             panel.Paint(this);
         }
         else
@@ -147,7 +152,12 @@ public partial class MainMenu
 
         if (suits.Length > 1) DrawSuit(suit, new Rect2(134, 49, 80, 80));
         else DrawFace(role, new Rect2(134, 49, 80, 80));
-        for (int i = 0; i < _cast.Length; i++)
+        if (Ui.GameArt.Picture("i_pm_arrow") is { } arrow)
+        {
+            if (_topFace > 0) DrawTextureRect(arrow, Above, false);
+            if (LastFace < _cast.Length) DrawTextureRect(arrow, Below with { Size = new Vector2(Below.Size.X, -Below.Size.Y) }, false);
+        }
+        for (int i = _topFace; i < LastFace; i++)
         {
             Frame(Slot(i), i == _selection, 5, 3);
             DrawFace(_cast[i], Slot(i));
@@ -165,7 +175,6 @@ public partial class MainMenu
         _panel.Body.Write(this, $"{_selection + 1} / {_cast.Length}", new Vector2(560, 88), 0.85f, Colors.White, true);
         if (played && suit == _city.Worn(role)) _panel.Body.Write(this, "PLAYING", new Vector2(226, 140), 0.76f, Lit);
         if (suits.Length > 1) _panel.Body.Write(this, "<  " + SuitName(suit) + "  >", new Vector2(193, 320), 0.76f, Colors.White);
-        _panel.Body.Write(this, SpiderBrowser.Player.Binds.Hint("UP / DOWN  CHARACTER     " + (suits.Length > 1 ? "LEFT / RIGHT  SUIT     " : "") + "ENTER / A  PLAY     ESC / B  BACK"), new Vector2(320, 422), 0.69f, Colors.White, true, 531);
     }
 
     private string SuitName(HeroCostume suit) => suit.Title.Length > 0 ? suit.Title : suit.Label == 0 ? "VENOM SPIDER" : _panel.Text(suit.Label).Replace("\\n", " ");

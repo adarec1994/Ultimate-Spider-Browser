@@ -56,6 +56,7 @@ public partial class MainMenu : Control
 
     public override void _Ready()
     {
+        OldSaves.Bring();
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;
         FindPages();
@@ -698,6 +699,7 @@ public partial class MainMenu : Control
                 return;
             }
             if (_screen == Screen.Characters && SuitHit(point) is >= 0 and var suit) TryOutfit(suit);
+            if (_screen == Screen.Characters && click && FurtherHit(point) is >= 0 and var further) (hit, click) = (further, false);
             if (hit >= 0 && (click || _screen != Screen.Gallery)) Select(hit);
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Move(-1);
             else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Move(1);

@@ -150,7 +150,7 @@ public partial class SpiderMan
             jolt = pose.Basis.Orthonormalized() * eye.Jolt(Motion.Position);
             pose *= eye.Root(Motion.Position);
         }
-        return new Subject(pose, GlobalPosition + RootOffset, Gait, Bulky ? 1.15f : 0.75f, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
+        return new Subject(pose, GlobalPosition + RootOffset, Gait, Framed, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
     }
 
     private void CameraStep(float dt)
@@ -166,7 +166,7 @@ public partial class SpiderMan
         if (_shakes.Count > 0) Quake(dt);
         var away = (subject.Body - Eye.Place).Slide(Up);
         if (away.LengthSquared() > 1e-4f) _yaw = MathF.Atan2(-away.X, -away.Z);
-        Visual.Visible = !Swallowed && !Unseen && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > 0.57f;
+        Visual.Visible = !Swallowed && !Unseen && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > Closest;
     }
 
     internal bool FacesFoes { get => Eye.MayFight; set => Eye.MayFight = value; }

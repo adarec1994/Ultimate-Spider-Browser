@@ -20,6 +20,7 @@ public partial class Sable : SpiderMan
     protected override bool JumpsTwice => false;
     protected override bool Lunges => true;
     protected override bool WebHeld => false;
+    private protected override float Ties => 0.1f;
     internal override bool MayUse => false;
     private protected override bool Hurries(Attack next) => next.Damage <= 0f;
     protected override string WallClip(float side) => WallKick;
@@ -353,7 +354,7 @@ public partial class Sable : SpiderMan
         else if (attack.Name == "PopKick") push = ahead * 2.5f + Up * 8.5f;
         else return false;
         mark.Struck(new Blow(amount, Harm.Directed, push.Slide(Up).Normalized(), "Enter_Prop_Physics", "", attack.Radius, true, attack)
-            { Count = Combat.Blow.Next(), Binds = 1f, Push = Models.GameSpace.ToGodot(push) });
+            { Count = Combat.Blow.Next(), Binds = Ties, Push = Models.GameSpace.ToGodot(push) });
         return true;
     }
 }

@@ -15,6 +15,7 @@ internal static class GameFolder
 
     internal static string Find()
     {
+        OldSaves.Bring();
         string[] args = OS.GetCmdlineUserArgs();
         int option = Array.IndexOf(args, "--usm-dir");
         if (option >= 0 && option + 1 < args.Length) return args[option + 1];

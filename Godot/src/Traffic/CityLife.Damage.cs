@@ -26,6 +26,8 @@ public partial class CityLife
         _beaten.Clear();
     }
 
+    internal void Wields(Attack attack) => _heroAttack = attack;
+
     internal bool Beaten(IMark mark) => mark is CarPerson person && !_beaten.Add(person);
 
     private float _danger;
@@ -58,7 +60,7 @@ public partial class CityLife
     private readonly List<SpiderMan> _monsters = [];
 
     private bool Villain(SpiderMan? him) => him is { Huge: true } || him is { Feared: true } &&
-        (_city.IsVenom || _flanks.Exists(f => f.Body.Huge) || _city.Story is not { Missions.Active: true } && _city.EchoedMission == "");
+        (_city.IsVenom || _city.Story is { Hunts: true } || _flanks.Exists(f => f.Body.Huge) || _city.Story is not { Missions.Active: true } && _city.EchoedMission == "");
 
     private void Dread(SpiderMan? hero)
     {
@@ -156,7 +158,9 @@ public partial class CityLife
             if (person.Active && Ahead(person.Position)) person.Hit(new Blow(force, Harm.Blast, person.Position - nose, force < 2.5f ? "Wounded_Upper" : "Enter_Prop_Physics"));
         EachSide(() =>
         {
-            if (_hero is { } hero && Ahead(hero)) Him?.Shove(GameSpace.ToGodot((hero - nose).Normalized()), force);
+            if (_hero is not { } hero || !Ahead(hero)) return;
+            if (Him is not { Withstands: true }) Him?.Shove(GameSpace.ToGodot((hero - nose).Normalized()), force);
+            else if (_cars.Find(r => r.Car == car) is { } ride) Bowl(ride, (Level(car.Position - hero).Normalized() + 0.5f * Vector3.Up) * MathF.Min(12f, 2f + 0.6f * force), 2f, 20 + (int)force, Him);
         });
         _city.RamProps(GameSpace.ToGodot(nose), GameSpace.ToGodot(nose + car.Forward * 1.5f), 1.1f, force);
     }

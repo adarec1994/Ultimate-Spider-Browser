@@ -52,6 +52,8 @@ public partial class SpiderMan
         Perform(deck.Saddle.Alight);
     }
 
+    private protected virtual float Rips => 1f;
+
     private void Perform(string clip)
     {
         (_stance, _stanceTime, _pounded) = (clip, 0f, false);
@@ -135,7 +137,7 @@ public partial class SpiderMan
         if (_stance == saddle.Pound && !_pounded && Motion.Times(saddle.Pound, "attack_times") is var hits && _stanceTime >= (hits.Length > 0 ? hits[0] : 0.3f))
         {
             _pounded = true;
-            deck.Pound(!car ? saddle.Blow : _bonnet ? BonnetPound : RoofPound);
+            deck.Pound((!car ? saddle.Blow : _bonnet ? BonnetPound : RoofPound) * Rips);
         }
         if (over && moves) _bonnet = _stance == saddle.Descend;
         if (over || _stance == saddle.Cling || !moves && Motion.Times(_stance, "chain_times") is [var chain, ..] && _stanceTime >= chain)

@@ -74,7 +74,7 @@ public partial class SpiderMan
             if (parts.Length < 2 || Rig.GetNodeOrNull<SymbioteChain>(chain) is not { } tentacle) return null;
             return tentacle.GlobalTransform * tentacle.Get("Point" + parts[1]).AsVector3();
         }
-        int bone = Rig.FindBone(ClipSignal.BoneName(limb));
+        int bone = Rig.FindBone(ClipSignal.BoneName(limb)) is >= 0 and var known ? known : Rig.FindBone(limb.ToLowerInvariant());
         return bone < 0 ? null : Rig.GlobalTransform * Rig.GetBoneGlobalPose(bone).Origin;
     }
 

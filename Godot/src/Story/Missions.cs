@@ -247,10 +247,10 @@ internal sealed class Missions
         var best = _candidates;
         best.Clear();
         int rank = int.MaxValue;
-        bool sable = _story.City.Role == Player.HeroRole.Sable;
-        if (_main != null) Collect(_main, best, sable, ref rank);
+        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role == Player.HeroRole.Rhino || role == Player.HeroRole.Wolverine);
+        if (_main != null) Collect(_main, best, grounded, ref rank);
         if (_turn >= _near.Count) Survey();
-        if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, sable, ref rank);
+        if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, grounded, ref rank);
         if (best.Count == 0) return null;
         if (best.Count == 1) return best[0];
         for (int i = 0; i < 6; ++i)
@@ -271,12 +271,12 @@ internal sealed class Missions
         _story.DistrictsAround(_story.Hero.Place, Reach, _near);
     }
 
-    private void Collect(MissionTable table, List<Mission> best, bool sable, ref int rank)
+    private void Collect(MissionTable table, List<Mission> best, bool grounded, ref int rank)
     {
         foreach (var entry in table.Entries)
         {
             if (entry.Priority > rank || _broken.Contains(entry.Script) || Only != null && !entry.Script.Equals(Only, StringComparison.OrdinalIgnoreCase)) continue;
-            if (sable && Beyond(entry.Script) || !Possible(entry) || Where(entry) is not { } place) continue;
+            if (grounded && Beyond(entry.Script) || !Possible(entry) || Where(entry) is not { } place) continue;
             if (entry.Priority < rank)
             {
                 best.Clear();
@@ -288,7 +288,7 @@ internal sealed class Missions
         }
     }
 
-    private static readonly string[] Webbing = ["TRICK_RACE", "LM_STORM_RACES", "PN01_", "PN12_"];
+    private static readonly string[] Webbing = ["TRICK_RACE", "VENOM_TRICK_RACE", "LM_STORM_RACES", "PN01_", "PN12_"];
     private static bool Beyond(string script)
     {
         foreach (string prefix in Webbing)

@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Player;
 using System;
 
 namespace SpiderBrowser.Frontend;
@@ -36,10 +37,23 @@ public partial class StoryHud
     {
         int step = Math.Max(1, (int)(dt * CountRate * Math.Abs(_points - _countedFrom)));
         _counted = _counted < _points ? Math.Min(_points, _counted + step) : Math.Max(_points, _counted - step);
-        _pursuit.On = _story.Heat > 0;
-        if (!_pursuit.On) return;
-        _pursuit.Panel ??= Panel("MG_HOTPURSUIT_INDICATOR");
+        bool on = _story.Heat > 0;
+        if (on && !_pursuit.On) _pursuit.Panel = HeatMeter();
+        _pursuit.On = on;
+        if (!on) return;
         _heat = _story.Heat - 1;
+    }
+
+    private HudPanel? HeatMeter()
+    {
+        const string Name = "MG_HOTPURSUIT_INDICATOR", Frame = "mg_hp_indicator_frame";
+        var role = _city.Role;
+        if (role != HeroRole.Carnage && role != HeroRole.Rhino) return Panel(Name);
+        string own = $"{role.Name}/{Name}";
+        if (_panels.TryGetValue(own, out var panel)) return panel;
+        _panels[own] = panel = HudPanel.Load(_assets, Name);
+        panel?.Refit(Frame, role == HeroRole.Rhino ? CarnageMark.Steeled(panel.Picture(Frame)) : CarnageMark.Stained(panel.Picture(Frame)));
+        return panel;
     }
 
     private void DrawPursuit(Transform2D page)

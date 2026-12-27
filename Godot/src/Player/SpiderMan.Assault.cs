@@ -53,6 +53,7 @@ public partial class SpiderMan
     public string Assaulting => _assault?.State ?? "";
     public string Attacking => _assault?.Attack.Name ?? "";
     public string Following => _next?.Attack.Name ?? "";
+    private protected bool Engaged => _assault?.Mark != null;
     public float Flair => _flair;
     private protected Vector3 Middle => GlobalPosition + RootOffset;
     private float Level => City?.CombatLevel ?? 4f;
@@ -357,6 +358,7 @@ public partial class SpiderMan
         if (_assault == move) Follow(move, direction, dt);
     }
 
+    private protected virtual float Ties => 1f;
     private static bool Threatens(Assault move) => move.Attack.Cue.Wants != MoveTree.Nobody && !move.Bouncing && !move.Slung && move.Attack.Harms;
 
     private Blow Blow(Assault move, IMark mark, float amount)
@@ -366,7 +368,7 @@ public partial class SpiderMan
         var level = way.Slide(Up);
         Vector3? spot = attack.Approach == Approach.Reel && !level.IsZeroApprox() ? Middle + level.Normalized() * attack.Apart : null;
         return new Blow(amount, attack.With == 1 ? Harm.Web : Harm.Directed, way, attack.Reaction, attack.Dodge, attack.Radius, true, attack, spot)
-            { Count = move.Count, Binds = Tuning.Flag("always_apply_subdue") ? 1f : 0f };
+            { Count = move.Count, Binds = Tuning.Flag("always_apply_subdue") ? Ties : 0f };
     }
 
     private void Lose(IMark mark)

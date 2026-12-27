@@ -169,7 +169,7 @@ internal sealed class HeroCamera(SpiderMan body)
         };
         target.Look = target.At;
         target.Min = (target.Radius * 0.66f + 0.5f) * MinReach;
-        target.Max = MathF.Min(2f * target.Min, MaxReach);
+        target.Max = MathF.Min(2f * target.Min, MathF.Max(MaxReach, 3.6f * target.Radius));
         var from = target.At;
         if (subject is { Gait: Gait.Pole, Pole: { } pole })
         {

@@ -38,11 +38,13 @@ internal static class SurfaceMaps
                     vec3 along = dFdx(VERTEX), up = dFdy(VERTEX), side_a = cross(up, NORMAL), side_b = cross(NORMAL, along);
                     vec2 uv_a = dFdx(UV), uv_b = dFdy(UV);
                     vec3 tangent = side_a * uv_a.x + side_b * uv_b.x, bitangent = side_a * uv_a.y + side_b * uv_b.y;
-                    float size = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20));
+                    vec2 moves = max(abs(uv_a), abs(uv_b));
+                    float most = max(dot(tangent, tangent), dot(bitangent, bitangent));
                     float light = brightness(texel.rgb);
                     vec2 slope = slope_at(UV, SURFACE_SLICE) * 3.0 * (1.0 - glass);
                     surface = vec2(mix(mix(0.85, 0.45, light), 0.12, glass), near);
-                    NORMAL = normalize(NORMAL - near * size * (tangent * slope.x + bitangent * slope.y));
+                    if (max(moves.x, moves.y) > 0.000001 && most > 0.0)
+                        NORMAL = normalize(NORMAL - near * inversesqrt(most) * (tangent * slope.x + bitangent * slope.y));
                 }
             }
         """;

@@ -14,6 +14,7 @@ internal sealed class Duo : IDisposable
     private const double Brisk = 1.0 / 20.0;
     private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10, Patience = 1.5, Settles = 5;
     private const int MostHeard = 12, Kept = 40;
+    private static readonly HeroRole[] Fiends = [HeroRole.Carnage, HeroRole.Agent];
 
     private sealed class Peer(int number)
     {
@@ -238,6 +239,7 @@ internal sealed class Duo : IDisposable
         (city.Seat, city.OwnTitle) = (Party.You, Party.PlayerName);
         city.Taken = [.. Party.Members.Where(m => m.Number != Party.You).Select(m => m.Plays)];
         if (Hosting && city.Role.Joins) city.ChooseHero(HeroRole.Spider);
+        if (city.LeadsMission && city.Role == HeroRole.Carnage) city.ChooseHero(HeroRole.Venom);
         if (Visiting) KeepPart(city);
         Send(city, inside, playing);
         bool together = false;
@@ -261,22 +263,24 @@ internal sealed class Duo : IDisposable
         Share(city, playing, dt);
     }
 
-    private bool Suits(CityWorld city)
+    private HeroRole? Suits(CityWorld city)
     {
-        bool second = Party.Members.Where(m => m.Number > 0).Select(m => m.Number).DefaultIfEmpty(-1).Min() == Party.You;
-        byte venom = PartOf(HeroRole.Venom);
-        bool wanted = second && city.EchoedMission != "" && PeerOf(0) is { Latest: { Here: true } host } && (host.Role == venom || city.Lent && Now - _suited < Settles);
-        if (wanted && PeerOf(0)!.Latest!.Role == venom) _suited = Now;
-        return wanted;
+        if (city.EchoedMission == "" || PeerOf(0) is not { Latest: { Here: true } host }) return null;
+        if (host.Role < HeroRole.All.Length && HeroRole.All[host.Role].Symbiote)
+        {
+            _suited = Now;
+            return Fiends.ElementAtOrDefault(Party.Members.Count(m => m.Number > 0 && m.Number < Party.You));
+        }
+        return Now - _suited < Settles ? city.Lent : null;
     }
 
     private void KeepPart(CityWorld city)
     {
-        bool lent = Suits(city);
-        if (lent || city.Lent)
+        var lent = Suits(city);
+        if (lent != null || city.Lent != null)
         {
-            city.Lent = true;
-            var part = lent ? HeroRole.Agent : HeroRole.All[Given] is { Joins: true } own ? own : Part;
+            if (lent != null) city.Lent = lent;
+            var part = lent ?? (HeroRole.All[Given] is { Joins: true } own ? own : Part);
             if (city.Role == part || Now - _swapped > Patience && city.ChooseHero(part))
             {
                 city.Lent = lent;

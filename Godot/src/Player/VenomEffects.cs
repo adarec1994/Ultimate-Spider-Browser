@@ -186,11 +186,11 @@ public partial class VenomEffects : Node3D, IHeroWeb
         if (hit.Paved()) Mark(body, LandModel, hit, body.Facing, 30f);
     }
 
-    internal void Crush(SpiderMan body, Vector3 at)
+    internal void Crush(SpiderMan body, Vector3 at, bool dents = true)
     {
         if (body.Ray(at + Vector3.Up, at + Vector3.Down) is not { } hit) return;
         Burst(Landing, hit.Position, hit.Normal);
-        if (hit.Paved()) Mark(body, LandModel, hit, body.Facing, 30f);
+        if (dents && hit.Paved()) Mark(body, LandModel, hit, body.Facing, 30f);
     }
 
     private void Scratch(SpiderMan body, string hand)

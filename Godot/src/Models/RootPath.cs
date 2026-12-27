@@ -89,6 +89,21 @@ internal sealed class RootPath
         clip.SetMeta(Key, kept);
     }
 
+    public static void Flatten(Animation clip, float high, float[] raised, float rate)
+    {
+        const int Tall = 4, Floor = 6;
+        if (!clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        for (int i = 0; i < (kept.Length - 1) / Values; ++i)
+        {
+            float frame = Math.Clamp(i / kept[0] * rate, 0f, raised.Length - 1);
+            int now = (int)frame;
+            kept[1 + i * Values + Tall] += raised[0] - Mathf.Lerp(raised[now], raised[Math.Min(now + 1, raised.Length - 1)], frame - now);
+            kept[1 + i * Values + Floor] = high;
+        }
+        clip.SetMeta(Key, kept);
+    }
+
     public static void Reach(Animation clip, float share, float since = 0f)
     {
         const int Aside = 3, Ahead = 5;
@@ -98,6 +113,31 @@ internal sealed class RootPath
         float aside = kept[from + Aside], ahead = kept[from + Ahead];
         for (int at = from; at < kept.Length; at += Values)
             (kept[at + Aside], kept[at + Ahead]) = (aside + (kept[at + Aside] - aside) * share, ahead + (kept[at + Ahead] - ahead) * share);
+        clip.SetMeta(Key, kept);
+    }
+
+    public static void Arc(Animation clip, float from, float to, float ahead, float high)
+    {
+        const int Tall = 4, Ahead = 5, Floor = 6;
+        if (!clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        for (int i = 0; i < (kept.Length - 1) / Values; ++i)
+        {
+            float share = Math.Clamp((i / kept[0] - from) / (to - from), 0f, 1f), up = 4f * high * share * (1f - share);
+            kept[1 + i * Values + Tall] += up;
+            kept[1 + i * Values + Floor] += up;
+            kept[1 + i * Values + Ahead] += ahead * share;
+        }
+        clip.SetMeta(Key, kept);
+    }
+
+    public static void Squat(Animation clip, float share)
+    {
+        const int Tall = 4, Floor = 6;
+        if (!clip.HasMeta(Key)) return;
+        var kept = clip.GetMeta(Key).AsFloat32Array();
+        float tall = kept[1 + Tall], floor = kept[1 + Floor];
+        for (int at = 1; at < kept.Length; at += Values) (kept[at + Tall], kept[at + Floor]) = (tall + (kept[at + Tall] - tall) * share, floor + (kept[at + Floor] - floor) * share);
         clip.SetMeta(Key, kept);
     }
 

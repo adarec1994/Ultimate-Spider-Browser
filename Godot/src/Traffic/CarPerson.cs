@@ -32,6 +32,7 @@ internal sealed class Ride(TrafficCar car, CarView view)
     public Transform3D? Loose;
     public Vector3? Spot;
     public ulong Rang;
+    public ulong Bowled;
     public CityLife.Flight? Flight;
     public int Tag;
     public (string Pack, string Name)? Kind;

@@ -189,7 +189,7 @@ public partial class Story
 
     internal void DistrictsAround(Vector3 place, float reach, List<string> districts) => _hoods?.Around(place, reach, districts);
 
-    internal int HeroKind => _city.IsVenom ? 2 : _city.HeroPack is "PETER_PARKER" or "PETER_HOODED" ? 3 : 1;
+    internal int HeroKind => Beastly ? 2 : _city.HeroPack is "PETER_PARKER" or "PETER_HOODED" ? 3 : 1;
 
     internal StoryEntity? Watched { get => _watched is { Valid: true } ? _watched : null; private set => _watched = value; }
     internal StoryEntity? Shadowed { get => _shadowed is { Valid: true } and not StoryHero ? _shadowed : null; private set => _shadowed = value; }

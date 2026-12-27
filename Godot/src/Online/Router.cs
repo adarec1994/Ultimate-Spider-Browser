@@ -5,7 +5,7 @@ namespace SpiderBrowser.Online;
 
 internal static class Router
 {
-    private const string Name = "Ultimate Spider-Browser";
+    private const string Name = "Ultimate Spider-Man";
     private const int Lease = 4 * 60 * 60;
     private static Task s_work = Task.CompletedTask;
 

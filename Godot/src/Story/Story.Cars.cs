@@ -164,6 +164,7 @@ public partial class Story
             if (car != null) _machine.Raise("entity::" + signal, car);
             return;
         }
+        Provoked();
         _machine.Raise(signal, null);
         if (car == null) return;
         if (car.Kept) car.Wreck = car.Pose;

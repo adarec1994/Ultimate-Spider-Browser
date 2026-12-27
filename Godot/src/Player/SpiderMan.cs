@@ -790,6 +790,12 @@ public partial class SpiderMan : CharacterBody3D
     internal virtual bool Huge => false;
     internal virtual bool Bulky => Huge;
     internal virtual bool Feared => Huge;
+    internal virtual bool KeepsHealth => Huge;
+    internal virtual bool Withstands => false;
+    internal virtual float Breadth => Bulky ? 1.07f : 0.72f;
+    internal virtual float Slimness => Combat.Detour.Slim;
+    private protected virtual float Framed => Bulky ? 1.15f : 0.75f;
+    private protected virtual float Closest => 0.57f;
     private protected virtual string Poses(string state) => state;
     private protected virtual float Tempo(string state) => 1f;
 
@@ -933,12 +939,14 @@ public partial class SpiderMan : CharacterBody3D
         return Ray(root, root + way * 1.6f)?.Surface() ?? "DEFAULT";
     }
 
+    private protected virtual float Stomps => 1f;
+
     private void Footstep(ClipSignal signal)
     {
         string kind = Visual.Basis.Y.Y > 0.8f ? "GROUND_FOOTSTEP"
             : Motion.Selected.StartsWith("Wall_Run") ? "WALL_FOOTSTEP" : "WALL_CRAWLSTEP";
         float volume = signal.Arg(0).Equals("Walk", StringComparison.OrdinalIgnoreCase) ? 0.5f : 1f;
-        Sounds?.Foley(kind + (signal.Is("FOOTSTEP_L") ? "_L" : "_R"), SurfaceAlong(-Visual.Basis.Y), volume, "FOOTSTEP");
+        Sounds?.Foley(kind + (signal.Is("FOOTSTEP_L") ? "_L" : "_R"), SurfaceAlong(-Visual.Basis.Y), volume * Stomps, "FOOTSTEP");
     }
 
     public void FireSignals()
@@ -946,6 +954,7 @@ public partial class SpiderMan : CharacterBody3D
         var signals = Motion.TakeSignals();
         foreach (var signal in signals)
         {
+            Heeds(signal);
             if (signal.Is("FOOTSTEP_L") || signal.Is("FOOTSTEP_R")) Footstep(signal);
             else if (signal.Is("SOUND_GROUP") && signal.Arg(0).Equals("ATTACH_TO_WALL", StringComparison.OrdinalIgnoreCase)
                 && Sounds?.Has("ATTACH_TO_WALL") == false)
@@ -957,6 +966,8 @@ public partial class SpiderMan : CharacterBody3D
         }
         _web.Signals(this, signals);
     }
+
+    private protected virtual void Heeds(ClipSignal signal) { }
 
     protected virtual void Land(float impact, Vector2 move)
     {

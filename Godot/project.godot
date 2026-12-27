@@ -10,11 +10,13 @@ config_version=5
 
 [application]
 
-config/name="Ultimate Spider-Browser"
-config/description="Browse a local Ultimate Spider-Man installation in the FileSystem dock."
+config/name="Ultimate Spider-Man"
+config/description="Ultimate Spider-Man in Godot. Needs an installed copy of the original game."
 run/main_scene="res://MainMenu.tscn"
 config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 
 [discord]
 

@@ -373,6 +373,13 @@ internal sealed class ScriptMachine
     public bool Watched(string name, object? source = null) =>
         _watches.TryGetValue(Bare(name), out var list) && list.Any(w => w.Source == (source == null ? 0 : _ids.GetValueOrDefault(source)));
 
+    public bool Watches(string name, string function) => _watches.TryGetValue(Bare(name), out var list) && list.Any(w => w.Function.Name == function);
+
+    public void Unwatch(string name, string function)
+    {
+        if (_watches.TryGetValue(Bare(name), out var list)) list.RemoveAll(w => w.Function.Name == function);
+    }
+
     private static string Bare(string name) => name[(name.LastIndexOf(':') + 1)..];
 
     private static float F(int cell) => BitConverter.Int32BitsToSingle(cell);

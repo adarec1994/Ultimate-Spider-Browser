@@ -30,6 +30,7 @@ internal sealed record Attack(uint Category, string Name, string Reaction, strin
     public float Lasts => Style == Style.Timed ? Damage : 0f;
     public bool Harms => Style is not (Style.Timed or Style.Pose) && Damage > 0f || Reaction is not ("" or "INVALID");
     public float Rise { get; init; }
+    public float Flings { get; init; }
 
     private const uint Mark = 0x15badbad, Unset = 0xcdcdcdcd, Record = 0x5E, After = 0x60;
 

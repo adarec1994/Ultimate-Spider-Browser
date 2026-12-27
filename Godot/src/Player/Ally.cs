@@ -10,7 +10,7 @@ internal sealed class Ally
     internal readonly HeroRole Role;
     internal readonly HeroCostume Suit;
     private readonly SpiderMan _body;
-    private readonly Vector3[] _rest;
+    private readonly Vector3[] _rest, _before = new Vector3[SymbioteChain.Told], _after = new Vector3[SymbioteChain.Told];
 
     internal bool Alive => GodotObject.IsInstanceValid(_body) && !_body.IsQueuedForDeletion();
     internal bool Shown => Alive && _body.Visible;
@@ -86,6 +86,9 @@ internal sealed class Ally
             if (bone < bones) rig.SetBonePosePosition(bone, place);
         foreach (var (bone, place) in to.Moves)
             if (bone < bones) rig.SetBonePosePosition(bone, rig.GetBonePosePosition(bone).Lerp(place, share));
+        SymbioteChain.Heed(from.Moves, _before);
+        SymbioteChain.Heed(to.Moves, _after);
+        SymbioteChain.Echo(rig, _before, _after, share);
         _body.Likens(dt);
         if (_body.Web is not WebStrand web) return;
         if (from.Web.Length != to.Web.Length || leaps) web.Mirror(to.Web, dt);

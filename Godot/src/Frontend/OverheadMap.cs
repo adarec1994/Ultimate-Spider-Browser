@@ -372,10 +372,11 @@ public partial class OverheadMap : Control
         static Player.HeroRole? Special(Player.HeroRole role) => role.Guest || role.Roams ? role : null;
         var self = Special(_city.Role);
         var guest = self;
-        Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : dot ? SableMark.Dot : SableMark.Mark;
+        Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : guest == Player.HeroRole.Rhino ? dot ? RhinoMark.Dot(_hud.Panel) : RhinoMark.Mark(_hud.Panel) :
+            guest == Player.HeroRole.Wolverine ? dot ? WolverineMark.Dot : WolverineMark.Mark : dot ? SableMark.Dot : SableMark.Mark;
         void Stamp(string icon, Vector2 at, float size, Color? tint = null)
         {
-            if (icon.EndsWith("_hero") && Own(icon.Contains("_2000_")) is { } own)
+            if ((icon.EndsWith("_hero") || guest == Player.HeroRole.Rhino && icon.EndsWith("_venom")) && Own(icon.Contains("_2000_")) is { } own)
             {
                 DrawSetTransformMatrix(new Transform2D(page.X * size, page.Y * size, at));
                 DrawTexture(own, own.GetSize() * -0.5f, tint);

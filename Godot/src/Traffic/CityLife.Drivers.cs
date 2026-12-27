@@ -259,6 +259,7 @@ public partial class CityLife
             var blow = _heroAttack is { } attack
                 ? new Blow(attack.Damage, Harm.Directed, person.Position - from, attack.Reaction, attack.Dodge, attack.Radius, true, attack)
                 : new Blow(damage, Harm.Directed, person.Position - from, "Wounded_Upper", ByHero: true);
+            if (_heroAttack is { Flings: > 0f and var force }) blow = blow with { Push = Level(person.Position - from).Normalized() * force + Vector3.Up * (0.45f * force) };
             if (!person.Hit(blow with { Binds = 0.1f }, _heroAttack?.Name ?? "")) continue;
             Swept.Add((((IMark)person).Surface, GameSpace.ToGodot(nearest)));
             struck = true;

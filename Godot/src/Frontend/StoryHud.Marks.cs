@@ -309,6 +309,7 @@ public partial class StoryHud
             var (sin, cos) = MathF.SinCos(_hud.Lean());
             float zoom = Size.Y / 90f;
             var middle = Size * 0.5f;
+            Texture2D? face = null;
             void Mark(string picture, Vector3 place, Color tint, int ring)
             {
                 var (foot, pin) = Spot(place, here, low, sin, cos);
@@ -317,14 +318,16 @@ public partial class StoryHud
                 var (from, tall) = (Math.Min(head.Y, foot.Y), MathF.Abs(foot.Y - head.Y));
                 DrawRect(new Rect2(foot.X - 1.5f * zoom, from, zoom, tall), Colors.Black);
                 DrawRect(new Rect2(foot.X + 0.5f * zoom, from, zoom, tall), Colors.Black);
-                items.Stamp(this, picture, head, Vector2.Right * zoom, Vector2.Down * zoom, tint);
+                items.Stamp(this, picture, head, Vector2.Right * zoom, Vector2.Down * zoom, tint, face);
                 DrawRect(new Rect2(foot.X - 0.5f * zoom, from, zoom, tall), tint);
                 if (ring <= 0) return;
                 float grow = ((ring % 4) switch { 0 => 0.5f, 1 => 0.83f, 2 => 1.16f, _ => 1.5f }) * zoom;
                 items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
             }
-            bool sable = _hud._city.Role == Player.HeroRole.Sable;
-            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : Marks[0], 0);
+            bool sable = _hud._city.Role == Player.HeroRole.Sable, rhino = _hud._city.Role == Player.HeroRole.Rhino;
+            if (rhino) face = RhinoMark.Pin(_hud.Panel, items.Picture("map_icon_spidey"));
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : Marks[0], 0);
+            face = null;
             _marked.Clear();
             void Add(Vector3 place, int icon, int ring) =>
                 _marked.Add((place, icon, ring, place.DistanceSquaredTo(here), _marked.Count));

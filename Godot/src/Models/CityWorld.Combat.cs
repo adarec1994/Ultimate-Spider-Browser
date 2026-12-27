@@ -41,7 +41,7 @@ public partial class CityWorld
         if (_followed != _hero)
         {
             _followed = _hero;
-            if (_hero is not Venom) _hero.SetMostHitPoints(Stamina[Math.Clamp(HealthUpgrades, 0, 3)]);
+            if (!_hero.KeepsHealth) _hero.SetMostHitPoints(Stamina[Math.Clamp(HealthUpgrades, 0, 3)]);
             var hero = _hero;
             hero.Beaten += Fall;
             if (Story == null) Hud.Clear();

@@ -7,7 +7,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroFigure
 {
-    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
+    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : role == HeroRole.Rhino ? (RhinoData.Name, RhinoData.Idle) : role == HeroRole.Wolverine ? (WolverineData.Name, WolverineData.Idle) : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
 
     internal static Node3D Stand(GameAssets assets, HeroRole role, HeroCostume suit)
     {
@@ -20,7 +20,7 @@ internal static class HeroFigure
         {
             if (role == HeroRole.Agent) AgentData.Own(rig);
             if (role.Guest) suit.Dress(assets, rig);
-            else if (role != HeroRole.Sable && suit != HeroCostume.Default(role.Symbiote)) suit.Dress(assets, rig);
+            else if (!role.Roams && suit != HeroCostume.Default(role.Symbiote)) suit.Dress(assets, rig);
         }
         catch
         {

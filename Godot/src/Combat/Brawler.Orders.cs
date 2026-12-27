@@ -580,7 +580,7 @@ internal sealed partial class Brawler
     {
         if (Falling != null || Stance is Stance.Eaten or Stance.Hung or Stance.Cuffed or Stance.Led || Health.Gone && Stance is Stance.Reeling or Stance.Out) return;
         (_chain, _acts, _attack, _next) = (null, null, null, null);
-        Airborne = false;
+        Airborne = _plunges = false;
         Calm();
     }
 }

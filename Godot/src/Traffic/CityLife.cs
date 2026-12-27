@@ -569,7 +569,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             if (!walker.Active || walker.Mood is Mood.Down or Mood.Fed) continue;
             var nearest = Geometry3D.GetClosestPointToSegment(walker.Position, a, b);
             if (nearest.DistanceSquaredTo(walker.Position) >= (radius + Bystander) * (radius + Bystander)) continue;
-            walker.Hit();
+            if (_heroAttack is { Flings: > 0f and var force } && walker.Forwards == null) walker.Ram(force, walker.Position - a);
+            else walker.Hit();
             Swept.Add(("DEFAULT", GameSpace.ToGodot(nearest)));
             struck = true;
         }
