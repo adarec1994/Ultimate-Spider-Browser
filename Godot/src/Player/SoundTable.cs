@@ -110,6 +110,12 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
         }
     }
 
+    internal void Adopt(byte[] data)
+    {
+        _foley.Clear();
+        Read(data);
+    }
+
     internal void Borrow(byte[] data)
     {
         var other = new SoundTable(assets, banks);

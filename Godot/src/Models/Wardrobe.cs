@@ -62,11 +62,14 @@ internal sealed class Wardrobe
     {
         for (int i = 0; i < outfit.Parts.Length; ++i)
         {
-            var known = _voices.Where(v => v.Part == outfit.Parts[i]).ToArray();
-            if (known.Length == 0) continue;
-            int last = known.Max(v => v.To), picture = outfit.Pictures[i] != Open ? outfit.Pictures[i] : last < 0 ? -1 : number % (last + 1);
-            foreach (var voice in known)
-                if (voice is { From: -1, To: -1 } || picture >= 0 && voice.From <= picture && picture <= voice.To) return voice.Speakers[random.Next(voice.Speakers.Length)];
+            int part = outfit.Parts[i], last = int.MinValue;
+            foreach (var voice in _voices)
+                if (voice.Part == part) last = Math.Max(last, voice.To);
+            if (last == int.MinValue) continue;
+            int picture = outfit.Pictures[i] != Open ? outfit.Pictures[i] : last < 0 ? -1 : number % (last + 1);
+            foreach (var voice in _voices)
+                if (voice.Part == part && (voice is { From: -1, To: -1 } || picture >= 0 && voice.From <= picture && picture <= voice.To))
+                    return voice.Speakers[random.Next(voice.Speakers.Length)];
         }
         return null;
     }
@@ -77,20 +80,64 @@ internal sealed class Wardrobe
     public static Texture2D[][] AllPictures(GameAssets assets, GameEntry pack, GameEntry mesh) =>
         [.. pack.Children.Where(e => e.Type == 8).Select(list => Pictures(assets, list, mesh)).Where(p => p.Length > 1)];
 
-    public static void Dress(MeshInstance3D geometry, Texture2D[][] pictures, Outfit? outfit, int number)
+    private static readonly StringName Diffuse = "diffuse";
+    internal readonly record struct Surface(int Part, ShaderMaterial? Source, Texture2D[]? Choices);
+
+    private static Surface[] Surfaces(Mesh mesh, Texture2D[][] pictures)
     {
-        int[] parts = geometry.Mesh.GetMeta(PcmReader.PartsKey).AsInt32Array();
+        int[] parts = mesh.GetMeta(PcmReader.PartsKey).AsInt32Array();
+        var result = new Surface[parts.Length];
         for (int i = 0; i < parts.Length; ++i)
         {
-            if (geometry.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial source || source.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D now ||
-                Array.Find(pictures, p => p[0].ResourceName == now.ResourceName) is not { } list)
+            if (mesh.SurfaceGetMaterial(i) is not ShaderMaterial source || source.GetShaderParameter(Diffuse).AsGodotObject() is not Texture2D now) continue;
+            string name = now.ResourceName;
+            foreach (var list in pictures)
+                if (list[0].ResourceName == name)
+                {
+                    result[i] = new(parts[i], source, list);
+                    break;
+                }
+        }
+        return result;
+    }
+
+    internal sealed class Palette
+    {
+        private readonly Dictionary<Mesh, Surface[]> _surfaces = [];
+        private readonly Dictionary<(ShaderMaterial, Texture2D), ShaderMaterial> _materials = [];
+
+        public Surface[] Parts(Mesh mesh, Texture2D[][] pictures) =>
+            _surfaces.TryGetValue(mesh, out var known) ? known : _surfaces[mesh] = Surfaces(mesh, pictures);
+
+        public ShaderMaterial For(ShaderMaterial source, Texture2D texture)
+        {
+            if (_materials.TryGetValue((source, texture), out var material)) return material;
+            material = (ShaderMaterial)source.Duplicate();
+            material.SetShaderParameter(Diffuse, texture);
+            return _materials[(source, texture)] = material;
+        }
+    }
+
+    public static void Dress(MeshInstance3D geometry, Texture2D[][] pictures, Outfit? outfit, int number, Palette? palette = null)
+    {
+        var parts = palette?.Parts(geometry.Mesh, pictures) ?? Surfaces(geometry.Mesh, pictures);
+        for (int i = 0; i < parts.Length; ++i)
+        {
+            var (part, source, list) = parts[i];
+            if (source == null || list == null)
             {
                 geometry.SetSurfaceOverrideMaterial(i, null);
                 continue;
             }
-            int slot = outfit == null ? -1 : Array.IndexOf(outfit.Parts, parts[i]), picture = slot >= 0 && outfit!.Pictures[slot] != Open ? outfit.Pictures[slot] : outfit == null ? 0 : number;
+            int slot = outfit == null ? -1 : Array.IndexOf(outfit.Parts, part), picture = slot >= 0 && outfit!.Pictures[slot] != Open ? outfit.Pictures[slot] : outfit == null ? 0 : number;
+            var texture = list[picture % list.Length];
+            if (palette != null)
+            {
+                geometry.SetSurfaceOverrideMaterial(i, palette.For(source, texture));
+                continue;
+            }
             var material = geometry.GetSurfaceOverrideMaterial(i) as ShaderMaterial ?? (ShaderMaterial)source.Duplicate();
-            material.SetShaderParameter("diffuse", list[picture % list.Length]);
+            material.SetShaderParameter(Diffuse, texture);
             geometry.SetSurfaceOverrideMaterial(i, material);
         }
     }

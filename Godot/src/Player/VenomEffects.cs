@@ -17,6 +17,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
     public Map Delayed { get; } = new();
     public MeshInstance3D? LandModel { get; private set; }
     public MeshInstance3D? ClawModel { get; private set; }
+    internal bool Claws { get; set; } = true;
     public Node3D? Landing { get; private set; }
     public float Extension { get; private set; }
     public int NextPuff { get; private set; }
@@ -112,7 +113,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
 
     private void Mark(SpiderMan body, MeshInstance3D? model, Hit hit, Vector3 along, float life)
     {
-        if (model == null || model.Mesh.GetSurfaceCount() == 0) return;
+        if (model == null || !Claws && model == ClawModel || model.Mesh.GetSurfaceCount() == 0) return;
         var frame = Surface(hit.Position, hit.Normal, model == ClawModel ? -along : along);
         var up = frame.Basis.Y;
         var size = model.GetAabb().Size;

@@ -43,7 +43,7 @@ public partial class CityWorld
         {
             Tokens = new TokenGame { Name = "Activity", ProcessPhysicsPriority = 10 };
             root.AddChild(Tokens);
-            Tokens.Setup(assets, pcm.Entry, groups.SelectMany(g => g), FreshTokens);
+            Tokens.Setup(assets, pcm.Entry, groups.SelectMany(g => g), FreshTokens, TemporarySession);
             FreshTokens = false;
         }
         for (int i=0; i<groups.Length; ++i)

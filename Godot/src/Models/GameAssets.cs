@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using Godot;
 using SpiderBrowser.Archive;
 
@@ -24,7 +25,6 @@ internal sealed class GameAssets
     }
     internal IEnumerable<GameEntry> Resources => _mount.Resources;
     private readonly CharacterAnimations _animations;
-    private readonly Dictionary<(uint, uint), GameEntry> _resources = new();
     private readonly Dictionary<string, WeakReference<Texture2D>> _textures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WeakReference<ArrayMesh>> _meshes = new(StringComparer.OrdinalIgnoreCase);
 
@@ -43,20 +43,26 @@ internal sealed class GameAssets
     {
         _mount = mount;
         _animations = new(this, mount);
-        foreach (GameEntry entry in mount.Resources)
-            _resources.TryAdd((entry.Type, entry.Hash), entry);
     }
 
     public bool TryGet(string path, out GameEntry entry) => _mount.TryGet(path, out entry);
 
+    public GameEntry? Find(uint type, uint hash) => _mount.Resource(type, hash);
+
+    internal CharacterAnimations NewAnimationReader() => _animations.Fork();
+
+    internal CharacterAnimations.Pending? PrepareHero(string name)
+    {
+        if (!TryGet($"game://packs/pc/{name}.PCPACK", out var pack)) return null;
+        var hash = Hash(name);
+        var model = pack.Children.FirstOrDefault(entry => entry.Type == 21 && entry.Hash == hash);
+        return model == null ? null : new CharacterAnimations.Pending(_animations, model);
+    }
+
     public GameEntry? Find(GameEntry source, uint type, uint hash)
     {
-        if (!_resources.TryGetValue((type, hash), out var any)) return null;
-        if (_mount.TryGet(source.Path[..source.Path.LastIndexOf('/')], out var pack))
-            foreach (var candidate in pack.Children)
-                if (candidate.Hash == hash && candidate.Type == type)
-                    return candidate;
-        return any;
+        if (source.Kind == GameKind.Resource && source.Reader?.Find(type, hash) is { } local) return local;
+        return _mount.Resource(type, hash);
     }
 
     internal static uint Hash(string key)
@@ -67,13 +73,13 @@ internal sealed class GameAssets
         return hash;
     }
 
-    internal Texture2D?[]? Film(GameEntry model, string name)
+    internal Texture2D?[]? Film(GameEntry model, string name, bool defer = false)
     {
         string key = Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
-        return Find(model, 8, Hash(key)) is { } list ? Film(model, list) : null;
+        return Find(model, 8, Hash(key)) is { } list ? Film(model, list, defer) : null;
     }
 
-    internal Texture2D?[] Film(GameEntry model, GameEntry list)
+    internal Texture2D?[] Film(GameEntry model, GameEntry list, bool defer = false)
     {
         var film = new List<Texture2D?>();
         foreach (string line in Encoding.ASCII.GetString(list.ReadPrefix(16384)).Split('\n'))
@@ -82,13 +88,13 @@ internal sealed class GameAssets
             if (words.Length == 0) continue;
             int count = words.Length < 2 ? 1 : int.TryParse(words[1], out int said) ? Math.Max(0, said) : 0;
             if (film.Count + count > 1024) break;
-            var picture = count > 0 ? ResolveTexture(model, words[0]) : null;
+            var picture = count > 0 ? ResolveTexture(model, words[0], defer: defer) : null;
             for (int i = 0; i < count; ++i) film.Add(picture);
         }
         return [.. film];
     }
 
-    public Texture2D? ResolveTexture(GameEntry model, string name, bool timed = false)
+    public Texture2D? ResolveTexture(GameEntry model, string name, bool timed = false, bool defer = false)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         string key = Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
@@ -100,27 +106,110 @@ internal sealed class GameAssets
             if (frames.Length != 0) key = Path.GetFileNameWithoutExtension(frames[slot < frames.Length ? slot : 0]);
         }
         var entry = Find(model, 6, Hash(key)) ?? Find(model, 6, Hash(key + ".dds"));
-        return entry == null ? null : Texture(entry);
+        return entry == null ? null : Texture(entry, defer);
     }
 
-    public Texture2D? Texture(GameEntry entry)
+    public Texture2D? Texture(GameEntry entry) => Texture(entry, false);
+
+    private Dictionary<GameEntry, Lazy<Image?>>? _preparing;
+
+    internal sealed class CityImages : IDisposable
+    {
+        private sealed class SameData : IEqualityComparer<byte[]>
+        {
+            public bool Equals(byte[]? a, byte[]? b) => a.AsSpan().SequenceEqual(b);
+
+            public int GetHashCode(byte[] data)
+            {
+                var hash = new HashCode();
+                hash.AddBytes(data);
+                return hash.ToHashCode();
+            }
+        }
+
+        private readonly Dictionary<byte[], Lazy<Image?>> _unique = new(new SameData());
+        private readonly GameAssets _assets;
+        private readonly Task _work;
+        private volatile bool _stop;
+
+        internal CityImages(GameAssets assets, List<GameEntry> entries)
+        {
+            _assets = assets;
+            var images = assets._preparing = new(entries.Count);
+            long available = Math.Min(64L << 20, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 128);
+            foreach (var entry in entries)
+            {
+                if (entry.Size > available || entry.Size > 1 << 20) continue;
+                available -= entry.Size;
+                images.Add(entry, new Lazy<Image?>(() => Shared(entry)));
+            }
+            entries.Clear();
+            var pending = images.Values.ToArray();
+            _work = Task.Run(() =>
+            {
+                foreach (var image in pending)
+                {
+                    if (_stop) return;
+                    _ = image.Value;
+                }
+            });
+        }
+
+        private Image? Shared(GameEntry entry)
+        {
+            var bytes = DdsImage.Source(entry);
+            Lazy<Image?> pixels;
+            lock (_unique)
+                if (!_unique.TryGetValue(bytes, out pixels!))
+                    _unique.Add(bytes, pixels = new(() => _assets.Pixels(bytes)));
+            return pixels.Value;
+        }
+
+        public void Dispose()
+        {
+            if (_stop) return;
+            _stop = true;
+            _work.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
+            foreach (var image in _unique.Values)
+                if (image.IsValueCreated) image.Value?.Dispose();
+            _unique.Clear();
+            _assets._preparing = null;
+        }
+    }
+
+    private Image? Pixels(byte[] data)
+    {
+        var image = DdsImage.Read(data);
+        if (image == null) return null;
+        if (ExpandDxt1 && image.GetFormat() == Image.Format.Dxt1) image.Decompress();
+        if (_city && (!image.IsCompressed() || image.Decompress() == Error.Ok)) image.GenerateMipmaps();
+        return image;
+    }
+
+    private Texture2D? Texture(GameEntry entry, bool defer)
     {
         if (_textures.TryGetValue(entry.Path, out var weak) && weak.TryGetTarget(out var found) &&
             GodotObject.IsInstanceValid(found)) return found;
-        using var image = DdsImage.Read(entry);
-        if (image == null) return null;
-        if (ExpandDxt1 && image.GetFormat() == Image.Format.Dxt1) image.Decompress();
-        if (_city && (!image.IsCompressed() || image.Decompress() == Error.Ok))
-            image.GenerateMipmaps();
-        var texture = ImageTexture.CreateFromImage(image);
-        if (_city) texture.SetMeta(CityAtlas.Key, entry.Path);
-        if (_city && image.HasMipmaps())
+        var atlas = _city ? Materials.Atlas : null;
+        if (atlas?.Waiting(entry.Path) is { } staged)
         {
-            image.Resize(1, 1, Image.Interpolation.Trilinear);
-            texture.SetMeta("_average", image.GetPixel(0, 0));
+            if (!defer)
+            {
+                atlas.Upload(staged);
+                _textures[entry.Path] = new(staged);
+            }
+            return staged;
         }
+        var ready = _preparing?.GetValueOrDefault(entry);
+        using var direct = ready == null ? Pixels(DdsImage.Source(entry)) : null;
+        var image = ready != null ? ready.Value : direct;
+        if (image == null) return null;
+        bool store = atlas is { Open: true } && image.HasMipmaps();
+        defer &= store;
+        var texture = defer ? new ImageTexture() : ImageTexture.CreateFromImage(image);
+        if (store) atlas!.Store(entry.Path, texture, image, defer);
         texture.ResourceName = entry.Name;
-        _textures[entry.Path] = new(texture);
+        if (!defer) _textures[entry.Path] = new(texture);
         return texture;
     }
 
@@ -181,7 +270,7 @@ internal sealed class GameAssets
         return frame;
     }
 
-    private ArrayMesh Shape(PcmReader pcm, GameEntry entry, int[]? parts) => Shape(entry, parts, () => pcm);
+    internal ArrayMesh Shape(PcmReader pcm, GameEntry entry, int[]? parts) => Shape(entry, parts, () => pcm);
 
     internal ArrayMesh Shape(GameEntry entry, int[] parts) => Shape(entry, parts, () => new PcmReader(entry, this, shown: parts));
 
@@ -204,14 +293,15 @@ internal sealed class GameAssets
         skeleton.AddChild(model);
         model.Skeleton = new NodePath("..");
         model.Skin = skeleton.CreateSkinFromRestTransforms();
+        skeleton.AddChild(new FigureLight());
         if (chains) SymbioteChain.Attach(skeleton, 31, entry.Name, Materials);
         return skeleton;
     }
 
-    public Node3D Build(GameEntry entry, out Aabb bounds, out AnimationLibrary? library, bool animate = true, bool shared = false, string? extraClips = null, int[]? parts = null)
+    public Node3D Build(GameEntry entry, out Aabb bounds, out AnimationLibrary? library, bool animate = true, bool shared = false, string? extraClips = null, int[]? parts = null, AnimationLibrary? prepared = null, PcmReader? source = null)
     {
         library = null;
-        var pcm = new PcmReader(entry, this, shown: parts);
+        var pcm = new PcmReader(entry, this, shown: parts, source: source);
         var mesh = Shape(pcm, entry, parts);
         bounds = mesh.GetAabb();
         var model = new MeshInstance3D { Name = "Geometry", Mesh = mesh };
@@ -221,9 +311,10 @@ internal sealed class GameAssets
         skeleton.AddChild(model);
         model.Skeleton = new NodePath("..");
         model.Skin = skeleton.CreateSkinFromRestTransforms();
+        skeleton.AddChild(new FigureLight());
         if (animate || hasChains)
         {
-            try { library = _animations.Load(entry, skeleton, logical, pcm.BindPoses, shared, extraClips); }
+            try { library = prepared ?? _animations.Load(entry, skeleton, logical, pcm.BindPoses, shared, extraClips); }
             catch (Exception e) { GD.PushWarning($"Animations for {entry.Path}: {e.Message}"); }
         }
         if (library != null && library.HasMeta(SymbioteChain.MaskKey))

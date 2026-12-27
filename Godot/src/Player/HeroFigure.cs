@@ -7,7 +7,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroFigure
 {
-    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : (role.Pack, role.Symbiote ? "venidl" : "usmidl");
+    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
 
     internal static Node3D Stand(GameAssets assets, HeroRole role, HeroCostume suit)
     {
@@ -18,6 +18,7 @@ internal static class HeroFigure
         figure.AddChild(rig);
         try
         {
+            if (role == HeroRole.Agent) AgentData.Own(rig);
             if (role.Guest) suit.Dress(assets, rig);
             else if (role != HeroRole.Sable && suit != HeroCostume.Default(role.Symbiote)) suit.Dress(assets, rig);
         }
@@ -26,7 +27,7 @@ internal static class HeroFigure
             figure.Free();
             throw;
         }
-        var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
+        var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : role == HeroRole.Agent ? AgentData.Moves.GetAnimation(AgentData.Idle) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
         if (clip == null) return figure;
         clip.LoopMode = Animation.LoopModeEnum.Linear;
         var library = new AnimationLibrary();

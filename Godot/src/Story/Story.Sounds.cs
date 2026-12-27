@@ -193,6 +193,7 @@ public partial class Story
         foreach (var sound in _sounds)
         {
             if (!sound.Wanted || sound.Over) continue;
+            float gain = Math.Max(0.00001f, sound.Volume * (sound.Kind == "MUSIC" ? music : effects));
             if (sound.Player == null)
             {
                 if (sound.Clip is not { Loading.IsCompleted: true } clip || (sound.Wait -= step) > 0f) continue;
@@ -202,7 +203,7 @@ public partial class Story
                     continue;
                 }
                 sound.Player = sound.Place == null && sound.Entity is null or StoryHero
-                    ? Mixer.Join(new AudioStreamPlayer { Stream = wave, PitchScale = Math.Clamp(clip.Tone.Pitch, 0.1f, 4f), Bus = Mixer.For(clip.Tone.Kind) }) : new Speaker();
+                    ? Mixer.Join(new AudioStreamPlayer { Stream = wave, PitchScale = Math.Clamp(clip.Tone.Pitch, 0.1f, 4f), Bus = Mixer.For(clip.Tone.Kind), VolumeLinear = gain * clip.Tone.Volume }) : new Speaker { Gain = gain, Beat = sound.Entity is StoryPerson who ? () => who.Person.Pace : null };
                 _things.AddChild(sound.Player);
                 if (sound.Player is AudioStreamPlayer flat) flat.Play();
                 else if (sound.Player is Speaker far)
@@ -216,11 +217,12 @@ public partial class Story
                 Stop(sound);
                 continue;
             }
-            float gain = Math.Max(0.00001f, sound.Volume * (sound.Kind == "MUSIC" ? music : effects));
+            gain = Math.Max(0.00001f, sound.Volume * (sound.Kind == "MUSIC" ? music : effects));
             switch (sound.Player)
             {
                 case AudioStreamPlayer flat:
                     flat.VolumeLinear = gain * (sound.Clip?.Tone.Volume ?? 1f);
+                    if (sound.Entity is StoryHero && _hero.Player is { } him) flat.PitchScale = Math.Clamp((sound.Clip?.Tone.Pitch ?? 1f) * him.Pace, 0.0001f, 4f);
                     if (!flat.Playing && !flat.StreamPaused && step > 0f) Stop(sound);
                     break;
                 case Speaker far:

@@ -111,6 +111,7 @@ internal sealed partial class GameEffect : Node3D
 
     public bool Emitting { get; set; } = true;
     public Color Tint { get; set; } = Colors.White;
+    public float Size { get; set; } = 1f;
     public Color Wash { set { foreach (var layer in GetChildren().OfType<MultiMeshInstance3D>()) ((ShaderMaterial)layer.MaterialOverride).SetShaderParameter("wash", value); } }
     public int Specks { get; private set; }
     public bool Kept { get; set; }
@@ -199,15 +200,15 @@ internal sealed partial class GameEffect : Node3D
                     VERTEX = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + way, 1.0)).xyz;
                 }
                 void fragment() {
-                    vec4 paint = texture(art, UV) * COLOR;
+                    vec4 paint = texture(art, UV) * clamp(COLOR, 0.0, 1.0);
                     if (wash.a > 0.0) {
                         float bright = max(paint.r, max(paint.g, paint.b)), pale = min(paint.r, min(paint.g, paint.b));
                         float lit = clamp(0.55 * bright + 0.3 * paint.g + 0.5 * pale, 0.0, 1.0);
                         vec3 ramp = lit < 0.45 ? wash.rgb * vec3(lit / 0.45, pow(lit / 0.45, 1.6), pow(lit / 0.45, 2.0)) : mix(wash.rgb, vec3(1.0, 1.0, 0.82), (lit - 0.45) / 0.55);
-                        paint.rgb = mix(paint.rgb, ramp, wash.a);
+                        vec3 c = clamp(mix(paint.rgb, ramp, wash.a), 0.0, 1.0);
+                        paint.rgb = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
                     }
-                    vec3 c = clamp(paint.rgb, 0.0, 1.0);
-                    ALBEDO = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+                    ALBEDO = paint.rgb;
                     ALPHA = COVER;
                 }
                 """.Replace("BLENDING", blend switch { AddsUp => "blend_add", Subtracts => "blend_sub", _ => "blend_mix" })
@@ -526,8 +527,8 @@ internal sealed partial class GameEffect : Node3D
                 }
                 float frame = 0f;
                 if (layer.Plays) frame = Mathf.PosMod(MathF.Floor(age * layer.Film[Slot()].Y + layer.Film[Slot()].X), layer.Frames);
-                x *= size.X;
-                y *= size.Y;
+                x *= size.X * Size;
+                y *= size.Y * Size;
                 point = place * point;
                 (buffer[at], buffer[at + 1], buffer[at + 2], buffer[at + 3]) = (x.X, y.X, 0f, point.X);
                 (buffer[at + 4], buffer[at + 5], buffer[at + 6], buffer[at + 7]) = (x.Y, y.Y, 0f, point.Y);

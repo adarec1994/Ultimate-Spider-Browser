@@ -53,21 +53,34 @@ public partial class CityLife
         _dangerId = -1;
     }
 
-    private Venom? _monster;
+    private readonly List<SpiderMan> _monsters = [];
+
+    private bool Villain(SpiderMan? him) => him is { Huge: true } || him is { Feared: true } &&
+        (_city.IsVenom || _flanks.Exists(f => f.Body.Huge) || _city.Story is not { Missions.Active: true } && _city.EchoedMission == "");
 
     private void Dread(SpiderMan? hero)
     {
-        var venom = hero as Venom;
-        if (venom == _monster) return;
-        if (_monster != null && IsInstanceValid(_monster))
+        for (int i = _monsters.Count - 1; i >= 0; --i)
         {
-            RemoveCivilianInfoEntity(_monster, (int)Traffic.Interest.Danger);
-            RemoveCivilianInfoEntity(_monster, (int)Traffic.Interest.Curiosity);
+            var old = _monsters[i];
+            if (IsInstanceValid(old) && (old == hero || _flanks.Exists(f => f.Body == old))) continue;
+            if (IsInstanceValid(old))
+            {
+                RemoveCivilianInfoEntity(old, (int)Traffic.Interest.Danger);
+                RemoveCivilianInfoEntity(old, (int)Traffic.Interest.Curiosity);
+            }
+            _monsters.RemoveAt(i);
         }
-        _monster = venom;
-        if (venom == null) return;
-        AddCivilianInfoEntity(venom, (int)Traffic.Interest.Danger, 35f, 1f);
-        AddCivilianInfoEntity(venom, (int)Traffic.Interest.Curiosity, 35f, 0.5f);
+        Dreads(hero);
+        foreach (var flank in _flanks) Dreads(flank.Body);
+
+        void Dreads(SpiderMan? him)
+        {
+            if (him is not { Feared: true }) return;
+            if (!_monsters.Contains(him)) _monsters.Add(him);
+            AddCivilianInfoEntity(him, (int)Traffic.Interest.Danger, 35f, 1f);
+            AddCivilianInfoEntity(him, (int)Traffic.Interest.Curiosity, 35f, 0.5f);
+        }
     }
 
     internal event Action<string, Ride?>? Heard;
@@ -114,11 +127,7 @@ public partial class CityLife
         var (car, view) = ride;
         bool killed = car.Damage(damage);
         Raise("DAMAGED", ride, at);
-        if (!killed)
-        {
-            if (!shot) view.Sounds?.Shot("imp_from_throw", _gain);
-            return;
-        }
+        if (!killed) return;
         bool blows = !ride.Occupied;
         Raise("DESTROYED", ride, at);
         Raise("TRAFFIC_CAR_KILLED", ride, at);
@@ -216,6 +225,7 @@ public partial class CityLife
 
     internal void Cry(IPrey prey, string cue)
     {
+        prey = prey.Real;
         if (prey is Walker walker) Say(walker, cue, Tongue.High);
         else if (prey is CarPerson person) Talk(person.Body, cue, Cuts.In, Tongue.High);
     }

@@ -10,6 +10,7 @@ public partial class CityWorld
 {
     [Export] public bool StoryMode { get; set; }
     [Export] public bool FreeRoam { get; set; }
+    public bool TemporarySession { get; set; }
     public Story.Story? Story { get; private set; }
     internal Story.Story? Echo { get; private set; }
     internal Story.Story? Tale => Story ?? Echo;
@@ -22,7 +23,7 @@ public partial class CityWorld
 
     internal string HeroPack { get; private set; } = "ULTIMATE_SPIDERMAN";
     internal Texture2D? Picture(string name) => _cityAssets is { } assets && GameAssets.Hash(name) is var hash &&
-        assets.Resources.FirstOrDefault(e => e.Type == 6 && e.Hash == hash) is { } entry ? assets.Texture(entry) : null;
+        assets.Find(6, hash) is { } entry ? assets.Texture(entry) : null;
     private int _swingLevel, _gaugeLevel;
 
     internal int SwingLevel
@@ -51,7 +52,7 @@ public partial class CityWorld
         _layers.Add(Story);
         if (Tokens != null) Tokens.Script = Story;
         Story.Roams = FreeRoam;
-        Story.Begin(Resume ?? (FreeRoam ? SpiderBrowser.Story.SavedGame.Load(SpiderBrowser.Story.SavedGame.Roam) : null));
+        Story.Begin(Resume ?? (FreeRoam && !TemporarySession ? SpiderBrowser.Story.SavedGame.Load(SpiderBrowser.Story.SavedGame.Roam) : null));
         Resume = null;
         Tokens?.Bind(_hero);
     }

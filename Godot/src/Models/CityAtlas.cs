@@ -2,7 +2,6 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace SpiderBrowser.Models;
@@ -14,21 +13,23 @@ internal sealed class CityAtlas(PcmShader shaders)
     internal const int Slots = 16;
     private const int SlotStep = 4096;
 
-    private sealed class Sheet(Vector2I size)
+    private readonly record struct Shape(Vector2I Size, Image.Format Format);
+
+    private sealed class Sheet(Shape shape)
     {
-        public readonly Vector2I Size = size;
-        public readonly int Room = (int)Math.Clamp(MostBytes / (size.X * (long)size.Y * 16 / 3), 1, MostLayers);
-        public readonly List<Texture2D> Pictures = [];
+        public readonly Shape Shape = shape;
+        public readonly int Room = (int)Math.Clamp(MostBytes / (shape.Size.X * (long)shape.Size.Y * 16 / 3), 1, MostLayers);
+        public readonly List<int> Pictures = [];
     }
 
     private sealed class Family
     {
         public readonly List<Sheet> Sheets = [];
-        public readonly Dictionary<string, float> Codes = [];
+        public readonly Dictionary<int, float> Codes = [];
         public Godot.Collections.Array<Texture2DArray>? Art;
     }
 
-    internal readonly record struct Look(Shader Program, bool Solid, bool Blended, int Family);
+    internal readonly record struct Look(Shader Program, bool Solid, bool Blended, int Family, bool Glow);
 
     internal const int Baked = 6;
 
@@ -36,98 +37,133 @@ internal sealed class CityAtlas(PcmShader shaders)
 
     private readonly record struct Wear(Look Look, int Layer, int Detail, Vector2 Range);
     private static readonly StringName SetSlot = "sets", SkySlot = "sky", TableSlot = "table", ThingSlot = "things";
-    internal static readonly StringName Key = "_atlas_key";
+    private readonly record struct Picture(Image Pixels, Shape Shape, Color Average);
 
     private readonly List<Family> _families = [];
+    private readonly Dictionary<Texture2D, int> _indices = [];
+    private readonly List<Picture> _images = [];
+    private readonly Dictionary<Image, int> _layers = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, ImageTexture> _waiting = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<ImageTexture> _pending = [];
     private readonly List<float> _table = [];
     private readonly Dictionary<Vector3, int> _centers = [];
-    private readonly ConditionalWeakTable<ShaderMaterial, object> _places = [];
     private readonly Dictionary<Wear, ShaderMaterial> _worn = [];
     private bool _closed;
     public int Materials => _worn.Count;
     public int Pictures => _families.Sum(f => f.Codes.Count);
     public int Sheets => _families.Sum(f => f.Sheets.Count);
 
-    public Place? Find(ShaderMaterial source, Vector3[]? tints, Texture2D?[]? diffuses, Texture2D?[]? inks)
+    public ImageTexture? Waiting(string path) => _waiting.GetValueOrDefault(path);
+
+    public void Upload(Texture2D? texture)
     {
-        if (_places.TryGetValue(source, out var known)) return known as Place;
-        if (_closed) return null;
-        var place = Make(source, tints, diffuses, inks);
-        _places.Add(source, (object?)place ?? "none");
-        return place;
+        if (texture is ImageTexture picture && _pending.Remove(picture))
+            picture.SetImage(_images[_indices[picture]].Pixels);
     }
 
-    private Place? Make(ShaderMaterial source, Vector3[]? tints, Texture2D?[]? diffuses, Texture2D?[]? inks)
+    public bool Open => !_closed;
+
+    public void Store(string path, ImageTexture texture, Image image, bool defer)
     {
-        if (source.HasMeta("scrolling") || source.NextPass != null) return null;
-        if (shaders.Merged(source.Shader) is not { } program) return null;
-        bool textured = source.GetShaderParameter("has_texture").AsBool(), masked = source.GetShaderParameter("window_mask").AsBool();
-        if (Four(source, "diffuse", textured, diffuses) is not { } diffuse || Four(source, "ink", masked, inks) is not { } ink) return null;
-        Texture2D[] all = [.. diffuse, .. ink];
-        foreach (var picture in all)
-            if (picture is not ImageTexture art || art.GetFormat() != Image.Format.Rgba8 || !picture.HasMeta(Key)) return null;
-        int family = _families.FindIndex(f => Takes(f, all));
-        if (family < 0)
+        if (defer)
         {
-            family = _families.Count;
-            _families.Add(new());
+            _waiting.Add(path, texture);
+            _pending.Add(texture);
         }
+        if (!_layers.TryGetValue(image, out int layer))
+        {
+            _layers.Add(image, layer = _images.Count);
+            using var small = (Image)image.Duplicate();
+            small.Resize(1, 1, Image.Interpolation.Trilinear);
+            var shape = new Shape(image.GetSize(), image.GetFormat());
+            _images.Add(new Picture((Image)image.Duplicate(), shape, small.GetPixel(0, 0)));
+        }
+        _indices.Add(texture, layer);
+    }
+
+    public Color Average(Texture2D? texture) =>
+        texture != null && _indices.TryGetValue(texture, out int index) ? _images[index].Average : Colors.Gray;
+
+    public Place? Make(PcmShader.CityBinding binding)
+    {
+        if (_closed || binding.Scrolling || binding.Material?.NextPass != null) return null;
+        if (binding.Program == null || shaders.Merged(binding.Program) is not { } program) return null;
+        Span<int> pictures = stackalloc int[8];
+        if (!Four(pictures[..4], binding.Picture, binding.Diffuse) || !Four(pictures[4..], binding.Mask, binding.Windows)) return null;
+        int family = 0;
+        while (family < _families.Count && !Takes(_families[family], pictures)) ++family;
+        if (family == _families.Count) _families.Add(new());
         int row = _table.Count / 4;
-        float Number(string name, float otherwise) =>
-            source.GetShaderParameter(name) is { VariantType: not Variant.Type.Nil } value ? value.AsSingle() : otherwise;
-        foreach (var four in new[] { diffuse, ink })
-            _table.AddRange(four.Length == 0 ? [-1f, -1f, -1f, -1f] : Array.ConvertAll(four, t => Lay(_families[family], t)));
-        _table.AddRange([Number("alpha_reference", 0f), Number("opacity", 1f), Number("depth_bias", 0f), 0f]);
+        Span<float> codes = stackalloc float[8];
+        for (int i = 0; i < pictures.Length; ++i)
+            codes[i] = pictures[i] < 0 ? -1f : Lay(_families[family], pictures[i]);
+        float pass = binding.Room * 256f + Mathf.Round(binding.Reference * 255f);
         for (int i = 0; i < 4; ++i)
         {
-            var tint = tints?[i] ?? Vector3.One;
-            _table.AddRange([tint.X, tint.Y, tint.Z, 0f]);
+            var tint = binding.Tints?[i] ?? Vector3.One;
+            _table.AddRange([codes[i], codes[4 + i], pass, binding.Opacity, tint.X, tint.Y, tint.Z, binding.Bias]);
         }
-        return new Place(row, new(program, source.HasMeta("solid"), source.HasMeta("blended"), family));
+        return new Place(row, new(program, binding.Solid, binding.Blended, family, binding.Glow));
     }
 
-    private static Texture2D[]? Four(ShaderMaterial source, string slot, bool used, Texture2D?[]? timed)
+    private bool Four(Span<int> pictures, Texture2D? now, Texture2D?[]? timed)
     {
-        if (!used) return [];
-        if (source.GetShaderParameter(slot).AsGodotObject() is not Texture2D now || timed is { Length: not 4 }) return null;
-        return timed == null ? [now, now, now, now] : Array.ConvertAll(timed, t => t ?? now);
+        if (now == null)
+        {
+            pictures.Fill(-1);
+            return true;
+        }
+        if (timed is { Length: not 4 }) return false;
+        for (int i = 0; i < 4; ++i)
+        {
+            if (!_indices.TryGetValue(timed?[i] ?? now, out int picture) ||
+                _images[picture].Shape.Format != Image.Format.Rgba8) return false;
+            pictures[i] = picture;
+        }
+        return true;
     }
 
-    private static Sheet? Open(Family family, Vector2I size, int more) => family.Sheets.Find(s => s.Size == size && s.Pictures.Count + more <= s.Room);
-
-    private static bool Takes(Family family, Texture2D[] pictures)
+    private static Sheet? Available(Family family, Shape shape, int more)
     {
-        var sizes = new HashSet<Vector2I>();
-        foreach (var picture in pictures)
-            if (!family.Codes.ContainsKey(picture.GetMeta(Key).AsString())) sizes.Add((Vector2I)picture.GetSize());
-        return family.Sheets.Count + sizes.Count(size => Open(family, size, pictures.Length) == null) <= Slots;
+        foreach (var sheet in family.Sheets)
+            if (sheet.Shape == shape && sheet.Pictures.Count + more <= sheet.Room) return sheet;
+        return null;
     }
 
-    private static float Lay(Family family, Texture2D picture)
+    private bool Takes(Family family, ReadOnlySpan<int> pictures)
     {
-        string key = picture.GetMeta(Key).AsString();
-        if (family.Codes.TryGetValue(key, out float code)) return code;
-        var size = (Vector2I)picture.GetSize();
-        var sheet = Open(family, size, 1);
+        Span<Shape> missing = stackalloc Shape[8];
+        int count = 0;
+        int more = (pictures[0] < 0 ? 0 : 4) + (pictures[4] < 0 ? 0 : 4);
+        foreach (int picture in pictures)
+        {
+            if (picture < 0 || family.Codes.ContainsKey(picture)) continue;
+            var shape = _images[picture].Shape;
+            if (missing[..count].Contains(shape) || Available(family, shape, more) != null) continue;
+            if (family.Sheets.Count + count == Slots) return false;
+            missing[count++] = shape;
+        }
+        return true;
+    }
+
+    private float Lay(Family family, int picture)
+    {
+        if (family.Codes.TryGetValue(picture, out float code)) return code;
+        var size = _images[picture].Shape;
+        var sheet = Available(family, size, 1);
         if (sheet == null) family.Sheets.Add(sheet = new Sheet(size));
         code = family.Sheets.IndexOf(sheet) * SlotStep + sheet.Pictures.Count;
         sheet.Pictures.Add(picture);
-        return family.Codes[key] = code;
+        return family.Codes[picture] = code;
     }
 
-    private static Texture2DArray Build(Sheet sheet)
+    private Texture2DArray Build(Sheet sheet)
     {
         var images = new Godot.Collections.Array<Image>();
-        foreach (var picture in sheet.Pictures)
-        {
-            var image = picture.GetImage();
-            if (!image.HasMipmaps()) image.GenerateMipmaps();
-            images.Add(image);
-        }
+        foreach (var picture in sheet.Pictures) images.Add(_images[picture].Pixels);
         var art = new Texture2DArray();
         var error = art.CreateFromImages(images);
-        if (error != Error.Ok) GD.PushError($"[NYC] Could not lay out {images.Count} pictures of {sheet.Size}: {error}.");
-        foreach (var image in images) image.Dispose();
+        if (error != Error.Ok) GD.PushError($"[NYC] Could not lay out {images.Count} pictures of {sheet.Shape}: {error}.");
         sheet.Pictures.Clear();
         return art;
     }
@@ -142,13 +178,13 @@ internal sealed class CityAtlas(PcmShader shaders)
 
     public ShaderMaterial Worn(Look look, int layer, int detail, Vector2 range)
     {
-        var (program, solid, blended, family) = look;
+        var (program, solid, blended, family, glow) = look;
         var wear = new Wear(look, layer, detail, range);
         if (_worn.TryGetValue(wear, out var material)) return material;
-        material = new ShaderMaterial { ResourceName = "city", Shader = layer is 3 or Baked ? shaders.Fading(program) : program };
+        material = new ShaderMaterial { ResourceName = "city", Shader = shaders.Fades(layer) ? shaders.Fading(program) : program, RenderPriority = blended ? PcmShader.Overlay : 0 };
         if (solid) material.SetMeta("solid", true);
         if (blended) material.SetMeta("blended", true);
-        material.SetShaderParameter("glow", program.Code.Contains("blend_add"));
+        if (glow) material.SetShaderParameter("glow", true);
         material.SetShaderParameter("layer", layer);
         material.SetShaderParameter("detail", detail);
         material.SetShaderParameter("lod_range", range);
@@ -220,6 +256,12 @@ internal sealed class CityAtlas(PcmShader shaders)
         }
         foreach (var (wear, material) in _worn)
             if (_families[wear.Look.Family].Art is { } art) material.SetShaderParameter(SetSlot, art);
+        foreach (var source in _images) source.Pixels.Dispose();
+        _waiting.Clear();
+        _pending.Clear();
+        _indices.Clear();
+        _layers.Clear();
+        _images.Clear();
         if (_table.Count == 0) return;
         using var image = Tabulate(_table);
         var table = _rows = ImageTexture.CreateFromImage(image);

@@ -10,7 +10,7 @@ namespace SpiderBrowser.Models;
 
 internal sealed record TokenSite(int Id, int Type, int Course, Vector3 Position, string Label)
 {
-    internal readonly Node3D Icon = new();
+    internal Node3D Icon = null!;
     internal bool Pickup => Type <= 2;
 }
 
@@ -109,13 +109,13 @@ public partial class TokenGame : Node3D
         if (inside != null) script.TokenEntered(inside.Type, inside.Course, inside.Label);
     }
 
-    internal void Setup(GameAssets assets, GameEntry source, IEnumerable<TokenSite> sites, bool fresh)
+    internal void Setup(GameAssets assets, GameEntry source, IEnumerable<TokenSite> sites, bool fresh, bool temporary)
     {
         _assets = assets;
         _source = source;
         (_tricks, _storm) = CityCourses.Read(assets);
         _sites = sites.ToArray();
-        _temporary = OS.GetCmdlineUserArgs().Contains("--fresh-tokens");
+        _temporary = temporary || OS.GetCmdlineUserArgs().Contains("--fresh-tokens");
         using var save = new ConfigFile();
         if (!_temporary && !fresh && save.Load(SavePath) == Error.Ok)
         {
@@ -128,8 +128,7 @@ public partial class TokenGame : Node3D
         }
         foreach (var site in _sites)
         {
-            site.Icon.Name = $"Site_{site.Id}";
-            site.Icon.Position = site.Position;
+            site.Icon = new Node3D { Name = $"Site_{site.Id}", Position = site.Position };
             AddChild(site.Icon);
             if (!site.Pickup) continue;
             _totals[site.Type]++;

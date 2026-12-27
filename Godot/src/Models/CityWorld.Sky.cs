@@ -74,12 +74,24 @@ public partial class CityWorld
 
     private void UpdateSky(double delta)
     {
-        if (_cityAssets == null || Engine.IsEditorHint()) return;
+        if (_cityAssets == null) return;
+        if (Engine.IsEditorHint())
+        {
+            if (_sunned?.Sky != Sky) PaintedLight.Show(true, _cityAssets.Materials.SkyIndex, Sky is SkyType.Day or SkyType.Sunset);
+            _sunned = (Sky, true, true, false);
+            return;
+        }
         var sun = GetNodeOrNull<DirectionalLight3D>("Sun");
         if (!DynamicSky)
         {
-            if (_movingSky == null) return;
+            if (_movingSky == null)
+            {
+                if (sun != null && _sunned != (Sky, PaintedCity, sun.ShadowEnabled, _within)) PlaceSun(sun);
+                return;
+            }
             ForgetSky();
+            _sunned = null;
+            if (CityLamps.Lit is { } lamps) lamps.Turned = null;
             if (sun != null && _stillSun is { } still) (sun.Basis, sun.ShadowOpacity) = still;
             ShowDomes();
             Haze(null);
@@ -99,9 +111,45 @@ public partial class CityWorld
         _movingSky.Step(delta, hour, Sky == SkyType.Rainy, cut);
         if (fresh || before != _movingSky.Horizon) Haze(_movingSky.Horizon);
         if (_turned < 1f || fresh) Turn(cut ? 1f : _turned + (float)delta / _turning);
+        if (CityLamps.Lit is { } lit) (lit.Turned, lit.Sunward, lit.Dark) = (_movingSky.ToLight, _movingSky.ToLight, sun?.ShadowEnabled == true ? PaintedLight.Shade * _movingSky.ShadowOpacity : 0f);
         if (sun == null) return;
+        if (_within)
+        {
+            if (_sunned != (Sky, PaintedCity, sun.ShadowEnabled, true)) PlaceSun(sun);
+            return;
+        }
+        if (fresh || _sunned != null)
+        {
+            _sunned = null;
+            PaintedLight.Show(false, _cityAssets.Materials.SkyIndex);
+            sun.ShadowCasterMask = uint.MaxValue;
+        }
         sun.Basis = Basis.LookingAt(-_movingSky.ToLight, Vector3.Up);
         sun.ShadowOpacity = _movingSky.ShadowOpacity;
+    }
+
+    internal bool PaintedCity { get; set; } = true;
+    private (SkyType Sky, bool Painted, bool Shadows, bool Within)? _sunned;
+
+    private void PlaceSun(DirectionalLight3D sun)
+    {
+        if (CityLamps.Lit is not { } lamps || (lamps.SunOf(Sky) ?? lamps.SunOf(SkyType.Day)) is not { } way) return;
+        _sunned = (Sky, PaintedCity, sun.ShadowEnabled, _within);
+        bool painted = PaintedCity || _within, shines = lamps.SunOf(Sky) != null, above = painted && (_within || !shines);
+        var (pose, opacity) = _stillSun ??= (sun.Basis, sun.ShadowOpacity);
+        PaintedLight.Show(painted, _cityAssets!.Materials.SkyIndex, sun.ShadowEnabled, above);
+        way = way.Normalized();
+        if (painted) way = above ? PaintedLight.Above(way) : PaintedLight.Falls(way);
+        else
+        {
+            var flat = new Vector3(way.X, 0f, way.Z).Normalized();
+            float height = Math.Clamp(pose.Z.Normalized().Y, 0f, 0.99f);
+            way = flat * MathF.Sqrt(1f - height * height) + Vector3.Up * height;
+        }
+        sun.Basis = Basis.LookingAt(-way, Vector3.Up);
+        sun.ShadowOpacity = painted ? 1f : opacity;
+        sun.ShadowCasterMask = above ? PaintedLight.Casts : uint.MaxValue;
+        if (_movingSky == null) (lamps.Sunward, lamps.Dark) = (way, shines && !above && sun.ShadowEnabled ? PaintedLight.Shade : 0f);
     }
 
     private void TurnFrom((Vector3 Near, Vector3 Glass, Vector3 Far) old)

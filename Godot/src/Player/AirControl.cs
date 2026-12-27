@@ -6,7 +6,7 @@ namespace SpiderBrowser.Player;
 public enum JumpType
 {
     Fall, Run, Double, DoubleIdle, OffWall, WallRelease, WallIdle, WallRun, WallCrawl, ToSwing,
-    SlowSwing, FastSwing, ZipGround, ZipAir, GlassHouse, SuperRun, SuperWallIdle, SuperWall, InstantSuperWall, OffPole
+    SlowSwing, FastSwing, ZipGround, ZipAir, GlassHouse, SuperRun, SuperWallIdle, SuperWall, InstantSuperWall, OffPole, Charged
 }
 
 public partial class AirControl : RefCounted

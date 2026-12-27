@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Models;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SpiderBrowser.Traffic;
 
@@ -19,10 +20,12 @@ internal sealed partial class CarView : AnimatableBody3D
     private readonly MeshInstance3D[] _wheels = new MeshInstance3D[4];
     private readonly CollisionShape3D _shape = new();
     private readonly Node3D _chassis = new() { Name = "Chassis" };
+    private readonly LampHolder[] _shine;
     private GameEffect? _fire;
     private readonly List<GameEffect> _beacons = [];
     private CarStyle _style;
-    private (float Pitch, float Roll, float Spin, float Steer) _posed = (float.NaN, 0f, 0f, 0f);
+    private (float Pitch, float Roll) _tilt = (float.NaN, 0f);
+    private (float Spin, float Steer) _turn = (float.NaN, 0f);
     public CarModel Model => _model;
     public CarStyle Style => _style;
     public CarSounds? Sounds { get; private set; }
@@ -56,11 +59,14 @@ internal sealed partial class CarView : AnimatableBody3D
         _lamps.Mesh = model.Lamps;
         _lamps.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         _chassis.AddChild(_lamps);
+        LampHolder.Hang(_chassis, model.Thing);
+        _shine = [.. _chassis.GetChildren().OfType<LampHolder>()];
         for (int i = 0; i < 4; ++i)
         {
             _wheels[i] = new MeshInstance3D { Mesh = model.Wheels[i].Mesh, Transform = model.Wheels[i].Pose };
             AddChild(_wheels[i]);
         }
+        foreach (var part in (MeshInstance3D[])[_body, .. _doors, .. _wheels]) part.Layers |= PaintedLight.Casts;
     }
 
     private readonly Dictionary<string, Node3D> _spots = new(StringComparer.OrdinalIgnoreCase);
@@ -132,9 +138,16 @@ internal sealed partial class CarView : AnimatableBody3D
         Wear(_hidden.Count > 0 && _model.Shown(_hidden, _picture == 1) is { } style ? style : _style);
     }
 
+    private static readonly StringName VehiclePaint = "vehicle_paint";
+
     private void Dress(Mesh? mesh)
     {
         _body.Mesh = mesh;
+        if (_model.IsModular)
+        {
+            var color = CarModel.Paint(_style);
+            _body.SetInstanceShaderParameter(VehiclePaint, new Vector3(color.R, color.G, color.B));
+        }
         for (int i = 0; i < _body.GetSurfaceOverrideMaterialCount(); ++i) _body.SetSurfaceOverrideMaterial(i, null);
         foreach (var film in _body.GetChildren()) film.Free();
         if (_picture is not { } picture) return;
@@ -237,8 +250,9 @@ internal sealed partial class CarView : AnimatableBody3D
         }
     }
 
-    public void Show(TrafficCar car, float dt, bool night)
+    public void Show(TrafficCar car, float dt, bool night, bool turnWheels = true)
     {
+        foreach (var lamp in _shine) lamp.Off = !car.Active || car.Parked || car.Disabled;
         if (_altered) Settle();
         if (Visible != car.Active)
         {
@@ -259,16 +273,21 @@ internal sealed partial class CarView : AnimatableBody3D
         _lamps.Visible = night && !car.Parked && !car.Disabled;
         ShowDamage(car);
         SwingDoors(dt);
+        if (_tilt != (car.Pitch, car.Roll))
+        {
+            _tilt = (car.Pitch, car.Roll);
+            _chassis.Basis = Basis.FromEuler(new Vector3(-car.Pitch, 0f, car.Roll));
+        }
+        if (!turnWheels) return;
         float spin = -(car.Travelled / _model.WheelRadius) % Mathf.Tau;
-        var posed = (car.Pitch, car.Roll, spin, car.SteerAngle);
-        if (posed == _posed) return;
-        _posed = posed;
-        _chassis.Basis = Basis.FromEuler(new Vector3(-car.Pitch, 0f, car.Roll));
+        if (_turn == (spin, car.SteerAngle)) return;
+        _turn = (spin, car.SteerAngle);
+        var rolling = new Basis(Vector3.Right, spin);
+        var steering = new Basis(Vector3.Up, -car.SteerAngle) * rolling;
         for (int i = 0; i < 4; ++i)
         {
             var (_, pose, front) = _model.Wheels[i];
-            var basis = new Basis(Vector3.Right, spin);
-            if (front) basis = new Basis(Vector3.Up, -car.SteerAngle) * basis;
+            var basis = front ? steering : rolling;
             _wheels[i].Transform = new Transform3D(basis * pose.Basis, pose.Origin);
         }
     }

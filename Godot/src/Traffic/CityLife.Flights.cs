@@ -8,7 +8,8 @@ namespace SpiderBrowser.Traffic;
 
 public partial class CityLife
 {
-    private const float Soft = 5f, Harder = 2f, FlightTime = 20f, Struck = 10f, Grazed = 5f, Bounce = 0.1f;
+    private const float Soft = 5f, Loud = 20f, Harder = 2f, FlightTime = 20f, Struck = 10f, Grazed = 5f, Bounce = 0.1f;
+    private const ulong Pause = 18;
     private static readonly PhysicsMaterial Tin = new() { Friction = 0.8f, Bounce = Bounce };
 
     internal sealed class Flight(Ride ride, RigidBody3D body, Transform3D middle, Brawler? by)
@@ -53,7 +54,6 @@ public partial class CityLife
     private void Unhitch(Ride ride)
     {
         if (ride.Car.Parked && ride.Loose != null) return;
-        if (ride.Car.Parked) _taken.Remove(ride.Car.Target);
         int points = ride.Car.Health - ride.Car.Hurt;
         ride.Car.Park(GameSpace.ToGodot(ride.View.GlobalPosition), ride.Car.Forward, Math.Max(1, ride.Car.Health));
         ride.Car.Repair(points);
@@ -99,6 +99,11 @@ public partial class CityLife
             flight.Speed = speed;
             Strike(flight, falls);
             float blow = (speed - falls).Length() / (1f + Bounce);
+            if (blow > Soft && Engine.GetPhysicsFrames() is var now && now >= ride.Rang)
+            {
+                ride.Rang = now + Pause;
+                ride.View.Sounds?.Shot("imp_from_throw", _gain * Math.Min(1f, (blow - Soft) / (Loud - Soft)));
+            }
             if (blow > Soft && (int)((blow - Soft) * Harder) is > 0 and var damage)
             {
                 Hurt(ride, damage, ride.Car.Position);
@@ -176,6 +181,8 @@ public partial class CityLife
         public void Drop() => life.Toss(ride, Vector3.Zero, 0f);
         public void Lose() => life.Withdraw(ride);
     }
+
+    internal static CollisionObject3D? BodyOf(ILoad load) => load.Thing is Ride ride && IsInstanceValid(ride.View) ? ride.View : null;
 
     internal ILoad? Within(Vector3 spot, Vector3 ahead)
     {

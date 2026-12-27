@@ -17,7 +17,7 @@ public partial class MainMenu : Control
         ("mlogonosound", "MARVEL_LOGO"), ("ATVI spin logo 640 none", "ACTIVISION"),
         ("Treyarch_USM_logo", "TREYARCH_LOGO"), ("beenox_short", null)
     ];
-    private readonly AudioStreamPlayer _music = new(), _effect = new();
+    private readonly AudioStreamPlayer _music = new();
     private readonly Dictionary<string, AudioStreamWav?> _effects = [];
     private AudioStreamWav? _theme;
     private GameMount _mount = null!;
@@ -31,6 +31,7 @@ public partial class MainMenu : Control
     private int _selection;
     private int _musicVolume, _effectsVolume;
     private string[] _choices = [];
+    private (SubViewportContainer Session, SubViewport World, CityWorld City)? _staging;
     private SubViewportContainer? _session;
     private SubViewport? _world;
     private CityWorld? _city;
@@ -62,7 +63,7 @@ public partial class MainMenu : Control
         Pads.Changed += Prompted;
         Pads.Lost += Unplugged;
         _display = new DisplayOptions(GetWindow());
-        _graphics = new GraphicsOptions(GetWindow());
+        _graphics = new GraphicsOptions(GetWindow(), Array.IndexOf(OS.GetCmdlineUserArgs(), "--max-graphics") >= 0);
         _counter.Visible = _display.ShowFps;
         (_musicVolume, _effectsVolume) = (_graphics.Music, _graphics.Effects);
         if (_directCity)
@@ -71,7 +72,6 @@ public partial class MainMenu : Control
             _graphics.Watch(GetViewport(), _city!);
         }
         AddChild(_music);
-        AddChild(_effect);
         ApplyVolume();
         TextureFilter = TextureFilterEnum.Linear;
         try
@@ -92,8 +92,7 @@ public partial class MainMenu : Control
             _decoder = IntroMovie.FindDecoder();
             if (_decoder == null) GD.PushWarning("[Intro] FFmpeg unavailable. Set USM_FFMPEG to enable Bink playback.");
             _theme = MenuAudio.Read(_mount, "STREAMS_MUSIC", "FE_MUSIC_MAINMENU", true);
-            foreach (var name in new[] { "FE_MM_ACCEPT", "FE_MM_BACK", "FE_MM_UDSCROLL", "FE_MM_SLIDE_IN", "FE_MM_SLIDE_OUT", "FE_START_DROP", "FE_PS_IN", "FE_PS_OUT", "FE_OP_Musicvol" })
-                _effects[name] = MenuAudio.Read(_mount, "CITY_ARENA", name);
+            foreach (var name in new[] { "FE_MM_ACCEPT", "FE_MM_BACK", "FE_MO_UDScroll", "FE_MM_SLIDE_IN", "FE_MM_SLIDE_OUT", "FE_START_DROP" }) Clip(name);
             if (_directCity) BeginLoading();
             else Enter(Screen.Legal);
         }
@@ -207,11 +206,28 @@ public partial class MainMenu : Control
         _film = null;
     }
 
+    private AudioStreamWav? Clip(string name)
+    {
+        if (_mount == null) return null;
+        if (_effects.TryGetValue(name, out var clip)) return clip;
+        var banks = SpiderBrowser.Story.SoundBanks.Of(_mount);
+        return _effects[name] = banks.Read(banks.Behind(GameAssets.Hash(name)));
+    }
+
     private void Sound(string key)
     {
-        if (_inPause && key is "FE_MM_UDSCROLL" or "FE_MM_ACCEPT" or "FE_MM_BACK" || _effects.GetValueOrDefault(key) is not { } clip) return;
-        (_effect.Stream, _effect.VolumeLinear) = (clip, Math.Max(0.0001f, _effectsVolume / 10f * Level(key)));
-        _effect.Play();
+        key = key switch
+        {
+            "FE_MM_UDSCROLL" => _inPause ? "FE_PS_UDScroll" : _screen == Screen.Load ? "FE_LD_UDScroll" : "FE_MO_UDScroll",
+            "FE_MM_ACCEPT" when _inPause => "FE_PS_ACCEPT",
+            "FE_MM_BACK" when _inPause => "FE_PS_BACK",
+            _ => key
+        };
+        if (Clip(key) is not { } clip) return;
+        var voice = new AudioStreamPlayer { Stream = clip, VolumeLinear = Math.Max(0.0001f, _effectsVolume / 10f * Level(key)) };
+        voice.Finished += voice.QueueFree;
+        AddChild(voice);
+        voice.Play();
     }
 
     private float Level(string sample) => _mount == null ? 1f : SpiderBrowser.Story.SoundBanks.Of(_mount).About(sample).Volume;
@@ -226,6 +242,18 @@ public partial class MainMenu : Control
     {
         if (_screen == Screen.Error) return;
         UpdateOnline((float)delta);
+        if (_screen is (Screen.Legal or Screen.Film or Screen.Reveal or Screen.Title or Screen.Menu) &&
+            !_directCity && _city == null && _session == null && !_visiting && delta < 0.04)
+        {
+            _staging ??= CreateSession();
+            int budget = _screen switch
+            {
+                Screen.Legal => _age < 0.65f ? 9 : 16,
+                Screen.Film => delta < 0.020 ? 2 : 1,
+                _ => 4
+            };
+            _staging.Value.City.PrepareScene(budget);
+        }
         if (_screen == Screen.City)
         {
             if (_city?.Tokens?.ShowingHud == true || _drewTokenHud) QueueRedraw();
@@ -264,6 +292,27 @@ public partial class MainMenu : Control
         Refresh();
     }
 
+    private (SubViewportContainer, SubViewport, CityWorld) CreateSession()
+    {
+        var session = new SubViewportContainer
+        {
+            Name = "Upcoming", Stretch = true, ShowBehindParent = true, Visible = false, ProcessMode = ProcessModeEnum.Disabled
+        };
+        AddChild(session);
+        session.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var world = new SubViewport
+        {
+            Name = "Game", HandleInputLocally = false, AudioListenerEnable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled
+        };
+        session.AddChild(world);
+        var city = GD.Load<PackedScene>("res://NYC.tscn").Instantiate<CityWorld>();
+        city.StoryMode = StoryWanted;
+        city.UseMount(_mount);
+        _graphics.Prepare(city);
+        world.AddChild(city);
+        return (session, world, city);
+    }
+
     private void BeginLoading()
     {
         var camera = _city!.GetNode<Camera3D>("FlyCamera");
@@ -285,6 +334,7 @@ public partial class MainMenu : Control
         if (!_city.Loaded) return;
         if (_loadingExit < 0)
         {
+            if (_world != null) _world.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
             _loadingExit = 0;
             _loading.Leave();
             Sound("FE_MM_SLIDE_OUT");
@@ -330,21 +380,18 @@ public partial class MainMenu : Control
         }
         if (_session == null)
         {
-            _session = new SubViewportContainer { Stretch = true, Name = "Session", ShowBehindParent = true };
-            AddChild(_session);
-            _session.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            _world = new SubViewport { Name = "Game", HandleInputLocally = false, AudioListenerEnable3D = true };
-            _session.AddChild(_world);
-            _city = GD.Load<PackedScene>("res://NYC.tscn").Instantiate<CityWorld>();
-            _city.StoryMode = _visiting ? _tells : StoryWanted;
+            (_session, _world, _city) = _staging ?? CreateSession();
+            _staging = null;
+            _session.Name = "Session";
+            bool story = _visiting ? _tells : StoryWanted;
+            if (_city.StoryMode != story || _city.LoadError.Length != 0) _city.NewCity();
+            _city.StoryMode = story;
             _city.FreeRoam = _freeRoam && !_visiting;
             _city.FreshTokens = fresh;
             if (_visiting) (_city.StartAs, _city.Visiting) = (_duo!.Part.Name, true);
             _city.Resume = _begin;
             _begin = null;
-            _city.UseMount(_mount);
             _graphics.Prepare(_city);
-            _world.AddChild(_city);
             _graphics.Watch(_world, _city);
             _counter.World = _world;
         }
@@ -352,8 +399,8 @@ public partial class MainMenu : Control
         _session.ProcessMode = ProcessModeEnum.Always;
         _world!.ProcessMode = ProcessModeEnum.Pausable;
         GoOn(fresh);
-        _world.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
-        if (_city!.Loaded) Enter(Screen.City);
+        _world.RenderTargetUpdateMode = _city!.Loaded ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+        if (_city.Loaded) Enter(Screen.City);
         else BeginLoading();
     }
 
@@ -488,7 +535,7 @@ public partial class MainMenu : Control
             TryOutfit(Mathf.PosMod(_tried[Looked] + by, Outfits.Length));
             return;
         }
-        if (_screen == Screen.Options && AdjustOption(by) && OptionKey == "music") Sound("FE_OP_Musicvol");
+        if (_screen == Screen.Options && AdjustOption(by)) Sound(OptionKey switch { "music" => "FE_OP_Musicvol", "effects" => "FE_OP_Soundvol", _ => "FE_PS_Toggle" });
     }
 
     private void Accept()
@@ -499,7 +546,8 @@ public partial class MainMenu : Control
             case Screen.Legal: case Screen.Film: NextMovie(); break;
             case Screen.Reveal: Enter(Screen.Title); break;
             case Screen.Title:
-                Sound("FE_MM_SLIDE_IN");
+                Sound("FE_MM_Start");
+                Sound("FE_HD_IN");
                 Enter(Screen.Menu, HasCity ? 0 : 1);
                 break;
             case Screen.Menu:
@@ -584,7 +632,7 @@ public partial class MainMenu : Control
 
     private void Unplugged()
     {
-        if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Story?.MayPause != false) PauseCity();
+        if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Hud?.Growing != true && _city?.Story?.MayPause != false) PauseCity();
     }
 
     private void Read(InputEvent e)
@@ -614,7 +662,7 @@ public partial class MainMenu : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (_city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Story?.MayPause == false) return;
+            if (_city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Hud?.Growing == true || _city?.Story?.MayPause == false) return;
             if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } &&
                 e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start }) return;
             PauseCity();

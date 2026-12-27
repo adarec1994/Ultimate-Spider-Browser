@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace SpiderBrowser.Story;
 
-internal readonly record struct Tone(float Volume, float Pitch, float Near, float Far, bool Placed, string Kind)
+internal readonly record struct Tone(float Volume, float Pitch, float Near, float Far, bool Placed, string Kind, float Shift = 1f)
 {
     public static readonly Tone Plain = new(1f, 1f, 10f, 30f, false, "SFX");
 
@@ -22,7 +22,7 @@ internal sealed class SoundBanks
 {
     internal readonly record struct Clip(Task<AudioStreamWav?> Loading, Tone Tone);
     private readonly record struct Sample(GameEntry Bank, long Offset, int Length, int Rate, int Flags, Tone Tone);
-    private readonly record struct Alias(uint Sample, float Volume, float Pitch, float Near, float Far);
+    private readonly record struct Alias(uint Sample, float Volume, float Pitch, float Shift, float Near, float Far);
 
     private static readonly ConditionalWeakTable<GameMount, SoundBanks> Known = new();
     private readonly Dictionary<uint, Sample> _samples = [];
@@ -64,7 +64,7 @@ internal sealed class SoundBanks
             int count = data.Length < 20 ? 0 : BitConverter.ToInt32(data, 4), first = 20 + 4 * count;
             float Scalar(int at) => BitConverter.ToSingle(data, at);
             for (int at = first; at + 32 <= Math.Min(data.Length, first + 32 * count); at += 32)
-                _aliases[BitConverter.ToUInt32(data, at)] = new Alias(BitConverter.ToUInt32(data, at + 4), Scalar(at + 8), Scalar(at + 12), Scalar(at + 20), Scalar(at + 24));
+                _aliases[BitConverter.ToUInt32(data, at)] = new Alias(BitConverter.ToUInt32(data, at + 4), Scalar(at + 8), Scalar(at + 12), Scalar(at + 16), Scalar(at + 20), Scalar(at + 24));
         }
     }
 
@@ -98,7 +98,7 @@ internal sealed class SoundBanks
                 if ((which >> setting & 1) == 0) continue;
                 float value = BitConverter.Int32BitsToSingle(Word(at));
                 at += 4;
-                tone = setting switch { 0 => tone with { Volume = value }, 1 => tone with { Pitch = value }, 25 => tone with { Near = value }, 26 => tone with { Far = value }, _ => tone };
+                tone = setting switch { 0 => tone with { Volume = value }, 1 => tone with { Pitch = value }, 25 => tone with { Near = value }, 26 => tone with { Far = value }, 27 => tone with { Shift = value }, _ => tone };
             }
             return tone;
         }
@@ -124,7 +124,7 @@ internal sealed class SoundBanks
         if (_samples.TryGetValue(hash, out var sample)) return sample;
         if (!_aliases.TryGetValue(hash, out var alias) || !_samples.TryGetValue(alias.Sample, out sample)) return null;
         var own = sample.Tone;
-        return sample with { Tone = own with { Volume = own.Volume * alias.Volume, Pitch = own.Pitch * alias.Pitch, Near = alias.Near, Far = alias.Far } };
+        return sample with { Tone = own with { Volume = own.Volume * alias.Volume, Pitch = own.Pitch * alias.Pitch, Shift = own.Shift * alias.Shift, Near = alias.Near, Far = alias.Far } };
     }
 
     internal Tone About(string name) => Look(name)?.Tone ?? Tone.Plain;

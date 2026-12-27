@@ -41,6 +41,15 @@ internal static class GuestFigure
         geometry.Skin = skin;
     }
 
+    internal static ArrayMesh? Prop(GameAssets assets, string path, string name)
+    {
+        if (Load(path) is not { } made || !assets.TryGet($"game://packs/pc/{Host}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(Host)) is not { } host) return null;
+        var mesh = (ArrayMesh)made.Duplicate();
+        var line = PcmShader.InkLine(made.GetMeta(MiddleKey).AsVector3());
+        for (int i = 0; i < mesh.GetSurfaceCount(); ++i) mesh.SurfaceSetMaterial(i, Paint(assets, host, name, (BaseMaterial3D)made.SurfaceGetMaterial(i), line));
+        return mesh;
+    }
+
     private static ShaderMaterial Paint(GameAssets assets, GameEntry host, string name, BaseMaterial3D cloth, ShaderMaterial line)
     {
         var tint = cloth.GetMeta(TintKey).AsVector3();

@@ -44,7 +44,7 @@ internal sealed partial class PersonModel
     ];
 
     private readonly AnimationPlayer _player;
-    private readonly Dictionary<string, string> _clips = [];
+    private readonly Dictionary<string, string> _clips;
     private readonly Dictionary<string, RootPath?> _paths = [];
     private readonly Skeleton3D? _bones;
     private readonly int _head;
@@ -66,6 +66,7 @@ internal sealed partial class PersonModel
     private readonly Archive.GameEntry _pack;
     public string Voice { get; }
     public float Stature { get; }
+    public float Pace { get; set; } = 1f;
     public Vector3 Head => _bones != null && _head >= 0
         ? (_bones.GlobalTransform * _bones.GetBoneGlobalPose(_head)).Origin : Root.GlobalPosition + Vector3.Up * 0.7f;
 
@@ -122,7 +123,9 @@ internal sealed partial class PersonModel
         return null;
     }
 
-    public static PersonModel? Of(GameAssets assets, Archive.GameEntry pack, string owner, Random random, int? seed = null)
+    internal sealed record Profile(Archive.GameEntry Mesh, Cast Role, string Clips, string Voice, Archive.GameEntry Tuning);
+
+    private static Profile? Describe(GameAssets assets, Archive.GameEntry pack, string owner)
     {
         if (MoveSet.Named(assets, pack, 21, owner) is not { } mesh || MoveSet.Named(assets, pack, 3, owner) == null ||
             MoveSet.Named(assets, pack, 56, owner) is not { } table) return null;
@@ -131,7 +134,13 @@ internal sealed partial class PersonModel
         string clips = owner.Contains("_ftb_", StringComparison.OrdinalIgnoreCase) ? GangClips + ";CITY_CARA_FTB_ANIM_PACK;CITY_CARB_FTB_ANIM_PACK" :
             owner.StartsWith("gang_", StringComparison.OrdinalIgnoreCase) ? GangClips :
             role == Cast.Cop ? CopClips : role == Cast.Civilian ? CivilClips : "";
-        try { return new PersonModel(assets, pack, mesh, role, clips, voice, seed ?? random.Next(), owner); }
+        return new Profile(mesh, role, clips, voice, table);
+    }
+
+    public static PersonModel? Of(GameAssets assets, Archive.GameEntry pack, string owner, Random random, int? seed = null, Prepared? prepared = null)
+    {
+        if ((prepared?.Who ?? Describe(assets, pack, owner)) is not { } who) return null;
+        try { return new PersonModel(assets, pack, who.Mesh, who.Role, who.Clips, who.Voice, seed ?? random.Next(), owner, prepared); }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
         {
             GD.PushWarning($"[Traffic] {owner}: {e.Message}");
@@ -144,20 +153,19 @@ internal sealed partial class PersonModel
         if (!assets.TryGet($"game://packs/pc/{name}.PCPACK", out var pack)) return null;
         var entry = pack.Children.Where(e => e.Type == 21).MaxBy(e => e.Size);
         if (entry == null) return null;
-        var outfit = pack.Children.Where(e => e.Type == 4).Select(e => Wardrobe.Read(e.ReadBytes(1 << 20), assets.Mount.HashNames)?.Outfits[0]).FirstOrDefault(o => o != null);
-        var body = assets.Build(entry, out var box, out var library, parts: outfit?.Parts);
-        Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, entry), outfit, 0);
+        var outfits = pack.Children.Where(e => e.Type == 4).Select(e => Wardrobe.Read(e.ReadBytes(1 << 20), assets.Mount.HashNames)?.Outfits).FirstOrDefault(o => o is { Count: > 0 });
+        var outfit = outfits?[Random.Shared.Next(outfits.Count)];
+        var body = assets.Build(entry, out _, out var library, extraClips: "", parts: outfit?.Parts);
+        Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, entry), outfit, Wardrobe.Number(Random.Shared));
         var root = new Node3D { Name = "Figure" };
         root.AddChild(body);
-        root.SetMeta("tall", box.Size.Y);
-        root.SetMeta("middle", box.GetCenter().Y);
+        root.SetMeta("reach", PcmReader.Reach(entry.ReadBytes(64 << 20)));
         if (library != null)
         {
             var player = new AnimationPlayer();
             player.AddAnimationLibrary("", library);
             root.AddChild(player);
-            var clips = library.GetAnimationList().Where(n => n != "RESET").Select(n => n.ToString()).ToArray();
-            if ((clips.FirstOrDefault(n => n.EndsWith("idl", StringComparison.OrdinalIgnoreCase)) ?? clips.FirstOrDefault()) is { } idle)
+            if (new MoveSet(assets, pack, library).State("idle")?.Clip is { } idle && player.HasAnimation(idle))
             {
                 library.GetAnimation(idle).LoopMode = Animation.LoopModeEnum.Linear;
                 root.Ready += () => player.Play(idle);
@@ -213,13 +221,14 @@ internal sealed partial class PersonModel
 
     internal Aabb? Hull { get; }
 
-    private PersonModel(GameAssets assets, Archive.GameEntry pack, Archive.GameEntry entry, Cast role, string clips, string voice, int seed, string? owner = null)
+    private PersonModel(GameAssets assets, Archive.GameEntry pack, Archive.GameEntry entry, Cast role, string clips, string voice, int seed, string? owner = null, Prepared? prepared = null)
     {
         (Seed, Owner) = (seed, owner ?? "");
         var random = new Random(seed);
         (Role, Voice, _pack, Model) = (role, voice, pack, entry);
         Pack = Path.GetFileNameWithoutExtension(pack.Name).ToUpperInvariant();
-        foreach (var entity in pack.Children.Where(e => e.Type == 4 && (owner == null ? e.Size > 15000 : e.Hash == GameAssets.Hash(owner))))
+        if (prepared != null) _wardrobe = prepared.Clothes;
+        else foreach (var entity in pack.Children.Where(e => e.Type == 4 && (owner == null ? e.Size > 15000 : e.Hash == GameAssets.Hash(owner))))
         {
             if (Wardrobe.Read(entity.ReadBytes(1 << 20), assets.Mount.HashNames) is not { } wardrobe) continue;
             if (owner == null && role == Cast.Cop) wardrobe.Outfits.RemoveAll(o => !o.Name.StartsWith("cop", StringComparison.OrdinalIgnoreCase));
@@ -232,20 +241,21 @@ internal sealed partial class PersonModel
         if (assets.Frame(entry, out var box, out var library) is { } stiff) (body, Hull) = (stiff, box);
         else
         {
-            body = assets.Build(entry, out box, out library, extraClips: clips == "" && owner == null ? null : clips, parts: worn?.Outfit.Parts);
+            body = assets.Build(entry, out box, out library, extraClips: clips == "" && owner == null ? null : clips, parts: worn?.Outfit.Parts, prepared: prepared?.Motion.Library, source: prepared?.Model);
             _geometry = body.GetNode<MeshInstance3D>("Geometry");
-            _pictures = Wardrobe.AllPictures(assets, pack, entry);
-            Wardrobe.Dress(_geometry, _pictures, worn?.Outfit, worn?.Number ?? Wardrobe.Number(random));
+            _pictures = prepared?.Pictures ?? Wardrobe.AllPictures(assets, pack, entry);
+            if (prepared != null) prepared.Pictures = _pictures;
+            Wardrobe.Dress(_geometry, _pictures, worn?.Outfit, worn?.Number ?? Wardrobe.Number(random), prepared?.Palette);
         }
         Root.AddChild(body);
         if (library == null) throw new InvalidOperationException("no animations");
         _bones = body as Skeleton3D;
         _head = _bones?.FindBone("head") ?? -1;
-        if (_bones != null && (_webs = Webbing(assets, pack, _bones)) != null) _bones.AddChild(_webs);
+        if (_bones != null && (_webs = Webbing(assets, pack, _bones, prepared)) != null) _bones.AddChild(_webs);
         _bones?.AddChild(_fade);
-        if (_bones != null && (owner == null ? pack.Children.FirstOrDefault(e => e.Type == 56) : MoveSet.Named(assets, pack, 56, owner)) is { } tuning)
+        if (_bones != null && (prepared?.Who.Tuning ?? (owner == null ? pack.Children.FirstOrDefault(e => e.Type == 56) : MoveSet.Named(assets, pack, 56, owner))) is { } tuning)
         {
-            Arms = Arm.Read(pack, tuning.ReadBytes(1 << 20), assets.Mount.HashNames);
+            Arms = prepared?.Weapons ?? Arm.Read(pack, tuning.ReadBytes(1 << 20), assets.Mount.HashNames);
             (_held, _muzzles) = (new BoneAttachment3D?[Arms.Length], new Vector3[Arms.Length]);
             for (int i = 0; i < Arms.Length; ++i)
             {
@@ -265,19 +275,13 @@ internal sealed partial class PersonModel
                 _muzzles[i] = muzzle;
             }
         }
-        Moves = new MoveSet(assets, pack, library, owner);
+        var motion = prepared?.Motion ?? ReadMotion(assets, pack, library, owner, clips);
+        (Moves, _clips) = (motion.Moves, motion.Clips);
         Stature = Moves.State("idle")?.Path?.Floor(0f) ?? (-box.Position.Y is > 0.3f and < 5f and var tall ? tall : 0.88f);
-        var hashes = library.GetAnimationList().Where(n => n != "RESET").ToDictionary(n => GameAssets.Hash(n.ToString()), n => n.ToString());
-        foreach (string source in clips.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (!assets.TryGet($"game://packs/pc/{source.Split(':')[0]}.PCPACK", out var rides)) continue;
-            foreach (var container in rides.Children.Where(e => e.Type == 1))
-                Player.HeroData.ReadMotion(container.ReadBytes(16 << 20), library, hashes, assets.Mount.HashNames);
-        }
         Streak = pack.Children.Any(e => e.Type == 6 && e.Hash == GameAssets.Hash("fx_m_trail")) ? assets.ResolveTexture(entry, "fx_m_trail") : null;
         Mouth.Speaker = worn?.Speaker ?? voice;
         Root.AddChild(Mouth);
-        if (owner != null && (Hum = FlightSounds.Of(assets, Moves, pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(owner))?.ReadBytes(1 << 20), random)) != null)
+        if (owner != null && (Hum = FlightSounds.Of(assets, Moves, prepared?.Entity ?? pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(owner))?.ReadBytes(1 << 20), random)) != null)
             Root.AddChild(Hum);
         Root.AddChild(_line);
         _player = new AnimationPlayer { Name = "AnimationPlayer" };
@@ -288,28 +292,104 @@ internal sealed partial class PersonModel
             _bones.AddChild(_sight = new PoseAim(_player));
             _bones.MoveChild(_sight, _fade.GetIndex());
         }
+    }
+
+    internal sealed record Motion(AnimationLibrary Library, MoveSet Moves, Dictionary<string, string> Clips);
+
+    private static Motion ReadMotion(GameAssets assets, Archive.GameEntry pack, AnimationLibrary library, string? owner, string clips)
+    {
+        var moves = new MoveSet(assets, pack, library, owner);
         var names = library.GetAnimationList().Select(n => n.ToString()).ToArray();
+        var hashes = names.Where(n => n != "RESET").ToDictionary(GameAssets.Hash);
+        foreach (string source in clips.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!assets.TryGet($"game://packs/pc/{source.Split(':')[0]}.PCPACK", out var rides)) continue;
+            foreach (var container in rides.Children.Where(e => e.Type == 1))
+                Player.HeroData.ReadMotion(container.ReadBytes(16 << 20), library, hashes, assets.Mount.HashNames);
+        }
+        var mapped = new Dictionary<string, string>();
         string rig = "";
         foreach (var (key, endings) in Wanted)
             foreach (string ending in endings)
                 if (names.Where(n => n.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
                         .OrderBy(n => !n.StartsWith(rig, StringComparison.OrdinalIgnoreCase)).ThenBy(n => n.Length).FirstOrDefault() is { } name)
                 {
-                    _clips[key] = name;
+                    mapped[key] = name;
                     if (key == "idle") rig = name[..(name.IndexOf('_') + 1)];
                     break;
                 }
-        foreach (var (key, state) in Riding) if (Moves.State(state) is { } move) _clips[key] = move.Clip;
+        foreach (var (key, state) in Riding) if (moves.State(state) is { } move) mapped[key] = move.Clip;
+        return new Motion(library, moves, mapped);
+    }
+
+    internal sealed record Prepared(Profile Who, Motion Motion, Arm[] Weapons, Wardrobe? Clothes, byte[] Entity)
+    {
+        internal PcmReader? Model, WebModel;
+        internal Wardrobe.Palette? Palette;
+        internal Texture2D[][]? Pictures;
+        internal (Mesh Mesh, Skin Skin)? Web;
+    }
+    internal sealed record Preparation(byte[]? PackData, Dictionary<uint, Prepared> People);
+
+    internal static Preparation Prepare(GameAssets assets, Archive.GameEntry pack, CharacterAnimations reader, System.Threading.CancellationToken stop)
+    {
+        var data = pack.Prefetch(4 << 20);
+        var people = new Dictionary<uint, Prepared>();
+        foreach (var entity in pack.Children)
+        {
+            if (stop.IsCancellationRequested) break;
+            if (entity.Type != 4) continue;
+            string owner = Path.GetFileNameWithoutExtension(entity.Name);
+            if (GameAssets.Hash(owner) != entity.Hash) continue;
+            try
+            {
+                if (Describe(assets, pack, owner) is not { } who || who.Mesh.Name.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase)) continue;
+                if (reader.Prepare(who.Mesh, false, who.Clips) is not { } library) continue;
+                if (stop.IsCancellationRequested) break;
+                var motion = ReadMotion(assets, pack, library, owner, who.Clips);
+                var weapons = Arm.Read(pack, who.Tuning.ReadBytes(1 << 20), assets.Mount.HashNames);
+                var bytes = entity.ReadBytes(1 << 20);
+                var clothes = Wardrobe.Read(bytes, assets.Mount.HashNames);
+                people[entity.Hash] = new(who, motion, weapons, clothes is { Outfits.Count: > 0 } ? clothes : null, bytes);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                GD.PushWarning($"[Traffic] Preparing {owner}: {e.Message}");
+            }
+        }
+        if (data != null && people.Count != 0 && !stop.IsCancellationRequested)
+        {
+            uint suit = GameAssets.Hash("fx_websuit");
+            var web = pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == suit);
+            var webModel = web == null ? null : PcmReader.PrepareModel(web, assets, null, stop);
+            foreach (var group in people.Values.GroupBy(p => p.Who.Mesh))
+            {
+                if (stop.IsCancellationRequested) break;
+                var parts = group.SelectMany(p => p.Clothes?.Outfits.SelectMany(o => o.Parts) ?? [0]).Distinct().ToArray();
+                var model = PcmReader.PrepareModel(group.Key, assets, parts, stop);
+                var palette = new Wardrobe.Palette();
+                foreach (var who in group) (who.Model, who.WebModel, who.Palette) = (model, webModel, palette);
+            }
+        }
+        return new Preparation(data, people);
     }
 
     private int Joint(string name) => _bones!.FindBone(name.ToLowerInvariant()) is >= 0 and var own ? own : _bones.FindBone(Player.ClipSignal.BoneName(name));
 
-    private static MeshInstance3D? Webbing(GameAssets assets, Archive.GameEntry pack, Skeleton3D wearer)
+    private static MeshInstance3D? Webbing(GameAssets assets, Archive.GameEntry pack, Skeleton3D wearer, Prepared? prepared)
+    {
+        var web = prepared?.Web ?? FitWeb(assets, pack, wearer, prepared?.WebModel);
+        if (web == null) return null;
+        if (prepared != null) prepared.Web = web;
+        return new MeshInstance3D { Name = "Webbing", Mesh = web.Value.Mesh, Skin = web.Value.Skin, Skeleton = new NodePath(".."), Visible = false };
+    }
+
+    private static (Mesh Mesh, Skin Skin)? FitWeb(GameAssets assets, Archive.GameEntry pack, Skeleton3D wearer, PcmReader? source)
     {
         uint wanted = GameAssets.Hash("fx_websuit");
         if (pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == wanted) is not { } mesh ||
             pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == wanted) is not { } entity) return null;
-        var model = new PcmReader(mesh, assets);
+        var model = source ?? new PcmReader(mesh, assets);
         var data = entity.ReadBytes(1 << 20);
         var skin = new Skin();
         for (int at = 16; at <= data.Length - 68; at += 16)
@@ -325,7 +405,7 @@ internal sealed partial class PersonModel
             skin.SetBindPose(index, new Transform3D(stance, GameSpace.ToGodot(model.BindPoses[index]).Origin).AffineInverse());
         }
         if (skin.GetBindCount() != model.BindPoses.Length) return null;
-        return new MeshInstance3D { Name = "Webbing", Mesh = model.ReadMesh(), Skin = skin, Skeleton = new NodePath(".."), Visible = false };
+        return (assets.Shape(model, mesh, null), skin);
     }
 
     public IEnumerable<byte[]> Entities() => _pack.Children.Where(e => e.Type == 4).OrderBy(e => e.Hash == GameAssets.Hash(Owner)).ThenByDescending(e => e.Size).Select(e => e.ReadBytes(1 << 20));

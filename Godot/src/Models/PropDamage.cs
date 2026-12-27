@@ -61,7 +61,6 @@ internal sealed partial class PropDamage
         public float Health = source.Health;
         public readonly float Modifier = source.Modifier;
         public readonly uint Debris = source.Debris;
-        public readonly uint Sound = source.Sound;
         public readonly WorldIndex.DamageSource Source = source;
         public Ward? Ward;
     }
@@ -190,6 +189,8 @@ internal sealed partial class PropDamage
         }
     }
 
+    internal bool HasModel(string name) => _models.Contains(name);
+
     public void AddHitShapes(Node3D root, string name, ArrayMesh mesh, List<Transform3D> poses,
         ConcavePolygonShape3D? collision, WorldIndex.Look? look)
     {
@@ -225,11 +226,11 @@ internal sealed partial class PropDamage
         _bodies.Add(body.GetInstanceId(), prop);
     }
 
-    public void Adopt(BoxWorld boxes, Func<string, WorldIndex.Look?> lookOf, Func<WorldIndex.Look?, Node3D> home)
+    public IEnumerable<int> Adopt(BoxWorld boxes, Func<string, WorldIndex.Look?> lookOf, Func<WorldIndex.Look?, Node3D> home)
     {
         const float cell = 4f;
         var near = _placements.ToLookup(p => ((int)MathF.Floor(p.Key.Pose.Origin.X / cell), (int)MathF.Floor(p.Key.Pose.Origin.Z / cell)));
-        boxes.HandOut((district, pose, half, post, body) =>
+        return boxes.HandOut((district, pose, half, post) =>
         {
             var look = lookOf(district);
             float best = post ? 0.6f : 0.4f;
@@ -255,8 +256,7 @@ internal sealed partial class PropDamage
                         owner = thing;
                     }
             if (owner is not { } found) return null;
-            Own(found.Value, found.Key.Model, body);
-            return home(look);
+            return (home(look), body => Own(found.Value, found.Key.Model, body));
         });
     }
 

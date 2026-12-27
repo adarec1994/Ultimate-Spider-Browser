@@ -11,11 +11,13 @@ internal sealed partial class PcmShader
 
     internal void LoadLights(GameAssets assets)
     {
+        PaintedLight.Turn(SkyIndex);
+        RenderingServer.GlobalShaderParameterSet(PaintedLight.Horizon, Horizon);
         string prefix = $"us_{Sky.ToString().ToLowerInvariant()}_light";
         Texture2D? Ramp(string name)
         {
             uint key = GameAssets.Hash(name);
-            var entry = assets.Resources.FirstOrDefault(e => e.Type == 6 && e.Hash == key);
+            var entry = assets.Find(6, key);
             return entry == null ? null : assets.Texture(entry);
         }
         _light = Ramp(prefix);
@@ -25,7 +27,7 @@ internal sealed partial class PcmShader
 
     private CityAtlas? _atlas;
     internal CityAtlas Atlas => _atlas ??= new(this);
-    private readonly Dictionary<Shader, Shader?> _merged = [];
+    private static readonly Dictionary<Shader, Shader?> _merged = [];
 
     internal Shader? Merged(Shader single)
     {
@@ -44,7 +46,7 @@ internal sealed partial class PcmShader
             uniform sampler2D things : filter_nearest, repeat_disable;
             uniform int sky;
             varying flat vec4 pick;
-            varying flat vec3 tone;
+            varying flat vec4 tone;
 
             vec4 cell(int at) { return texelFetch(table, ivec2(at & 1023, at >> 10), 0); }
             vec4 pictured(float code, vec2 uv) {
@@ -56,27 +58,18 @@ internal sealed partial class PcmShader
                 }
                 return texture(sets[{{CityAtlas.Slots - 1}}], at);
             }
-            ivec2 size_of(float code) {
-                switch (int(code + 0.5) >> 12) {
-            """ + string.Concat(System.Linq.Enumerable.Range(0, CityAtlas.Slots - 1).Select(i => $"\n        case {i}: return textureSize(sets[{i}], 0).xy;")) + $$"""
-
-                }
-                return textureSize(sets[{{CityAtlas.Slots - 1}}], 0).xy;
-            }
             """);
         Turn("uniform sampler2D diffuse : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;", "");
         Turn("uniform sampler2D ink : hint_default_black, repeat_enable, filter_linear_mipmap_anisotropic;", "");
         Turn("uniform sampler2D distant_tints : hint_default_white, filter_nearest, repeat_disable;", "");
-        Turn("COLOR.rgb *= texelFetch(distant_tints, ivec2(UV) + ivec2(0, distant_slot), 0).rgb;", "");
+        Turn("distant_slot >= 0", "false");
+        Turn("texelFetch(distant_tints, at, 0)", "vec4(1.0)");
+        Turn("texelFetch(distant_tints, at + ivec2(0, 4), 0)", "vec4(1.0)");
         Turn("void vertex() {", """
             void vertex() {
-                int row = int(UV2.x + 0.5);
-                vec4 traits = cell(row + 2);
-                pick = vec4(cell(row)[sky], cell(row + 1)[sky], traits.xy);
-                tone = cell(row + 3 + sky).rgb;
-                vec3 middle = layer == 1 || layer == 2 ? cell(int(UV2.y + 0.5)).xyz : vec3(0.0);
+                vec3 told = layer == 1 || layer == 2 ? cell(int(UV2.y + 0.5)).xyz : vec3(0.0);
             """);
-        Turn("vec4(UV2.x, UV.x, UV2.y, 1.0)", "vec4(middle, 1.0)");
+        Turn("vec3(UV2.x, UV.x, UV2.y)", "told");
         Turn("if (hide) VERTEX", """
             if (layer == 6) {
                     int at = int(UV2.y + 0.5) * 2;
@@ -86,36 +79,70 @@ internal sealed partial class PcmShader
                     shown = 1.0 - (away - span.y) / max(usm_fade, 0.001);
                     hide = thing.w < 0.5 || away < span.x || shown <= 0.0 || (usm_fade <= 0.0 && away >= span.y);
                 }
+                float bias = 0.0;
+                if (!hide) {
+                    int row = int(UV2.x + 0.5) + sky * 2;
+                    pick = cell(row);
+                    tone = cell(row + 1);
+                    bias = tone.w;
+                    tone.w = floor(pick.z / 256.0);
+                    pick.z = (pick.z - tone.w * 256.0) / 255.0;
+                } else {
+                    pick = vec4(0.0);
+                    tone = vec4(0.0);
+                }
                 if (hide) VERTEX
             """.TrimEnd());
-        Turn("depth_bias * min(", "traits.z * min(");
+        Turn("depth_bias * min(", "bias * min(");
         Turn("vec4 texel = has_texture ? texture(diffuse, UV)", "vec4 texel = pick.x >= 0.0 ? pictured(pick.x, UV)");
         Turn("if (window_mask)", "if (pick.y >= 0.0)");
-        Turn("texture(ink, UV)", "pictured(pick.y, UV)");
+        Turn("texture(ink, UV * (kind == 3 ? 1.0 : 0.2))", "pictured(pick.y, UV * (kind == 3 ? 1.0 : 0.2))");
         Turn("usm_pbr && has_texture", "usm_pbr && pick.x >= 0.0");
-        Turn("texture(diffuse, uv)", "pictured(slice, uv)");
-        Turn("textureSize(diffuse, 0)", "size_of(pick.x)");
+        Turn(SurfaceMaps.Slope, """
+            vec2 slope_of(sampler2DArray sheet, vec3 at) {
+                vec2 pixel = 1.0 / vec2(textureSize(sheet, 0).xy);
+                vec3 dx = vec3(pixel.x, 0.0, 0.0), dy = vec3(0.0, pixel.y, 0.0);
+                return vec2(brightness(texture(sheet, at + dx).rgb) - brightness(texture(sheet, at - dx).rgb),
+                            brightness(texture(sheet, at + dy).rgb) - brightness(texture(sheet, at - dy).rgb));
+            }
+            vec2 slope_at(vec2 uv, float slice) {
+                int which = int(slice + 0.5);
+                vec3 at = vec3(uv, float(which & 4095));
+                switch (which >> 12) {
+            """ + string.Concat(Enumerable.Range(0, CityAtlas.Slots - 1).Select(i => $"\n        case {i}: return slope_of(sets[{i}], at);")) + $$"""
+
+                }
+                return slope_of(sets[{{CityAtlas.Slots - 1}}], at);
+            }
+            """);
         Turn(SurfaceMaps.Single, "pick.x");
-        Turn("vec4(lod_color, opacity)", "vec4(tone, opacity * pick.w)");
+        Turn("vec4(lod_color, opacity)", "vec4(tone.rgb, opacity * pick.w)");
+        Turn("uniform float room = 0.0;", "");
+        Turn("int(room + 0.5)", "int(tone.w + 0.5)");
         if (code.Contains("<= alpha_reference")) Turn("<= alpha_reference", "<= pick.z");
         return _merged[single] = new Shader { Code = code };
     }
 
-    private readonly Dictionary<Shader, Shader> _fading = [];
+    private static readonly Dictionary<Shader, Shader> _fading = [];
+
+    private static string WithFade(string code)
+    {
+        const string mark = "surface = vec2(1.0, 0.0);";
+        string fade = code.Contains("ALPHA = result.a;") ? "result.a *= clamp(shown, 0.0, 1.0);"
+            : "if (shown < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= shown) discard;";
+        return code.Replace(mark, mark + "\n            " + fade);
+    }
 
     internal Shader Fading(Shader steady)
     {
-        const string mark = "clouded = 0.0;";
         if (_fading.TryGetValue(steady, out var shader)) return shader;
-        if (!steady.Code.Contains(mark)) return _fading[steady] = steady;
-        string fade = steady.Code.Contains("ALPHA = result.a;") ? "result.a *= clamp(shown, 0.0, 1.0);"
-            : "if (shown < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= shown) discard;";
-        return _fading[steady] = new Shader { Code = steady.Code.Replace(mark, mark + "\n            " + fade) };
+        string code = steady.Code;
+        if (!code.Contains("clouded = 0.0;") || code.Contains("discard;")) return _fading[steady] = steady;
+        return _fading[steady] = new Shader { Code = WithFade(code) };
     }
 
     internal void Light(ShaderMaterial material)
     {
-        material.SetShaderParameter("horizon", Horizon);
         material.SetShaderParameter("lod_scale", DetailScale);
         material.SetShaderParameter("night", SkyIndex == 1);
         if (_light != null) material.SetShaderParameter("ramp", _light);
@@ -140,10 +167,11 @@ internal sealed partial class PcmShader
         uniform bool window_mask;
         uniform bool glow;
         uniform bool night;
+        uniform float room = 0.0;
         uniform sampler2D distant_tints : hint_default_white, filter_nearest, repeat_disable;
         uniform int distant_slot = -1;
         uniform vec3 lod_color = vec3(1.0);
-        uniform vec3 horizon;
+        global uniform vec3 usm_horizon;
         uniform float clear_air;
         uniform int layer;
         uniform int detail;
@@ -157,6 +185,11 @@ internal sealed partial class PcmShader
         global uniform vec3 usm_turn_glass;
         global uniform vec3 usm_turn_far;
         global uniform float usm_fade;
+        global uniform float usm_painted;
+        global uniform float usm_shadowed;
+        global uniform mat4 usm_heights;
+        varying float rise;
+        varying float afar;
         varying float glass;
         varying float clouded;
         varying float shown;
@@ -175,17 +208,24 @@ internal sealed partial class PcmShader
 
         void vertex() {
             vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+            rise = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
             float cutoff = 147.0 * lod_scale;
             bool hide = false;
             shown = 1.0;
             if (layer == 1 || layer == 2) {
-                vec3 origin = (MODEL_MATRIX * vec4(UV2.x, UV.x, UV2.y, 1.0)).xyz;
-                hide = layer == 1 ? (detail == 2 || (detail == 0 && distance(origin.xz, camera.xz) >= cutoff))
-                                  : (detail == 1 || (detail == 0 && distance(origin, camera) < cutoff));
+                vec3 middle = vec3(UV2.x, UV.x, UV2.y);
+                float reach = fract(middle.x) * 2048.0;
+                if (layer == 1) middle.x = floor(middle.x);
+                vec3 origin = (MODEL_MATRIX * vec4(middle, 1.0)).xyz;
+                if (layer == 1 && detail == 0) shown = 1.0 - (distance(origin.xz, camera.xz) + max(camera.y - 250.0, 0.0) - reach) / max(usm_fade, 0.001);
+                hide = layer == 1 ? detail == 2 || shown <= 0.0 : (detail == 1 || (detail == 0 && distance(origin, camera) < cutoff));
             } else if (layer == 3) {
                 float d = detail == 1 ? 0.0 : distance(camera, MODEL_MATRIX[3].xyz);
                 shown = 1.0 - (d - lod_range.y) / max(usm_fade, 0.001);
                 hide = d < lod_range.x || shown <= 0.0 || (usm_fade <= 0.0 && d >= lod_range.y);
+            } else if (layer == 7) {
+                shown = (90.0 * sqrt(lod_scale) - distance(camera, MODEL_MATRIX[3].xyz)) / max(usm_fade, 0.001);
+                hide = shown <= 0.0;
             } else if (layer == 5) {
                 float limit = (camera.y > 50.0 ? 3000.0 : 1700.0) * sqrt(lod_scale);
                 hide = detail == 0 && (distance(camera.xz, MODEL_MATRIX[3].xz) <= cutoff ||
@@ -193,8 +233,15 @@ internal sealed partial class PcmShader
             }
             if (hide) VERTEX = vec3(0.0);
             if (distant_slot >= 0) {
-                COLOR.rgb *= texelFetch(distant_tints, ivec2(UV) + ivec2(0, distant_slot), 0).rgb;
+                ivec2 at = ivec2(UV) + ivec2(0, distant_slot);
+                vec4 plain = texelFetch(distant_tints, at, 0);
+                if (usm_painted > 0.5) COLOR.rgb = COLOR.rrr;
+                COLOR.rgb *= plain.rgb;
+                if (usm_painted > 0.5 && fract(UV.x) > 0.25)
+                    COLOR.rgb = mix(texelFetch(distant_tints, at + ivec2(0, 4), 0).rgb * textureLod(window_ramp, vec2(rise * 0.01, 0.5), 0.0).rgb,
+                        COLOR.rgb * textureLod(ramp, vec2(rise * 0.02, 0.5), 0.0).rgb, plain.a);
             }
+            if (usm_painted > 0.5 && (int(room + 0.5) & 7) == 4) COLOR.rgb *= usm_heights[int(clamp(rise * 0.08, 0.0, 3.0))].rgb * (layer == 5 ? 1.0 : 0.5);
             vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
             float unit = 0.00001 * (1.0 - CLIP_SPACE_FAR) * max(clip.w, 0.0);
             float limit_z = abs(PROJECTION_MATRIX[3][2]) * max(0.01 / max(clip.w, 0.001), 0.001);
@@ -204,20 +251,28 @@ internal sealed partial class PcmShader
         }
 
         void fragment() {
+            int code = int(room + 0.5), kind = distant_slot >= 0 ? 1 : code & 7;
+            bool indoors = (code & 8) != 0, painted = usm_painted > 0.5;
             vec4 texel = has_texture ? texture(diffuse, UV) : vec4(1.0);
+            vec3 pane = vec3(0.0);
             glass = 0.0;
             if (window_mask) {
                 glass = 1.0 - texel.a;
-                texel.rgb = mix(texel.rgb, texture(ink, UV).rgb, glass);
+                pane = texture(ink, UV * (kind == 3 ? 1.0 : 0.2)).rgb;
+                if (!painted) texel.rgb = mix(texel.rgb, pane, glass);
                 texel.a = 1.0;
             }
-            SURFACE_FRAGMENT
-            vec4 result = texel * COLOR * vec4(lod_color, opacity);
+            vec4 dye = vec4(lod_color, opacity), result = texel * COLOR * dye;
             COVERAGE
-            if (layer == 5) {
-                result.rgb *= night ? mix(horizon, vec3(1.0), 0.21) : vec3(1.35);
+            SURFACE_FRAGMENT
+            if (painted) {
+                if (kind != 1 && kind != 4 && (code & 16) == 0) result.rgb = texel.rgb * COLOR.r * dye.rgb;
+                if (kind == 2 || kind == 3)
+                    result.rgb = mix(result.rgb * textureLod(ramp, vec2(rise * 0.02, 0.5), 0.0).rgb, pane * textureLod(window_ramp, vec2(rise * 0.01, 0.5), 0.0).rgb, glass);
+            } else if (layer == 5) {
+                result.rgb *= night ? mix(usm_horizon, vec3(1.0), 0.21) : vec3(1.35);
             } else if (layer == 2 && night) {
-                result.rgb *= mix(horizon, vec3(1.0), 0.5);
+                result.rgb *= mix(usm_horizon, vec3(1.0), 0.5);
             }
             clouded = 0.0;
             if (usm_cloud_light.w > 0.0) {
@@ -226,14 +281,15 @@ internal sealed partial class PcmShader
                 float cloud = cloud_noise(above) * 0.72 + cloud_noise(above * 3.1 + 5.0) * 0.28;
                 clouded = usm_cloud_light.w * smoothstep(0.565, 0.59, cloud);
             }
-            if (!glow) result.rgb *= layer == 5 ? usm_turn_far : mix(usm_turn, usm_turn_glass, glass);
+            if (!glow && !indoors && !painted) result.rgb *= layer == 5 ? usm_turn_far : mix(usm_turn, usm_turn_glass, glass);
             float d = length(VERTEX);
+            afar = smoothstep(110.0, 145.0, d);
             float haze = smoothstep(90.0, 1800.0 + 550.0 * sqrt(lod_scale), d);
-            haze = mix(haze, 1.0, 0.16 * smoothstep(180.0, 1080.0, d)) * (1.0 - clear_air);
+            haze = mix(haze, 1.0, 0.16 * smoothstep(180.0, 1080.0, d)) * (1.0 - clear_air) * (1.0 - usm_painted);
             vec3 base = OUTPUT_IS_SRGB ? result.rgb : pow(max(result.rgb, vec3(0.0)), vec3(2.2));
-            vec3 fog = OUTPUT_IS_SRGB ? horizon : pow(horizon, vec3(2.2));
-            float fill = glow ? 1.0 : (night ? mix(0.45, 0.95, glass) : 0.18);
-            float bright = glow ? usm_highlight : night ? mix(1.0, usm_highlight, glass) : 1.0;
+            vec3 fog = OUTPUT_IS_SRGB ? usm_horizon : pow(usm_horizon, vec3(2.2));
+            float fill = glow || indoors && usm_shadowed >= 0.0 ? 1.0 : painted ? 1.0 - abs(usm_shadowed) : (night ? mix(0.45, 0.95, glass) : 0.18);
+            float bright = glow ? usm_highlight : night && !indoors ? mix(1.0, usm_highlight, glass) : 1.0;
             EMISSION = mix(base * fill * bright, fog, haze);
             ALBEDO = base * (1.0 - fill) * (1.0 - haze);
             OUTPUT_ALPHA
@@ -247,7 +303,11 @@ internal sealed partial class PcmShader
             if (night) u = 1.0 - u;
             vec3 shade = texture(ramp, vec2(u, 0.5)).rgb;
             if (window_mask) shade = mix(shade, texture(window_ramp, vec2(u, 0.5)).rgb, glass);
-            if (LIGHT_IS_DIRECTIONAL) {
+            if (usm_painted > 0.5) {
+                shade = vec3(1.0);
+                float falls = usm_shadowed > 0.0 ? ATTENUATION * smoothstep(-0.02, 0.05, incidence) : (int(room + 0.5) & 16) != 0 ? 1.0 : ATTENUATION;
+                if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(falls, 1.0, afar) * LIGHT_COLOR / PI;
+            } else if (LIGHT_IS_DIRECTIONAL) {
                 shade *= mix(usm_shade, usm_lit, smoothstep(0.0, 0.07, incidence) * ATTENUATION * (1.0 - clouded));
                 DIFFUSE_LIGHT += shade * LIGHT_COLOR / PI;
             } else {

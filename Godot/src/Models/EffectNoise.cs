@@ -110,6 +110,7 @@ internal sealed partial class EffectNoise : Node3D
             playing.RemoveAll(s => !IsInstanceValid(s) || !s.Playing);
             if (playing.Count >= sound.Most || _voices.Bank.Pick(sound.Group, _random) is not { } pick) continue;
             bool loops = pick.Wave.LoopMode != AudioStreamWav.LoopModeEnum.Disabled;
+            if (!loops && !Speaker.Reaches(this, pick.Tone)) continue;
             var speaker = new Speaker { Once = !loops };
             Node home = loops ? this : GetTree().CurrentScene ?? GetTree().Root;
             home.AddChild(speaker);

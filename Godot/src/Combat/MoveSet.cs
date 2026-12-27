@@ -155,15 +155,18 @@ internal sealed class MoveSet
 
     internal static GameEntry? Named(GameAssets assets, GameEntry pack, uint type, string owner)
     {
-        uint hash = GameAssets.Hash(owner);
-        var candidates = pack.Children.Where(e => e.Type == type && e.Hash != GameAssets.Hash("fx_websuit")).ToArray();
-        if (candidates.FirstOrDefault(e => e.Hash == hash) is { } own) return own;
+        uint hash = GameAssets.Hash(owner), websuit = GameAssets.Hash("fx_websuit");
+        foreach (var entry in pack.Children)
+            if (entry.Type == type && entry.Hash == hash && hash != websuit) return entry;
+        var candidates = pack.Children.Where(e => e.Type == type && e.Hash != websuit).ToArray();
         if (candidates.Length == 0 || pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == hash) is not { } entity) return null;
         var data = entity.ReadBytes(1 << 20);
         for (int at = 0; at <= data.Length - 4; at += 4)
         {
             uint word = BitConverter.ToUInt32(data, at);
-            if (word > 0xFFFF && candidates.FirstOrDefault(e => e.Hash == word) is { } named) return named;
+            if (word <= 0xFFFF) continue;
+            foreach (var candidate in candidates)
+                if (candidate.Hash == word) return candidate;
         }
         return null;
     }

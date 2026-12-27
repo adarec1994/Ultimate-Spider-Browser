@@ -5,12 +5,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace SpiderBrowser.Traffic;
 
 public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorld
 {
-    private const int CarPool = 60, WalkerPool = 20, VisibleCars = 30;
+    private const int CarPool = 60, WalkerPool = 20, VisibleCars = 30, Original = 30;
     private const float LaneStep = 20f;
     private readonly Random _random = new();
     private readonly TrafficSignals _signals = new();
@@ -20,6 +23,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private readonly HashSet<Vector3> _taken = [];
     private readonly List<Walker> _walkers = [];
     private readonly List<WalkerModel> _bodies = [];
+    private readonly Wardrobe.Palette _clothes = new();
     private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = 1 };
     private RoadGraph? _graph;
     private WalkingMaps? _maps;
@@ -29,12 +33,14 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     private SignalLamps? _lamps;
     private PcmReader? _tokenModel;
     private VoiceLines? _voices;
-    private Lane[] _near = [];
+    private Lane[] _near = [], _sidewalks = [];
+    private readonly HashSet<Lane> _footpaths = [];
     private Vector3 _scanned = new(float.MaxValue, 0, 0), _eye, _look = new(0, 0, 1);
     private float _minimum = 10f;
     private int _turn;
 
-    [Export(PropertyHint.Range, "1,4,0.25")] public float Reach { get; set; } = 2f;
+    public float Reach => MathF.Sqrt(_city.DetailScale);
+    private float Crowd => MathF.Min(Reach, 2f) * 0.5f;
     private float Maximum => 90f * Reach;
 
     Random ITrafficWorld.Random => _random;
@@ -84,20 +90,55 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         return result;
     }
 
-    internal static CityLife? Create(CityWorld city, GameAssets assets, WorldIndex world, byte[][] scenes, SignalLamps lamps, bool cars, bool people)
+    private static int _prepared;
+
+    private static void PrepareActors()
+    {
+        if (!RuntimeFeature.IsDynamicCodeCompiled || Interlocked.Exchange(ref _prepared, 1) != 0) return;
+        const BindingFlags scope = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        Type[] types = [typeof(PersonModel), typeof(CarPerson), typeof(Combat.Arm), typeof(Combat.Brawler), typeof(Combat.MindGraph),
+            typeof(Combat.MindGraphs), typeof(Combat.Mind), typeof(Story.StoryPerson), typeof(Story.Story), typeof(CityLife),
+            typeof(CarView), typeof(Walker), typeof(TrafficCar), typeof(Player.SpiderMan), typeof(Physics.PoseFade),
+            typeof(Physics.PoseAim), typeof(Combat.Hanging), typeof(Combat.MindState), typeof(Combat.MoveSet),
+            typeof(Combat.Health), typeof(Story.StoryEntity), typeof(Story.StoryTracker), typeof(Wardrobe), typeof(PointsOfInterest)];
+        static void Prepare(Type type)
+        {
+            foreach (var member in type.GetMembers(scope))
+                if (member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method &&
+                    (!method.Name.StartsWith('<') || type.IsNested))
+                    RuntimeHelpers.PrepareMethod(method.MethodHandle);
+        }
+        foreach (var type in types) Prepare(type);
+        foreach (var type in typeof(PersonModel).GetNestedTypes(BindingFlags.NonPublic)) Prepare(type);
+    }
+
+    internal sealed record Streets(RoadGraph Graph, WalkingMaps Maps, List<WebPoles.Arm> Arms, List<(Vector3 Position, Vector3 Forward)> Parking);
+
+    internal static CityPreparation.Pending<Streets>? PrepareStreets(GameAssets assets, WorldIndex world, byte[][] scenes, Func<string, int> look)
     {
         if (!world.Shared.TryGetValue(CarModel.Modular, out var modular) &&
             !world.Shared.TryGetValue(CarModel.Taxi, out modular)) return null;
         var source = assets.Resources.FirstOrDefault(e => e.Type == RoadGraph.ResourceType && e.Source == modular.Entry.Source);
         if (source == null) return null;
+        return new(() =>
+        {
+            var streets = new Streets(new RoadGraph(source.ReadBytes(8 << 20)), new WalkingMaps(assets, look), WebPoles.Read(scenes), FindParking(scenes));
+            try { PrepareActors(); }
+            catch (Exception e) when (e is NotSupportedException or InvalidOperationException or ArgumentException)
+            {
+                GD.PushWarning($"[Traffic] Could not precompile actors: {e.Message}");
+            }
+            return streets;
+        });
+    }
+
+    internal static CityLife? Create(CityWorld city, GameAssets assets, WorldIndex world, CityPreparation.Pending<Streets> streets, SignalLamps lamps, bool cars, bool people)
+    {
         var life = new CityLife { Name = "CityLife", _city = city, _assets = assets, _machines = new Combat.MindGraphs(assets), _lamps = lamps, _tokenModel = world.Shared.GetValueOrDefault("TOKENS") };
         try
         {
-            life._graph = new RoadGraph(source.ReadBytes(8 << 20));
-            life._maps = new WalkingMaps(assets, city.Look);
+            (life._graph, life._maps, life._arms, life._parking) = streets.Complete();
             life._voices = VoiceLines.Load(assets, life._random);
-            life.FindParking(scenes);
-            life._arms = WebPoles.Read(scenes);
             if (cars) life.BuildCars(assets, world);
             if (people) life.BuildWalkers(assets, world);
             return life;
@@ -116,6 +157,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         var models = new[] { CarModel.Taxi, CarModel.Modular }
             .Select(name => CarModel.Load(assets, world.Shared.GetValueOrDefault(name), detail)).ToArray();
         if (models.All(m => m == null)) return;
+        foreach (var model in models) model?.PrepareStyles();
         _wreckage = CarModel.Wreckage(assets, world.Shared.GetValueOrDefault("CHECKERCAB_PHYS"), detail);
         var banks = new[] { CarModel.Taxi, CarModel.Modular }.Select(name =>
         {
@@ -125,7 +167,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         }).ToArray();
         for (int i = 0; i < CarPool; ++i)
         {
-            int kind = 4f * i / CarPool < 1f ? 0 : 1;
+            int kind = 4f * (i % Original) / Original < 1f ? 0 : 1;
             var model = models[kind] ?? models[1 - kind]!;
             var car = new TrafficCar(this, kind)
             {
@@ -147,7 +189,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             if (!world.Shared.TryGetValue(female ? "PED_FEM" : "PED_MALE", out var pcm)) return;
             _pedestrians[female ? 1 : 0] = pcm.Entry;
             if (i == 0) _feeding.Read(assets.Find(pcm.Entry, 4, pcm.Entry.Hash)?.ReadBytes(1 << 20));
-            var body = new WalkerModel(assets, pcm.Entry, female);
+            var body = new WalkerModel(assets, pcm.Entry, female, _clothes);
             body.Root.Name = $"Ped{i}";
             body.Root.Visible = false;
             AddChild(body.Root);
@@ -176,7 +218,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         _ray.From = GameSpace.ToGodot(position) + Vector3.Up * above;
         _ray.To = _ray.From + Vector3.Down * (reach + above);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        return hit.Count == 0 ? null : hit["position"].AsVector3().Y;
+        return hit.Count == 0 ? null : hit[Player.Hit.PositionKey].AsVector3().Y;
     }
 
     bool IWalkerWorld.Obstructed(Vector3 from, Vector3 to) => Obstructed(from, to);
@@ -209,11 +251,13 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         MeetSides();
 
         _gain = _city.EffectsGain;
+        Story.Speaker.Follow(hero?.Velocity ?? Vector3.Zero);
         if (Mirrored)
         {
             MirrorOn(dt);
             return;
         }
+        KeepLoans(dt);
         _signals.Advance(dt);
         _lamps?.Show(_signals);
         _voices?.Advance(dt);
@@ -277,13 +321,13 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
                 if (apart > ParkRange * ParkRange * 1.1025f) Withdraw(ride);
             }
             else if (apart > Maximum * Maximum * 1.21f) Withdraw(ride);
-            else if (refilled && !car.Visible && visible < 16 && car.Chaser == null && apart > _minimum * _minimum && !Watches(car.Position) && car.State != Drive.Spawned)
+            else if (refilled && !car.Visible && visible < 16 * Crowd && car.Chaser == null && apart > _minimum * _minimum && !Watches(car.Position) && car.State != Drive.Spawned)
             {
                 Withdraw(ride);
                 refilled = false;
             }
             if (car.Active && !car.Parked) car.Advance(dt);
-            view.Show(car, dt, _city.IsNight);
+            view.Show(car, dt, _city.IsNight, !_city.Rests(view));
             if (ride.Loose is { } pose && car.Active) view.GlobalTransform = pose;
             if (car.Active) view.Sounds?.Advance(car, MathF.Sqrt(distance), _gain, dt);
         }
@@ -293,13 +337,17 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
     {
         int visible = 0;
         foreach (var (car, _) in _cars) if (car.Active && !car.Parked && car.Visible) visible++;
-        if (visible >= VisibleCars * TrafficDensity || ActiveCars >= CarPool * TrafficDensity || Crowds(_cars.Count(c => c.Car.Active && Flat(c.Car.Position - _eye) < Maximum * Maximum * 1.21f), CarPool)) return false;
-        bool first = true;
+        if (visible >= VisibleCars * Crowd * TrafficDensity || ActiveCars >= CarPool * Crowd * TrafficDensity || Crowds(_cars.Count(c => c.Car.Active && Flat(c.Car.Position - _eye) < Maximum * Maximum * 1.21f), CarPool)) return false;
+        bool first = true, checkedParking = false;
         foreach (var ride in _cars)
         {
             var (car, view) = ride;
             if (car.Active || ride.Claimed || _usage[car.Model] <= 0f) continue;
-            if (car.Model == 1 && Park(ride)) return first;
+            if (car.Model == 1 && !checkedParking)
+            {
+                if (Park(ride)) return first;
+                checkedParking = true;
+            }
             if (_near.Length == 0 || ParkingDensity >= 1f) continue;
             if (FindSpawn() is { } place)
             {
@@ -372,20 +420,26 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         float half = from.Dot(way), root = half * half - from.LengthSquared() + maximum;
         if (root < 0f) return null;
         root = MathF.Sqrt(root);
-        foreach (float t in new[] { -half - root, -half + root })
-            if (t > 10f && t < length - 10f) return a + along * t;
-        return null;
+        float t = -half - root;
+        if (t > 10f && t < length - 10f) return a + along * t;
+        t = -half + root;
+        return t > 10f && t < length - 10f ? a + along * t : null;
     }
 
     private void SpawnWalkers()
     {
-        int limit = 0;
-        foreach (var walker in _walkers) if (!walker.Active) limit++;
-        limit -= WalkerPool - (int)MathF.Round(WalkerPool * PedestrianDensity);
-        if (limit <= 0 || Crowds(_walkers.Count(w => w.Active && Flat(w.Position - _eye) < 3025f * Reach * Reach), WalkerPool)) return;
+        int limit = 0, close = 0;
+        foreach (var walker in _walkers)
+            if (!walker.Active) ++limit;
+            else if (Flat(walker.Position - _eye) < 3025f * Reach * Reach) ++close;
+        limit -= WalkerPool - (int)MathF.Round(WalkerPool * Crowd * PedestrianDensity);
+        if (limit <= 0 || Crowds(close, WalkerPool)) return;
         float near = 25f, far = 50f * Reach, sight = 35f * Reach;
         int budget = 2;
-        var lanes = _graph!.Near(_eye, far, LaneKind.Pedestrian).ToArray();
+        var found = _graph!.Near(_eye, far, LaneKind.Pedestrian, _footpaths);
+        if (_sidewalks.Length < found.Count) _sidewalks = new Lane[Math.Max(found.Count, _sidewalks.Length * 2)];
+        found.CopyTo(_sidewalks);
+        var lanes = _sidewalks.AsSpan(0, found.Count);
         _random.Shuffle(lanes);
         foreach (var lane in lanes)
         {
@@ -403,7 +457,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
                 bool reverse = _random.Next(2) == 0;
                 for (int n = 0; n < (pair ? 2 : 1); ++n)
                 {
-                    var walker = _walkers.First(w => !w.Active);
+                    var walker = _walkers.Find(w => !w.Active)!;
                     float shift = pair ? n - 0.5f : side;
                     var along = (b - a).Normalized();
                     var spot = point + new Vector3(along.Z, 0f, -along.X) * shift;
@@ -469,15 +523,15 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
 
     internal List<(string Surface, Vector3 At)> Swept { get; } = [];
 
-    internal void Flash(Impacts? impacts, uint when, Vector3 at)
+    internal void Flash(Impacts? impacts, uint when, Vector3 at, int tag = 0)
     {
         if (impacts != null) Tell(News.Flash, to =>
         {
-            to.Write((ushort)(impacts == _city.ActiveHero?.Impacts ? 0 : _people.Find(p => p.Body.Moves.Impacts == impacts)?.Body.Tag ?? 0));
+            to.Write((ushort)tag);
             to.Write(when);
             to.Point(at);
         });
-        if (impacts != null && _city.ActiveHero is { Volts: { } volts } hero && impacts == hero.Impacts) volts.Show(hero, when, at);
+        if (impacts != null && _city.ActiveHero is { } hero && impacts == hero.Impacts) hero.Shows(when, at);
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

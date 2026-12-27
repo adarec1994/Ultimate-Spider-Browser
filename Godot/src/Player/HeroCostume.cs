@@ -37,6 +37,11 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "MILES_MORALES", "") { Figure = "res://characters/miles_morales/miles_morales.res", Title = "MILES MORALES" }
     ];
 
+    internal static readonly HeroCostume[] Agent =
+    [
+        new(0, "AGENT_VENOM", "") { Figure = "res://characters/agent_venom/agent_venom.res", Title = "AGENT VENOM" }
+    ];
+
     internal string Figure { get; init; } = "";
     internal string Title { get; init; } = "";
     internal Color Webs { get; init; } = Colors.White;

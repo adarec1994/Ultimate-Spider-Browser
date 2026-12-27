@@ -9,19 +9,25 @@ public partial class Venom
     private float _hunger = 1f, _hintPause, _complaintPause;
     private int _hints;
 
+    private protected virtual bool Starves => City is { VenomHungers: true, Story: null };
+    private protected virtual float Starving => 1f;
+    private protected virtual bool Sated => false;
+    private protected virtual string Pleads => "FEED ON PEOPLE!";
+
     private void HungerStep(float dt)
     {
-        if (City is not { VenomHungers: true, Story: null } || Down) return;
+        if (!Starves || Down) return;
+        var city = City!;
         _hintPause -= dt;
         _complaintPause -= dt;
         if ((_hunger -= dt) > 0f) return;
         float most = Health.Most;
-        if (!Feeding && _meal == null)
+        if (!Feeding && _meal == null && !Sated)
         {
-            if (Health.Points > Least * most) Health.Set(Health.Points - 1f);
+            if (Health.Points > Least * most) Health.Set(Health.Points - Starving);
             if (Health.Points < Pleading * most && _hintPause <= 0f)
             {
-                City.Hud?.Say(City.Hud.Words(FeedHint, "FEED ON PEOPLE!"), HintTime);
+                city.Hud?.Say(Pleads is "FEED ON PEOPLE!" ? city.Hud.Words(FeedHint, Pleads) : Pleads, HintTime);
                 _hintPause = 15f + 3f * _hints++;
             }
             if (Health.Points < Complaining * most && _complaintPause <= 0f)

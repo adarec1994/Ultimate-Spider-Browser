@@ -19,7 +19,6 @@ public partial class CombatHud : Control
     private CityWorld _city = null!;
     private GameAssets _assets = null!;
     private SoundTable _sounds = null!;
-    private readonly AudioStreamPlayer _speaker = new() { Name = "Interface" };
     private readonly Dictionary<string, HudPanel?> _panels = [];
     private MenuFont? _body, _title;
     internal GameAssets Assets => _assets;
@@ -70,16 +69,15 @@ public partial class CombatHud : Control
         MouseFilter = MouseFilterEnum.Ignore;
         ProcessMode = ProcessModeEnum.Always;
         TextureFilter = TextureFilterEnum.Linear;
-        AddChild(_speaker);
         AddChild(_rustle);
         _sounds = new SoundTable(_assets, ["CITY_ARENA"]);
         MenuFont? Font(string name)
         {
-            var entry = _assets.Resources.FirstOrDefault(e => e.Type == 17 && e.Hash == GameAssets.Hash(name));
+            var entry = _assets.Find(17, GameAssets.Hash(name));
             return entry == null || _assets.ResolveTexture(entry, name) == null ? null : new MenuFont(_assets, entry, name);
         }
         (_body, _title, Digits) = (Font("I_UPUPANDAWAY"), Font("DAMNNOISYKIDS"), Font("BADABOOM"));
-        _strings = _assets.Resources.FirstOrDefault(e => e.Type == 48 && e.Hash == GameAssets.Hash("GLOBALTEXT_ENGLISH_PS2"))?.ReadBytes(1 << 20) ?? [];
+        _strings = _assets.Find(48, GameAssets.Hash("GLOBALTEXT_ENGLISH_PS2"))?.ReadBytes(1 << 20) ?? [];
         ReadAnew();
         if (_assets.TryGet("game://packs/back_panel.dat", out var frame))
         {
@@ -138,8 +136,13 @@ public partial class CombatHud : Control
     internal void Play(string sound)
     {
         if (_sounds.Sample(GameAssets.Hash(sound)) is not { Wave: { } wave } clip) return;
-        (_speaker.Stream, _speaker.VolumeLinear, _speaker.PitchScale, _speaker.Bus) = (wave, _city.EffectsGain * clip.Tone.Volume, clip.Tone.Pitch, Story.Mixer.For(clip.Tone.Kind));
-        _speaker.Play();
+        var voice = new AudioStreamPlayer
+        {
+            Stream = wave, VolumeLinear = _city.EffectsGain * clip.Tone.Volume, PitchScale = clip.Tone.Pitch, Bus = Story.Mixer.For(clip.Tone.Kind)
+        };
+        voice.Finished += voice.QueueFree;
+        AddChild(voice);
+        voice.Play();
     }
 
     internal Story.Speaker? Play(string sound, Vector3 at, float pitch = 1f)
@@ -160,7 +163,7 @@ public partial class CombatHud : Control
             _gaugeOn = false;
             return;
         }
-        bool venom = hero is Venom, sable = hero is Sable, peter = !venom && !sable && level == 5;
+        bool venom = hero.Huge, sable = hero is Sable, peter = !venom && !sable && level == 5;
         var role = Player.HeroRole.Of(hero);
         var gauge = peter && !role.Guest ? Panel("hg_hero_peter") : GaugeOf(role, level);
         if (gauge != _gauge) _open = 0f;
@@ -323,6 +326,11 @@ public partial class CombatHud : Control
     public override void _Input(InputEvent input)
     {
         if (ChatBox.Writes) return;
+        if (_growing)
+        {
+            Picks(input);
+            return;
+        }
         var raw = input;
         input = Binds.Keys(input);
         if (!_boxOn || Covered || GetTree().Paused && !_held) return;
@@ -421,6 +429,7 @@ public partial class CombatHud : Control
         if (Covered || GetTree().Paused && !_held) return;
         Point();
         float dt = (float)delta;
+        bool grows = Tends(dt) | Peers(dt);
         for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f) _ticks++;
         _open = Math.Clamp(_open + (_gaugeOn ? dt : -dt), 0f, _gauge?.Length(0) ?? 0f);
         KeepFellows(dt);
@@ -431,7 +440,7 @@ public partial class CombatHud : Control
         Wind(dt, _boxOn);
         _dark = Math.Clamp(_dark + _darkRate * dt, 0f, 1f);
         if (_page != null && (_gun += dt) >= _page.Length) _page = null;
-        bool busy = Crowns(dt) || Falls || _open > 0f || _fellows.Count > 0 || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
+        bool busy = Wheels(dt) | Crowns(dt) | grows || Falls || _open > 0f || _fellows.Count > 0 || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
         if (busy || _drew) QueueRedraw();
         _drew = busy;
     }
@@ -455,7 +464,11 @@ public partial class CombatHud : Control
             if (_city.Map is not { Up: true }) DrawSign(page, _fellows[i].Ally);
         }
         if (Falls && !quiet) DrawAid(page);
-        if (_hint > 0f && !quiet) DrawHint(page);
+        if (_hint > 0f && !quiet && _growth <= 0f) DrawHint(page);
+        if (_growth <= 0f && !quiet) DrawSights(page);
+        if (_open > 0f && !quiet && _growth <= 0f) DrawEvo(page);
+        DrawWheel(page);
+        DrawGrowth(page);
         DrawSetTransformMatrix(Transform2D.Identity);
         if (_dark > 0f) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0f, 0f, 0f, _dark));
         if (_boxOn) DrawBox(page);

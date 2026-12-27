@@ -63,7 +63,7 @@ internal sealed class CityPatches
         foreach (var strips in list)
         {
             var source = strips.Model == "" ? region : world.Model(district, strips.Model);
-            if (source?.WorldMaterial(strips.Material) is not { } material) continue;
+            if (source?.WorldMaterial(strips.Material) is not { } material || material.Hidden) continue;
             var normals = new Vector3[strips.Points.Length];
             for (int i = 0; i < strips.Triangles.Count; i += 3)
             {
@@ -74,8 +74,12 @@ internal sealed class CityPatches
                 normals[c] += normal;
             }
             for (int i = 0; i < normals.Length; ++i) normals[i] = normals[i].Normalized();
-            batch.Begin(strips.Layer, strips.Center, default, region.Shaders, Transform3D.Identity);
-            batch.Append(material, strips.Points, normals, strips.Uv, strips.Colors, strips.Triangles);
+            float radius = 0f;
+            if (strips.Layer == 1)
+                foreach (int part in region.WorldParts)
+                    if (region.Ball(part) is var ball && MathF.Abs(ball.Middle.X - strips.Center.X) < 0.1f && MathF.Abs(ball.Middle.Z - strips.Center.Z) < 0.1f) radius = MathF.Max(radius, ball.Radius);
+            batch.Begin(strips.Layer, strips.Center, radius, default, region.Shaders, Transform3D.Identity);
+            batch.Append(material, strips.Points, normals, strips.Uv, strips.Colors, strips.Triangles, solid: material.Solid);
         }
     }
 }

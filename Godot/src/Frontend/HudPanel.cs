@@ -32,7 +32,7 @@ internal sealed partial class HudPanel
     public static HudPanel? Load(GameAssets assets, string name)
     {
         uint hash = GameAssets.Hash(name);
-        if (assets.Resources.FirstOrDefault(e => e.Type == 18 && e.Hash == hash) is not { } entry) return null;
+        if (assets.Find(18, hash) is not { } entry) return null;
         try { return new HudPanel(assets, entry); }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {

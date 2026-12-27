@@ -14,7 +14,7 @@ public partial class CityWorld
 
     public enum RainMode { FollowSky, On, Off }
     private CityRain? _rain;
-    private bool IsRaining => Rain == RainMode.On || (Rain == RainMode.FollowSky && Sky == SkyType.Rainy);
+    private bool IsRaining => (Rain == RainMode.On || (Rain == RainMode.FollowSky && Sky == SkyType.Rainy && (DynamicSky || Engine.IsEditorHint()))) && Tale is not { Raining: true };
 
     public override void _PhysicsProcess(double delta)
     {
@@ -49,6 +49,7 @@ public partial class CityWorld
 
     internal void LookDown(bool on)
     {
+        _fromAbove = on;
         _cityAssets?.Materials.Clear(on);
         _sea?.SetShaderParameter("clear_air", on ? 1f : 0f);
     }

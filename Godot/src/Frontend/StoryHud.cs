@@ -104,7 +104,7 @@ public partial class StoryHud : Control
     internal void ShowRace(bool on)
     {
         if (on && _race.Panel == null) _race.Panel = Panel("race_meter");
-        Switch(_race, on, "CHASE_METER_OPEN", "CHASE_METER_CLOSE");
+        Switch(_race, on, "FE_RACE_METER_OPEN", "FE_RACE_METER_CLOSE");
         if (on) (_heroAt, _bossAt) = (0f, 0f);
         if (on) _racing.Clear();
     }
@@ -121,7 +121,7 @@ public partial class StoryHud : Control
             _venomChases = who == 1;
             _chase.Time = 0f;
         }
-        Switch(_chase, on, "CHASE_METER_OPEN", "CHASE_METER_CLOSE");
+        Switch(_chase, on, "FE_CHASE_METER_OPEN", "FE_CHASE_METER_CLOSE");
     }
 
     internal void SetChase(float at) => _chaseAt = Math.Clamp(at, 0f, 1f);

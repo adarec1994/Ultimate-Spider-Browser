@@ -113,7 +113,7 @@ internal sealed class SceneStage
     private AudioStreamPlayer? _speaker;
     private int _shot = -1, _block;
     private float _time, _played;
-    private bool _ready, _stood, _paints;
+    private bool _ready, _stood, _paints, _fenceless;
     private Transform3D _around = Transform3D.Identity;
 
     public IReadOnlyList<StoryEntity?> Given { get; set; } = [];
@@ -308,7 +308,7 @@ internal sealed class SceneStage
         if (Over) return;
         if (!Started)
         {
-            Started = true;
+            (Started, _fenceless) = (true, _story.Fenceless);
             if (_file.StopsWorld) (_stood, _story.Stopped) = (_story.Stopped, true);
             if (_file.HidesMarks) _story.PointsTheWay(false);
             if (_file.Around != "" && Living(_file.Around) is { } middle) _around = middle.Pose;
@@ -371,6 +371,7 @@ internal sealed class SceneStage
     private void Dress()
     {
         if (Shot.Hour >= 0) _story.TimeOfDay(Shot.Hour);
+        if (Shot.Black || Shot.HoldsHero) _story.Fenceless = true;
         _story.City.Life?.Still(this, !Shot.Traffic, !Shot.People);
         var names = new HashSet<string>(Reel?.Blocks.SelectMany(b => b.Tracks).Where(Bodied).Select(t => t.Name) ?? [], StringComparer.OrdinalIgnoreCase);
         foreach (var role in _roles.Values)
@@ -419,9 +420,9 @@ internal sealed class SceneStage
     private void Mark(Node node, int group)
     {
         uint layer = group < 0 ? ScenePage.World : ScenePage.Layer(group);
-        if (node is VisualInstance3D seen && seen.Layers != layer)
+        if (node is VisualInstance3D seen && (seen.Layers & ~Models.PaintedLight.Casts) != layer)
         {
-            seen.Layers = layer;
+            seen.Layers = layer | seen.Layers & Models.PaintedLight.Casts;
             _grouped.Add(seen);
         }
         if (_paints && group >= 0 && node is MeshInstance3D { MaterialOverlay: null } drawn && Person(drawn)) drawn.MaterialOverlay = _page!.Figures.Of(group);
@@ -562,7 +563,8 @@ internal sealed class SceneStage
         foreach (var node in _grouped)
             if (GodotObject.IsInstanceValid(node))
             {
-                ((VisualInstance3D)node).Layers = ScenePage.World;
+                var seen = (VisualInstance3D)node;
+                seen.Layers = ScenePage.World | seen.Layers & Models.PaintedLight.Casts;
                 if (node is MeshInstance3D drawn) drawn.MaterialOverlay = null;
             }
         _story.City.Life?.Resume(this);
@@ -578,6 +580,7 @@ internal sealed class SceneStage
             if (_file.Actors.FirstOrDefault(a => a.Name == GameAssets.Hash(name)) is not { Stays: true } actor) _story.Leave(thing);
             else if (actor.End is var (at, facing) && thing.Valid) thing.Pose = new Transform3D(StoryEntity.Facing(facing), at);
         if (Started && _file.StopsWorld) _story.Stopped = _stood;
+        if (Started) _story.Fenceless = _fenceless;
         if (Started && _file.HidesMarks) _story.PointsTheWay(true);
         if (_ready) Free();
         if (dark) _story.Darken(true, 0f);

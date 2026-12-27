@@ -2,6 +2,7 @@ using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Online;
 using System;
+using System.Collections.Generic;
 
 namespace SpiderBrowser.Player;
 
@@ -32,9 +33,11 @@ public partial class SpiderMan
         Health.Set(pose.Points);
     }
 
+    private protected virtual IEnumerable<Attack> Arsenal => Repertoire;
+
     internal Attack? Find(uint name)
     {
-        foreach (var attack in Repertoire)
+        foreach (var attack in Arsenal)
             if (Models.GameAssets.Hash(attack.Name) == name) return attack;
         return null;
     }

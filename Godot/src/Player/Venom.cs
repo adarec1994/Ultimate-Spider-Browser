@@ -29,6 +29,7 @@ public partial class Venom : SpiderMan
         ActionTime = 0f;
     }
 
+    internal override bool Huge => true;
     protected override (float Back, float Down) Clinging => (0.5f, 1f);
 
     private protected override void Renew()

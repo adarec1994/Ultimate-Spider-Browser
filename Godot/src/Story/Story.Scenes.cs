@@ -192,6 +192,6 @@ public partial class Story
     {
         foreach (string name in Enumerable.Reverse(_packs))
             if (Pack(name)?.Children.FirstOrDefault(e => e.Type == type && e.Hash == hash) is { } entry) return entry;
-        return _assets.Resources.FirstOrDefault(e => e.Type == type && e.Hash == hash);
+        return _assets.Find(type, hash);
     }
 }

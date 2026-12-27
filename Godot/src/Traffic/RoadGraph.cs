@@ -257,9 +257,10 @@ internal sealed class RoadGraph
         }
     }
 
-    public HashSet<Lane> Near(Vector3 point, float radius, LaneKind kind)
+    public HashSet<Lane> Near(Vector3 point, float radius, LaneKind kind, HashSet<Lane>? reuse = null)
     {
-        var found = new HashSet<Lane>();
+        var found = reuse ?? new HashSet<Lane>();
+        found.Clear();
         Vector2I lo = CellAt(point.X - radius, point.Z - radius), hi = CellAt(point.X + radius, point.Z + radius);
         for (int x = lo.X; x <= hi.X; ++x)
             for (int z = lo.Y; z <= hi.Y; ++z)

@@ -49,22 +49,52 @@ internal static class MenuAudio
 
     internal static bool Stereo(int flags) => (flags & 0x30000) == 0x30000;
 
+    private static readonly (int Delta, int Next)[] Table = BuildTable();
+
+    private static (int, int)[] BuildTable()
+    {
+        var table = new (int, int)[Steps.Length * 16];
+        for (int i = 0; i < Steps.Length; ++i)
+        {
+            int step = Steps[i];
+            for (int code = 0; code < 8; ++code)
+            {
+                int next = 16 * Math.Clamp(i + IndexDelta[code], 0, Steps.Length - 1);
+                int delta = step >> 3;
+                if ((code & 4) != 0) delta += step;
+                if ((code & 2) != 0) delta += step >> 1;
+                if ((code & 1) != 0) delta += step >> 2;
+                table[16 * i + code] = (delta, next);
+                table[16 * i + 8 + code] = (-delta, next);
+            }
+        }
+        return table;
+    }
+
+    private struct Channel
+    {
+        private int _level, _offset;
+
+        public short Read(int code)
+        {
+            var (delta, next) = Table[_offset + code];
+            _offset = next;
+            _level = Math.Clamp(_level + delta, short.MinValue, short.MaxValue);
+            return (short)_level;
+        }
+    }
+
     internal static byte[] Decode(byte[] encoded, bool stereo)
     {
-        byte[] pcm = new byte[4 * encoded.Length];
-        int[] levels = [0, 0], indices = [0, 0];
-        for (int j = 0; j < encoded.Length * 2; ++j)
+        var pcm = GC.AllocateUninitializedArray<byte>(checked(4 * encoded.Length));
+        var left = new Channel();
+        var right = new Channel();
+        for (int i = 0; i < encoded.Length; ++i)
         {
-            int channel = stereo ? j & 1 : 0;
-            int code = (encoded[j >> 1] >> (4 * (j & 1))) & 15;
-            int step = Steps[indices[channel]];
-            indices[channel] = Math.Clamp(indices[channel] + IndexDelta[code & 7], 0, 88);
-            int delta = step >> 3;
-            if ((code & 4) != 0) delta += step;
-            if ((code & 2) != 0) delta += step >> 1;
-            if ((code & 1) != 0) delta += step >> 2;
-            levels[channel] = Math.Clamp(levels[channel] + ((code & 8) == 0 ? delta : -delta), -32768, 32767);
-            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(2 * j), (short)levels[channel]);
+            int pair = encoded[i];
+            var frame = pcm.AsSpan(4 * i, 4);
+            BinaryPrimitives.WriteInt16LittleEndian(frame, left.Read(pair & 15));
+            BinaryPrimitives.WriteInt16LittleEndian(frame[2..], stereo ? right.Read(pair >> 4) : left.Read(pair >> 4));
         }
         return pcm;
     }

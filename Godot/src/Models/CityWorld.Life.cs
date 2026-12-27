@@ -13,10 +13,10 @@ public partial class CityWorld
     internal float EffectsGain => _effectsGain;
     internal bool IsNight => Sky == SkyType.Night;
 
-    private void BuildLife(GameAssets assets, WorldIndex world, byte[][] scenes, SignalLamps lamps)
+    private void BuildLife(GameAssets assets, WorldIndex world, CityPreparation.Pending<CityLife.Streets>? streets, SignalLamps lamps)
     {
-        if (Engine.IsEditorHint() || !(Traffic || Pedestrians)) return;
-        Life = CityLife.Create(this, assets, world, scenes, lamps, Traffic, Pedestrians);
+        if (streets == null || !(Traffic || Pedestrians)) return;
+        Life = CityLife.Create(this, assets, world, streets, lamps, Traffic, Pedestrians);
         if (Life == null) return;
         AddChild(Life);
         if (Occlusion != null)

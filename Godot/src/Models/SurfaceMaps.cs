@@ -18,7 +18,15 @@ internal static class SurfaceMaps
         varying vec3 surface_flat;
 
         float brightness(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
-        float height_at(vec2 uv, float slice) { return brightness(texture(diffuse, uv).rgb); }
+        """ + "\n" + Slope;
+
+    internal const string Slope = """
+        vec2 slope_at(vec2 uv, float slice) {
+            vec2 pixel = 1.0 / vec2(textureSize(diffuse, 0));
+            vec2 dx = vec2(pixel.x, 0.0), dy = vec2(0.0, pixel.y);
+            return vec2(brightness(texture(diffuse, uv + dx).rgb) - brightness(texture(diffuse, uv - dx).rgb),
+                        brightness(texture(diffuse, uv + dy).rgb) - brightness(texture(diffuse, uv - dy).rgb));
+        }
         """;
 
     private const string Relief = """
@@ -32,10 +40,7 @@ internal static class SurfaceMaps
                     vec3 tangent = side_a * uv_a.x + side_b * uv_b.x, bitangent = side_a * uv_a.y + side_b * uv_b.y;
                     float size = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20));
                     float light = brightness(texel.rgb);
-                    vec2 pixel = 1.0 / vec2(textureSize(diffuse, 0));
-                    float slice = SURFACE_SLICE;
-                    vec2 slope = vec2(height_at(UV + vec2(pixel.x, 0.0), slice) - height_at(UV - vec2(pixel.x, 0.0), slice),
-                                      height_at(UV + vec2(0.0, pixel.y), slice) - height_at(UV - vec2(0.0, pixel.y), slice)) * 3.0 * (1.0 - glass);
+                    vec2 slope = slope_at(UV, SURFACE_SLICE) * 3.0 * (1.0 - glass);
                     surface = vec2(mix(mix(0.85, 0.45, light), 0.12, glass), near);
                     NORMAL = normalize(NORMAL - near * size * (tangent * slope.x + bitangent * slope.y));
                 }

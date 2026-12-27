@@ -15,6 +15,7 @@ public partial class CityWorld
     internal bool Hosts { get; set; }
     internal int Seat { get; set; }
     internal byte[] Taken { get; set; } = [];
+    internal bool Lent { get; set; }
     private readonly SortedDictionary<int, Ally> _allies = [];
     private readonly HashSet<int> _refused = [];
     internal IEnumerable<Ally> Allies => _allies.Values.Where(a => a.Alive);
@@ -27,7 +28,7 @@ public partial class CityWorld
     public string PartnerName => string.Join(" ", Allies.Select(a => $"{a.Role.Name}:{a.Suit.Pack}"));
     internal string OwnTitle { get; set; } = "";
 
-    private bool Open(HeroRole role) => Visiting ? role.Guest && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Guest);
+    private bool Open(HeroRole role) => Visiting ? role == HeroRole.Agent ? Lent : role.Joins && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Joins);
 
     internal bool BeVisitor(HeroRole role)
     {
@@ -49,7 +50,7 @@ public partial class CityWorld
         if (!Loaded || !_playing || _hero is not { Visible: true, Rig: not null } hero) return pose;
         var rig = hero.Rig;
         var stance = hero.Visual.GlobalTransform;
-        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining, (byte)Sky);
+        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining || Tale is { Raining: true }, (byte)Sky);
         (pose.Role, pose.Suit) = ((byte)Math.Max(0, Array.IndexOf(HeroRole.All, Role)), GameAssets.Hash(Worn(Role).Pack));
         (pose.Place, pose.Turn) = (stance.Origin, stance.Basis.GetRotationQuaternion());
         (pose.Posture, pose.Points, pose.Most, pose.Unhurt) = (hero.Does(), hero.HitPoints, hero.MostHitPoints, hero.Unhurt);

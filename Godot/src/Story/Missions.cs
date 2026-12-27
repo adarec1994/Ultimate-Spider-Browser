@@ -146,6 +146,7 @@ internal sealed class Missions
     private readonly MissionTable? _main;
     private readonly Dictionary<string, MissionTable?> _tables = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _near = [], _recent = [];
+    private readonly List<Mission> _candidates = [];
     private readonly HashSet<string> _broken = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _random = new();
     private int _turn, _clock, _seconds;
@@ -242,11 +243,13 @@ internal sealed class Missions
     private Mission? Choose()
     {
         if (!_story.Hero.Valid) return null;
-        List<Mission> best = [];
+        var best = _candidates;
+        best.Clear();
         int rank = int.MaxValue;
-        if (_main != null) Collect(_main, best, ref rank);
+        bool sable = _story.City.Role == Player.HeroRole.Sable;
+        if (_main != null) Collect(_main, best, sable, ref rank);
         if (_turn >= _near.Count) Survey();
-        if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, ref rank);
+        if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, sable, ref rank);
         if (best.Count == 0) return null;
         if (best.Count == 1) return best[0];
         for (int i = 0; i < 6; ++i)
@@ -267,12 +270,12 @@ internal sealed class Missions
         _near.AddRange(_story.DistrictsAround(_story.Hero.Place, Reach));
     }
 
-    private void Collect(MissionTable table, List<Mission> best, ref int rank)
+    private void Collect(MissionTable table, List<Mission> best, bool sable, ref int rank)
     {
         foreach (var entry in table.Entries)
         {
             if (entry.Priority > rank || _broken.Contains(entry.Script) || Only != null && !entry.Script.Equals(Only, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!Possible(entry) || Where(entry) is not { } place) continue;
+            if (sable && Beyond(entry.Script) || !Possible(entry) || Where(entry) is not { } place) continue;
             if (entry.Priority < rank)
             {
                 best.Clear();
@@ -285,14 +288,23 @@ internal sealed class Missions
     }
 
     private static readonly string[] Webbing = ["TRICK_RACE", "LM_STORM_RACES", "PN01_", "PN12_"];
-    private bool Beyond(string script) => _story.City.Role == Player.HeroRole.Sable && Array.Exists(Webbing, w => script.StartsWith(w, StringComparison.OrdinalIgnoreCase));
+    private static bool Beyond(string script)
+    {
+        foreach (string prefix in Webbing)
+            if (script.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
 
     private bool Possible(MissionEntry entry)
     {
-        if (Beyond(entry.Script)) return false;
         uint who = _story.HeroKind switch { 2 => 0x4000u, 3 => 0x10000u, _ => 0x8000u };
         if (!entry.Has(who) || entry.Has(0x800) && !entry.Has(Night ? 0x400u : 0x200u)) return false;
-        foreach (var condition in entry.Conditions)
+        return Met(entry.Conditions);
+    }
+
+    private bool Met(MissionCondition[] conditions)
+    {
+        foreach (var condition in conditions)
             if (!condition.Met(_story.Machine)) return false;
         return true;
     }
@@ -315,7 +327,7 @@ internal sealed class Missions
         float reach = 0f, seen = 0f;
         foreach (var place in entry.Places)
         {
-            if (!place.Conditions.All(c => c.Met(_story.Machine))) continue;
+            if (!Met(place.Conditions)) continue;
             float distance = 0f;
             if (!entry.Has(0x2000) && (place.Flags & 7) != 0)
             {
@@ -388,7 +400,7 @@ internal sealed class Missions
         if (module.Instances[type].LastOrDefault() is not { } target || target.Module.Mission is not Mission mission || mission.Name == "") return;
         uint hash = GameAssets.Hash(mission.Name);
         var entry = mission.Entry.Table.Pack.Children.FirstOrDefault(e => e.Type == 16 && e.Hash == hash)
-            ?? _story.Assets.Resources.FirstOrDefault(e => e.Type == 16 && e.Hash == hash);
+            ?? _story.Assets.Find(16, hash);
         if (entry == null) return;
         var data = entry.ReadBytes(1 << 20);
         int Int(int at) => BitConverter.ToInt32(data, at);

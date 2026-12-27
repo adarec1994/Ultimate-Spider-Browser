@@ -146,7 +146,7 @@ public partial class CityLife
             if (foes.Exists(f => fits(f.Body))) foes.RemoveAll(f => !fits(f.Body));
         }
         Only(body => !body.Down);
-        Only(body => Teams.Hostile(person.Fight.Team, body is Venom ? "VENOM" : "SPIDERMAN"));
+        Only(body => Teams.Hostile(person.Fight.Team, Villain(body) ? "VENOM" : "SPIDERMAN"));
         var nearest = foes.MinBy(f => person.Position.DistanceTo(f.Place));
         int now = foes.FindIndex(f => f.Side == person.Aside);
         return now >= 0 && person.Position.DistanceTo(nearest.Place) >= Keener * person.Position.DistanceTo(foes[now].Place) ? person.Aside : nearest.Side;

@@ -270,6 +270,7 @@ public partial class CityLife
                 break;
             }
             case News.Flash: ShowFlash(from, who); break;
+            case News.Deed: Lend(who, mate, from); break;
         }
     }
 
@@ -288,7 +289,7 @@ public partial class CityLife
         var ally = tag >= Faraway ? _city.AllyOf(tag - Faraway) : null;
         if (tag >= Faraway && ally is not { Shown: true }) return;
         var impacts = ally != null ? ally.Body.Impacts : _people.Find(p => p.Tag == tag)?.Body.Moves.Impacts;
-        if (ally?.Body is { Volts: { } volts } body) volts.Show(body, when, at);
+        ally?.Body.Shows(when, at);
         foreach (var flash in impacts?.Effects(_assets, when) ?? [])
         {
             AddChild(flash);

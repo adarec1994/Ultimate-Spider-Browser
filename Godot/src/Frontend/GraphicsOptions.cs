@@ -13,9 +13,12 @@ internal sealed class GraphicsOptions
     private const string Compatibility = "gl_compatibility", ForwardPlus = "forward_plus";
 
     private static readonly int[] Limits = [0, 30, 60, 120, 144, 240], Scales = [50, 75, 100, 125, 150, 200], Atlases = [0, 2048, 4096, 8192, 16384], Days = [0, 12, 24, 48, 96];
+    private const string Preset = "preset";
+    private const int Vanilla = 0, Modern = 1, Custom = 2;
     private static readonly Dictionary<string, (string[] Names, int Usual)> Settings = new()
     {
-        ["renderer"] = (["COMPATIBILITY", "FORWARD+"], 0),
+        [Preset] = (["VANILLA", "MODERN", "CUSTOM"], Vanilla),
+        ["renderer"] = (OS.HasFeature("windows") ? ["COMPATIBILITY", "FORWARD+ DX12", "FORWARD+ VULKAN"] : ["COMPATIBILITY", "FORWARD+"], 0),
         ["render_distance"] = (["1X (ORIGINAL)", "2X", "4X", "8X"], -1),
         ["model_culling"] = (["OFF", "ON"], 1),
         ["occlusion_culling"] = (["OFF", "ON"], 1),
@@ -28,6 +31,7 @@ internal sealed class GraphicsOptions
         ["reflections"] = (["OFF", "ON"], 1),
         ["pbr"] = (["OFF", "ON"], 0),
         ["shadows"] = (["OFF", "LOW", "MEDIUM", "HIGH", "ULTRA"], 2),
+        ["city_light"] = (["PAINTED (ORIGINAL)", "SUN"], 0),
         ["dynamic_sky"] = (["OFF", "ON"], 0),
         ["day_length"] = ([.. Days.Select(d => d == 0 ? "OFF" : $"{d} MINUTES")], 2),
         ["bloom"] = (["OFF", "ON"], 0),
@@ -37,7 +41,15 @@ internal sealed class GraphicsOptions
         ["frame_limit"] = ([.. Limits.Select(l => l == 0 ? "UNLIMITED" : $"{l}")], 0)
     };
 
-    private readonly Dictionary<string, int> _chosen = [];
+    private static readonly Dictionary<string, (int Vanilla, int Modern)> Looks = new()
+    {
+        ["render_distance"] = (0, 2), ["model_culling"] = (1, 1), ["occlusion_culling"] = (1, 1), ["distance_fading"] = (1, 1),
+        ["animation_culling"] = (1, 1), ["render_scale"] = (2, 2), ["anti_aliasing"] = (0, 2), ["msaa"] = (0, 2),
+        ["ambient_occlusion"] = (0, 2), ["reflections"] = (0, 1), ["pbr"] = (0, 1), ["dynamic_sky"] = (0, 1), ["day_length"] = (2, 2),
+        ["city_light"] = (0, 1), ["shadows"] = (2, 3), ["bloom"] = (0, 1), ["texture_filter"] = (0, 4)
+    };
+
+    private readonly Dictionary<string, int> _chosen = [], _own = [];
     private readonly Window _window;
     private readonly string _running = RenderingServer.GetCurrentRenderingMethod();
     private Viewport? _view;
@@ -46,7 +58,7 @@ internal sealed class GraphicsOptions
     internal int Music { get; private set; } = 8;
     internal int Effects { get; private set; } = 7;
 
-    internal GraphicsOptions(Window window)
+    internal GraphicsOptions(Window window, bool maximum = false)
     {
         _window = window;
         using var config = new ConfigFile();
@@ -55,14 +67,34 @@ internal sealed class GraphicsOptions
             _chosen[key] = Math.Clamp(config.GetValue(Section, key, usual).AsInt32(), usual < 0 ? -1 : 0, names.Length - 1);
         Music = Math.Clamp(config.GetValue("sound", "music", Music).AsInt32(), 0, 10);
         Effects = Math.Clamp(config.GetValue("sound", "effects", Effects).AsInt32(), 0, 10);
-        if (!FileAccess.FileExists(OverrideName)) _chosen["renderer"] = Advanced ? 1 : 0;
+        if (!FileAccess.FileExists(OverrideName)) _chosen["renderer"] = RunningRenderer;
+        foreach (string key in Looks.Keys) _own[key] = _chosen[key];
+        Dress();
+        if (maximum)
+        {
+            foreach (var (key, (names, _)) in Settings)
+                _chosen[key] = key switch
+                {
+                    "renderer" => RunningRenderer,
+                    "render_scale" => Array.IndexOf(Scales, 100),
+                    "hdr" => HdrThere ? 1 : 0,
+                    "vsync" or "frame_limit" => 0,
+                    _ => names.Length - 1
+                };
+        }
         Apply();
+    }
+
+    private void Dress()
+    {
+        foreach (var (key, look) in Looks) _chosen[key] = _chosen[Preset] switch { Vanilla => look.Vanilla, Modern => look.Modern, _ => _own[key] };
     }
 
     internal static bool Knows(string key) => Settings.ContainsKey(key);
     private bool Advanced => _running == ForwardPlus;
     private bool HdrThere => Advanced && DisplayServer.WindowIsHdrOutputSupported();
-    private bool RestartWaits => _chosen["renderer"] != (Advanced ? 1 : 0);
+    private int RunningRenderer => !Advanced ? 0 : OS.HasFeature("windows") && RenderingServer.GetCurrentRenderingDriverName() == "vulkan" ? 2 : 1;
+    private bool RestartWaits => _chosen["renderer"] != RunningRenderer;
     internal bool CanRestart => RestartWaits && !Engine.IsEmbeddedInEditor();
 
     private float? Distance => _chosen["render_distance"] is >= 0 and var step ? 1 << step : null;
@@ -94,7 +126,7 @@ internal sealed class GraphicsOptions
 
     internal bool Open(string key) => key switch
     {
-        "anti_aliasing" => Advanced, "hdr" => HdrThere, "day_length" => _chosen["dynamic_sky"] == 1, _ => true
+        "anti_aliasing" => Advanced, "hdr" => HdrThere, "day_length" => _chosen["dynamic_sky"] == 1, "city_light" => _chosen["dynamic_sky"] == 0, _ => true
     };
 
     internal string Hint(string key, bool playing) => key switch
@@ -103,6 +135,11 @@ internal sealed class GraphicsOptions
         "hdr" when !Advanced => "NEEDS THE FORWARD+ RENDERER",
         "hdr" when !HdrThere => "HDR IS OFF IN WINDOWS OR NOT SUPPORTED BY THIS SCREEN",
         "renderer" when RestartWaits => CanRestart && !playing ? "ENTER: RESTART NOW" : "CHANGES THE NEXT TIME THE GAME IS STARTED",
+        Preset when DistanceWaits => "RENDER DISTANCE CHANGES WHEN A GAME IS LOADED",
+        Preset => _chosen[Preset] switch
+        {
+            Vanilla => "THE LOOK OF THE ORIGINAL GAME", Modern => "MOVING SKY, BETTER LIGHT AND A LONGER VIEW", _ => "YOUR OWN SETTINGS"
+        },
         "render_distance" when ScaleWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "model_culling" when CullingWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "model_culling" => "SMALL THINGS ARE DRAWN AS FAR AS THE ORIGINAL SAYS",
@@ -111,8 +148,10 @@ internal sealed class GraphicsOptions
         "animation_culling" => "PEOPLE NOBODY SEES STAND STILL",
         "ambient_occlusion" or "bloom" when !Advanced => "SIMPLER IN COMPATIBILITY THAN IN FORWARD+",
         "dynamic_sky" => "MOVING CLOUDS, SUN AND SHADOWS",
+        "city_light" when !Open(key) => "THE DYNAMIC SKY BRINGS ITS OWN SUN",
+        "city_light" => "THE ORIGINAL'S OWN LIGHT, OR A REAL SUN",
         "day_length" when !Open(key) => "NEEDS DYNAMIC SKY & SHADOWS",
-        "day_length" => "HOW LONG A DAY TAKES. MISSIONS KEEP THEIR OWN TIME AND WEATHER",
+        "day_length" => "MISSIONS KEEP THEIR OWN TIME AND WEATHER",
         "reflections" => "SCREEN SPACE REFLECTIONS ON THE WATER",
         "pbr" => "SURFACE DETAIL AND SHINE FOR THE CITY",
         _ => "LEFT / RIGHT TO ADJUST"
@@ -123,7 +162,14 @@ internal sealed class GraphicsOptions
         if (!Open(key)) return false;
         int count = Settings[key].Names.Length;
         _chosen[key] = Mathf.PosMod((key == "render_distance" ? DistanceStep : _chosen[key]) + by, count);
-        Keep(Section, key, _chosen[key]);
+        if (key == Preset) Dress();
+        if (Looks.ContainsKey(key))
+        {
+            foreach (string look in Looks.Keys) _own[look] = _chosen[look];
+            _chosen[Preset] = Custom;
+            Keep(Section, [.. _own.Select(o => (o.Key, o.Value)), (Preset, Custom)]);
+        }
+        else Keep(Section, (key, _chosen[key]));
         if (key == "renderer") KeepRenderer();
         Apply();
         return true;
@@ -133,15 +179,14 @@ internal sealed class GraphicsOptions
     {
         if (music == Music && effects == Effects) return;
         (Music, Effects) = (music, effects);
-        Keep("sound", "music", music);
-        Keep("sound", "effects", effects);
+        Keep("sound", ("music", music), ("effects", effects));
     }
 
-    private static void Keep(string section, string key, int value)
+    private static void Keep(string section, params (string Key, int Value)[] values)
     {
         using var config = new ConfigFile();
         config.Load(FileName);
-        config.SetValue(section, key, value);
+        foreach (var (key, value) in values) config.SetValue(section, key, value);
         if (config.Save(FileName) != Error.Ok) GD.PushWarning("Could not save the options.");
     }
 
@@ -153,7 +198,9 @@ internal sealed class GraphicsOptions
             GD.PushWarning("Could not save the renderer.");
             return;
         }
-        file.StoreString($"config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"{(_chosen["renderer"] == 1 ? ForwardPlus : Compatibility)}\"\nrendering_device/driver.windows=\"d3d12\"\n");
+        var renderer = _chosen["renderer"];
+        string driver = renderer == 2 ? "vulkan" : "d3d12";
+        file.StoreString($"config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"{(renderer == 0 ? Compatibility : ForwardPlus)}\"\nrendering_device/driver.windows=\"{driver}\"\n");
     }
 
     internal static void Restart(SceneTree tree)
@@ -204,6 +251,7 @@ internal sealed class GraphicsOptions
         (_city.OcclusionCulling, _city.AnimationCulling) = (_chosen["occlusion_culling"] == 1, _chosen["animation_culling"] == 1);
         _city.ScreenReflections = _chosen["reflections"] == 1;
         _city.DynamicSky = _chosen["dynamic_sky"] == 1;
+        _city.PaintedCity = _chosen["city_light"] == 0;
         _city.DayLength = Days[_chosen["day_length"]];
         Surround(_city, shade > 0, _chosen["bloom"] == 1, hdr);
     }

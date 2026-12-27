@@ -29,7 +29,7 @@ public partial class MainMenu
     ];
     private static readonly string[] Suits = ["arachno_man", "peter_parker_viewer", "peter_hooded_viewer", "ultimate_spiderman_vwr", "usm_blacksuit", "usm_wrestling"];
     private static readonly string[] Wardrobe = ["arachno_man_costume", "peter_parker_costume", "peter_hooded_costume", "ultimate_spiderman", "usm_blacksuit_costume", "usm_wrestling_costume"];
-    private const float Spin = 0.471239f;
+    private const float Spin = 0.471239f, Upright = 0.75f, Squarest = 1.333f;
     private static readonly Rect2 Stage = new(148, 80, 470, 340), Window = new(178, 125, 410, 270);
 
     private readonly Dictionary<string, HudPanel?> _halls = [];
@@ -38,6 +38,8 @@ public partial class MainMenu
     private bool _fromGame;
     private Texture2D? _shown;
     private Node3D? _figure;
+    private TextureRect? _glass;
+    private float _orbit, _away;
 
     private HudPanel? HallPanel(string name)
     {
@@ -85,6 +87,7 @@ public partial class MainMenu
             case Screen.Unlockables:
                 Sound("FE_MM_ACCEPT");
                 _hall = _selection;
+                _orbit = 0f;
                 Enter(Screen.Gallery);
                 Exhibit();
                 return true;
@@ -139,7 +142,7 @@ public partial class MainMenu
     private bool AdjustGallery(int by)
     {
         if (_screen == Screen.Art) Leaf(by);
-        else if (_screen == Screen.Gallery) _turntable?.RotateY(by * Mathf.Pi / 6f);
+        else if (_screen == Screen.Gallery) Orbit(by * Mathf.Pi / 6f);
         else return false;
         return true;
     }
@@ -159,12 +162,13 @@ public partial class MainMenu
     private void Exhibit()
     {
         _shown = null;
+        Tale?.PutAway();
         _figure?.QueueFree();
         _figure = null;
         if (!Open(_selection)) return;
         switch (Halls[_hall].Title)
         {
-            case 310: Pose(Figures[_selection]); break;
+            case 310: Pose(Figures[_selection], _selection switch { 3 => 2f, 38 => 3f, _ => null }, _selection is 3 or 10 or 17); break;
             case 313: Pose(Suits[_selection]); break;
             default:
                 string icon = Path.GetFileNameWithoutExtension(HallPanel(Halls[_hall].Panel)?.Picture(string.Format(Halls[_hall].Icon, _selection + 1))?.ResourceName ?? "");
@@ -173,7 +177,7 @@ public partial class MainMenu
         }
     }
 
-    private void Pose(string name)
+    private void Pose(string name, float? away = null, bool lives = false)
     {
         Node3D? figure;
         try { figure = PersonModel.Figure(_panel.Assets, "CH_VWR_" + name.ToUpperInvariant()); }
@@ -185,27 +189,43 @@ public partial class MainMenu
         if (figure == null) return;
         if (_preview == null)
         {
+            float wide = Stage.Size.X / Stage.Size.Y;
             _preview = new SubViewport
             {
-                Name = "Figures", Size = (Vector2I)(Stage.Size * 2f), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+                Name = "Figures", Size = (Vector2I)(Stage.Size * MathF.Max(1f, Zoom)), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
                 ProcessMode = ProcessModeEnum.Always, HandleInputLocally = true, Msaa3D = Viewport.Msaa.Msaa4X
             };
             AddChild(_preview);
             _turntable = new Node3D { Name = "Model" };
             _preview.AddChild(_turntable);
-            _preview.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Position = new Vector3(0, 0, 8), Current = true });
+            _preview.AddChild(new Camera3D
+            {
+                KeepAspect = Camera3D.KeepAspectEnum.Width, Fov = wide < Squarest ? Mathf.RadToDeg(2f * MathF.Atan(wide * Upright)) : 90f, Near = 0.05f, Far = 50f, Current = true
+            });
+            AddChild(_glass = new TextureRect
+            {
+                Name = "Glass", Texture = _preview.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore,
+                Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.PremultAlpha }
+            });
         }
-        float tall = figure.GetMeta("tall", 2f).AsSingle(), middle = figure.GetMeta("middle", 0f).AsSingle();
-        figure.Position = Vector3.Down * middle;
-        _turntable!.Rotation = new Vector3(0, Mathf.Pi - 0.25f, 0);
-        _turntable.AddChild(_figure = figure);
-        var camera = _preview.GetChild<Camera3D>(1);
-        camera.Size = tall * Stage.Size.Y / (Window.Size.Y * 0.94f);
-        camera.Position = new Vector3(0, camera.Size * (Window.GetCenter().Y - Stage.GetCenter().Y) / Stage.Size.Y, 8);
+        _away = away ?? figure.GetMeta("reach", 1.4f).AsSingle() + 0.3f;
+        _turntable!.AddChild(_figure = figure);
+        if (lives) Tale?.Exhibit(figure.GetChild<Node3D>(0), "CH_VWR_" + name.ToUpperInvariant(), name);
+        Orbit(0f);
+    }
+
+    private void Orbit(float by)
+    {
+        if (_figure == null || _preview?.GetChild<Camera3D>(1) is not { } eye) return;
+        _orbit = Mathf.PosMod(_orbit + by, Mathf.Tau);
+        eye.LookAtFromPosition(new Vector3(MathF.Cos(_orbit), 0f, -MathF.Sin(_orbit)) * _away, Vector3.Zero);
     }
 
     private void CloseStage()
     {
+        Tale?.PutAway();
+        _glass?.QueueFree();
+        _glass = null;
         _figure = null;
         _shown = null;
         CloseCostumes();
@@ -213,7 +233,12 @@ public partial class MainMenu
 
     private void TurnFigure(float dt)
     {
-        if (_screen == Screen.Characters || _screen == Screen.Gallery && _figure != null) _turntable?.RotateY(Spin * dt);
+        if (_screen == Screen.Characters) _turntable?.RotateY(Spin * dt);
+        else if (_screen == Screen.Gallery)
+        {
+            Orbit(Spin * dt);
+            Tale?.Enliven(dt);
+        }
     }
 
     private int GalleryHit(Vector2 point)
@@ -249,10 +274,11 @@ public partial class MainMenu
         }
     }
 
-    private void Title(string name, float scale = 1f)
+    private void Title(string name, float top = 32f, float scale = 1f, float step = 36f, string also = "")
     {
-        if (name != "") Print(name, new Vector2(228, 32), scale, Plain, true, -1, -1, 362f, 36f * scale);
-        Print(SpiderBrowser.Player.Binds.Hint(_panel.Local("ESC", "ESC")) + "  " + _panel.Text(8), new Vector2(320, 430), 0.8f, Plain);
+        if (name != "") Print(name, new Vector2(228, top), scale, Plain, true, -1, -1, 362f, step);
+        if (also != "") Print(SpiderBrowser.Player.Binds.Hint(also), new Vector2(230, 430), 0.8f, Plain);
+        Print(SpiderBrowser.Player.Binds.Hint(_panel.Local("ESC", "ESC")) + "  " + _panel.Text(8), new Vector2(also == "" ? 320 : 410, 430), 0.8f, Plain);
     }
 
     private void DrawGallery()
@@ -269,10 +295,10 @@ public partial class MainMenu
         if (covers) panel.Fill(this, "u_cov_main_cover", _shown ?? panel.Picture("u_cov_main_cover"));
         else if (!open) panel.Fill(this, window, Picture("u_i_full_blank" + blank));
         else if (_shown != null) panel.Fill(this, window, _shown);
-        else if (_figure != null) DrawTextureRect(_preview!.GetTexture(), Stage, false);
-        Title(covers ? "" : _choices[_selection], hall.Title == 314 ? 0.7f : 1f);
+        if (_glass != null) (_glass.Visible, _glass.Position, _glass.Size) = (open && _figure != null, Origin + Stage.Position * Zoom, Stage.Size * Zoom);
+        var (top, scale, step) = hall.Title switch { 312 => (26f, 0.95f, 37f), 314 => (38f, 0.7f, 22f), _ => (32f, 1f, 36f) };
+        Title(covers ? "" : _choices[_selection], top, scale, step, hall.Title == 313 && open ? "ENTER  WEAR" : "");
         Print(_panel.Text(hall.Title), new Vector2(590, 407), 1f, Plain, true, 1, 1, 470f, 28f);
-        if (hall.Title == 313 && open) Print(SpiderBrowser.Player.Binds.Hint("ENTER  WEAR"), new Vector2(383, 380), 0.8f, Lit);
     }
 
     private void DrawArt()

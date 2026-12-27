@@ -43,7 +43,7 @@ public partial class SpiderMan
         }
     }
 
-    private bool Clings => !Deaf && Allows("crawl") && (Held(Key.F, Key.Shift) || Binds.Down(JoyButton.B));
+    private protected virtual bool Clings => !Deaf && Allows("crawl") && (Held(Key.F, Key.Shift) || Binds.Down(JoyButton.B));
 
     internal bool Holds(Vector3 point, Vector3 normal) => Ray(point + normal * 0.1f, point - normal * 0.1f, BoxWorld.Smooth) == null;
 
@@ -125,14 +125,14 @@ public partial class SpiderMan
         if (corner.Kind == Bend.Foot) Sounds?.Foley("ATTACH_TO_WALL", SurfaceAlong(-corner.Normal), 1f);
     }
 
-    private WallCorner? Ahead(out Vector3 ahead)
+    private protected WallCorner? Ahead(out Vector3 ahead)
     {
         ahead = Facing.Slide(Up).Normalized();
         if (ahead.IsZeroApprox()) return null;
         return WallCorner.Foot(this, GlobalPosition, ahead) ?? WallCorner.Brink(this, GlobalPosition, Middle, ref ahead);
     }
 
-    private void Clasp(string state)
+    private protected void Clasp(string state)
     {
         if (Motion.Selected == state) Motion.Restart(state);
         (WallState, _clung, _seen, _since) = (state, Skips.GetValueOrDefault(state), 0f, 0f);
@@ -195,7 +195,10 @@ public partial class SpiderMan
                 return;
             }
             _washed &= _wallTime <= 1f;
-            if ((_washed || (_slack < Lingers || Ways.GetValueOrDefault(WallState) == Sprint) && _moved.LengthSquared() > 1e-6f) && Corner(ref at) is { } corner) Round(corner);
+            if ((_washed || (_slack < Lingers || Ways.GetValueOrDefault(WallState) == Sprint) && _moved.LengthSquared() > 1e-6f) && Corner(ref at) is { } corner)
+            {
+                if (!Flows(corner, ref at)) Round(corner);
+            }
             else Crawls(ref at, way, dt);
         }
         if (Wall != Vector3.Zero) Velocity = (at - Middle) / dt;
@@ -203,7 +206,11 @@ public partial class SpiderMan
 
     private void Crawls(ref Vector3 at, Vector3 way, float dt)
     {
-        for (int i = 0; i < 4 && Logic.Next(GameAssets.Hash(WallState), Crawling, Grips) is { } next && Motion.Has(next); ++i) Clasp(next);
+        if (Paces(way) is { } pace)
+        {
+            if (WallState != pace) Clasp(pace);
+        }
+        else for (int i = 0; i < 4 && Logic.Next(GameAssets.Hash(WallState), Crawling, Grips) is { } next && Motion.Has(next); ++i) Clasp(next);
         var wanted = way.Slide(Wall).Normalized();
         if (_stickSize >= Nudge && !wanted.IsZeroApprox())
         {
@@ -212,6 +219,29 @@ public partial class SpiderMan
             Facing = Turn(Facing, wanted, Wall, dt, gain, sprints ? 1f : TurnDeadzone);
         }
         Creeps(ref at, dt * (WallState == "Wall_Run" ? Mathf.Lerp(1f, 0.7f, MathF.Min(_wallTime / 2f, 1f)) : 1f), dt);
+    }
+
+    private protected virtual bool Flows(WallCorner corner, ref Vector3 at) => false;
+    private protected virtual string? Paces(Vector3 way) => null;
+
+    private protected void Bends(WallCorner corner, Vector3 ahead, ref Vector3 at)
+    {
+        (Wall, Facing) = (corner.Normal, Laid(ahead, corner.Normal));
+        at = corner.Point + Wall * WallPlant + Facing * 0.35f;
+        (_moved, _strayed, _slack) = (Facing * 0.01f, 0f, 0f);
+        _firm = Settle(ref at, Anyhow);
+    }
+
+    private protected void Scales(WallCorner corner, string state)
+    {
+        Release();
+        var at = Middle;
+        (_wallTime, ActionTime, _held) = (0f, 0f, WallPlant);
+        Clasp(state);
+        Bends(corner, Up, ref at);
+        GlobalPosition = at - RootOffset;
+        Velocity = _lag = _push = Vector3.Zero;
+        Sounds?.Foley("ATTACH_TO_WALL", SurfaceAlong(-corner.Normal), 1f);
     }
 
     private protected void Gathers(string state, float dt)
@@ -225,10 +255,12 @@ public partial class SpiderMan
         Velocity = (at - Middle) / dt;
     }
 
+    private protected virtual float WallPace(string state) => 1f;
+
     private void Creeps(ref Vector3 at, float played, float dt)
     {
         var from = at;
-        var step = Stride(WallState, _clung, _clung + played);
+        var step = Stride(WallState, _clung, _clung + played) * WallPace(WallState);
         _clung += played;
         _since += dt;
         at += Facing.Cross(Wall) * step.X + Wall * step.Y + Facing * step.Z;

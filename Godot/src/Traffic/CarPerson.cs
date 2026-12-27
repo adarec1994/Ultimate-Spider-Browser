@@ -30,6 +30,8 @@ internal sealed class Ride(TrafficCar car, CarView view)
     public bool Told;
     public bool Scripted;
     public Transform3D? Loose;
+    public Vector3? Spot;
+    public ulong Rang;
     public CityLife.Flight? Flight;
     public int Tag;
     public (string Pack, string Name)? Kind;
@@ -79,7 +81,7 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     public readonly System.Collections.Generic.HashSet<object> Spared = [];
     public readonly System.Collections.Generic.HashSet<object> Ignores = [];
     public readonly Godot.Collections.Array<Rid> Through = [];
-    public float Pace { get; set; } = 1f;
+    public float Pace { get => Body.Pace; set => Body.Pace = value; }
     public bool Overlooked { get; set; }
     public bool Marked { get; set; }
     public bool Hidden { get; set; }
@@ -120,6 +122,9 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
         return Fight.Suffer(Here(blow), blow.By?.Name ?? "");
     }
     public bool Edible => Active && !InsideCar && !Hidden && !Overlooked && (State is Step.Fighting or Step.OnFoot) && !Fight.Asleep && Fight is { Beaten: false, Tasty: true, Stance: not (Stance.Eaten or Stance.Cuffed) };
+    private const float Heaviest = 150f;
+    bool IPrey.Graspable => Active && !InsideCar && !Hidden && !Overlooked && (State is Step.Fighting or Step.OnFoot) && !Fight.Asleep && Fight.Health.Most <= Heaviest &&
+        Fight is { Beaten: false, Stance: not (Stance.Eaten or Stance.Cuffed) };
     bool IPrey.Fed => Fight.Stance == Stance.Eaten;
     Transform3D? IPrey.Held => Fight.Stance == Stance.Eaten && Fight.Led is { } led ? GameSpace.ToGodot(led) : null;
     bool IPrey.Swallowed { get => Fight.Swallowed; set => Fight.Swallowed = value; }
@@ -132,6 +137,12 @@ internal sealed class CarPerson(IPersonWorld world, PersonModel body) : IMark, I
     bool IPrey.Bite(float damage) => Fight.Drain(damage);
     void IPrey.Fling(Transform3D from) => Fight.Spit(GameSpace.ToGodot(from));
     void IPrey.Discard() => Fight.Waste();
+    void IPrey.Vanish()
+    {
+        Fight.Drain(Fight.Health.Points);
+        Hidden = true;
+        Fight.Waste();
+    }
     float IPrey.Spurns => Fight.Spurns;
     void IPrey.Burst(Transform3D from) => Fight.Burst(GameSpace.ToGodot(from));
 

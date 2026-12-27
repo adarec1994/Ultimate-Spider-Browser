@@ -62,7 +62,7 @@ internal sealed partial class FlightSounds : Node3D
         }
         var player = _loops[number]!;
         player.Gain = level * gain;
-        player.PitchScale = MathF.Max(0.05f, _pitch[number] * Mathf.Lerp(pitch.From, pitch.To, share));
+        player.Rate = _pitch[number] * Mathf.Lerp(pitch.From, pitch.To, share);
     }
 
     private bool Once(string group, float gain)

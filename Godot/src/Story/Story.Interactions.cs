@@ -218,7 +218,7 @@ public partial class Story
         uint model = GameAssets.Hash(body.HasMeta(GameAssets.ModelKey) ? body.GetMeta(GameAssets.ModelKey).AsString() : thing.File[(thing.File.LastIndexOfAny(['\\', '/']) + 1)..]);
         if (!_joints.TryGetValue(model, out var known)) _joints[model] = known = [];
         if (known.TryGetValue(clip, out var found)) return found;
-        if (_assets.Resources.FirstOrDefault(e => e.Type == 2 && e.Hash == model) is not { } bones) return known[clip] = null;
+        if (_assets.Find(2, model) is not { } bones) return known[clip] = null;
         byte[] rig = bones.ReadBytes(1 << 16), name = BitConverter.GetBytes(clip);
         foreach (string pack in Holders())
             foreach (var bank in Pack(pack)?.Children.Where(e => e.Type == 1) ?? [])
@@ -247,7 +247,7 @@ public partial class Story
         if (name.LastIndexOf('.') is var dot and > 0) name = name[..dot];
         uint hash = GameAssets.Hash(name);
         var home = (owner?.Mission as Mission is { } mission ? Pack("PK_" + mission.Script) : null) ?? Pack(Arena)!;
-        var entry = _assets.Find(Inside(home), 58, hash) ?? _assets.Resources.FirstOrDefault(e => e.Type == 58 && e.Hash == hash);
+        var entry = _assets.Find(Inside(home), 58, hash);
         if (entry == null)
         {
             if (_absent.Add(name)) GD.Print($"[Story] There is no {path}.");

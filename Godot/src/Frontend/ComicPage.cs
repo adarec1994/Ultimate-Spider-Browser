@@ -15,7 +15,7 @@ internal sealed class ComicPage
     private const float Step = 1f / 256f;
     private static readonly Color Border = Color.Color8(0x96, 0x96, 0x96);
 
-    private readonly record struct Pose(Vector2 At, Vector2 Size, float Angle, float Alpha, Rect2 Source, Rect2 Crop);
+    private readonly record struct Pose(Vector2 At, Vector2 Size, float Angle, float Alpha, Rect2 Lies, Rect2 Crop);
 
     private sealed record Panel(Texture2D Art, float Depth, float Border, Pose[] Poses);
 
@@ -71,7 +71,7 @@ internal sealed class ComicPage
         var (x, y, z) = (Lane(data, At(Base, 1), 3, 0, frames), Lane(data, At(Base, 1), 3, 1, frames), Lane(data, At(Base, 1), 3, 2, frames));
         var (w, h) = (Lane(data, At(Base, 2), 2, 0, frames), Lane(data, At(Base, 2), 2, 1, frames));
         var alpha = Lane(data, At(Base, 3), 1, 0, frames);
-        var source = Rect(data, At(Texture, 0), frames);
+        var lies = Rect(data, At(Texture, 0), frames);
         var fade = Lane(data, At(Texture, 2), 1, 0, frames);
         var shown = Runs(data, At(Texture, 3), frames);
         var crop = parts[Scissor] != 0 ? Rect(data, At(Scissor, 0), frames) : null;
@@ -79,7 +79,7 @@ internal sealed class ComicPage
         var poses = new Pose[frames];
         for (int i = 0; i < frames; ++i)
             poses[i] = new Pose(new Vector2(x[i], 480f - y[i]), new Vector2(w[i], h[i]), -angle,
-                (shown[i] & 1) != 0 ? alpha[i] * fade[i] : 0f, source[i], crop?[i] ?? new Rect2(0f, 0f, 1f, 1f));
+                (shown[i] & 1) != 0 ? alpha[i] * fade[i] : 0f, lies[i], crop?[i] ?? new Rect2(0f, 0f, 1f, 1f));
         _panels.Add(new Panel(art, z[0], border, poses));
     }
 
@@ -210,7 +210,7 @@ internal sealed class ComicPage
         {
             int i = Math.Clamp((int)(time * 30f), 0, panel.Poses.Length - 1);
             var pose = panel.Poses[i];
-            if (pose.Alpha <= 0f) continue;
+            if (pose.Alpha <= 0f || pose.Lies.Size.X == 0f || pose.Lies.Size.Y == 0f) continue;
             var size = pose.Size.Abs();
             var tint = new Color(1f, 1f, 1f, pose.Alpha);
             canvas.DrawSetTransformMatrix(frame * new Transform2D(pose.Angle, pose.At));
@@ -222,7 +222,7 @@ internal sealed class ComicPage
                 canvas.DrawRect(whole.Grow(1.5f), new Color(0f, 0f, 0f, pose.Alpha));
             }
             var cut = pose.Crop;
-            var source = new Rect2(pose.Source.Position + cut.Position * pose.Source.Size, cut.Size * pose.Source.Size);
+            var source = new Rect2((cut.Position - pose.Lies.Position) / pose.Lies.Size, cut.Size / pose.Lies.Size);
             var texture = panel.Art.GetSize();
             canvas.DrawTextureRectRegion(panel.Art, new Rect2(whole.Position + cut.Position * size, cut.Size * size),
                 new Rect2(source.Position * texture, source.Size * texture), tint);

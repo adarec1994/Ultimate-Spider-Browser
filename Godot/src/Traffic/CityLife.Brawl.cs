@@ -45,7 +45,7 @@ public partial class CityLife
         if (!_city.BuildCollision) return null;
         (_ray.From, _ray.To) = (GameSpace.ToGodot(from), GameSpace.ToGodot(to));
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        return hit.Count == 0 ? null : (GameSpace.ToGodot(hit["position"].AsVector3()), GameSpace.ToGodot(hit["normal"].AsVector3()));
+        return hit.Count == 0 ? null : (GameSpace.ToGodot(hit[Player.Hit.PositionKey].AsVector3()), GameSpace.ToGodot(hit[Player.Hit.NormalKey].AsVector3()));
     }
     Vector3[]? IBrawlWorld.Route(Vector3 from, Vector3 to) => _maps is { Count: > 0 } maps ? maps.Route(from, to) : [];
     bool IBrawlWorld.Straight(Vector3 from, Vector3 to) => _maps?.Straight(from, to) == true;
@@ -89,7 +89,7 @@ public partial class CityLife
     public int Brawling => _people.Count(p => p.Active && p.State == Step.Fighting && p.Fight.Standing);
 
     internal CarPerson? LastAttacker { get; private set; }
-    private string HeroTeam => (_aside != 0 ? Him is Venom : _city.IsVenom) ? "VENOM" : "SPIDERMAN";
+    private string HeroTeam => Villain(Him) ? "VENOM" : "SPIDERMAN";
     private Foe? HeroFoe => _hero is { } hero && Him is { Down: var down } player
         ? new Foe(hero, !down, GameSpace.ToGodot(player.Facing), GameSpace.ToGodot(player.Velocity), player.Wall != Vector3.Zero || player.Line == WebLine.Swing,
             player.Wall == Vector3.Zero && !player.Aboard && !player.Grounded, player.Stricken) { Played = true, Blow = player.CurrentAttack, Limp = player.Limp, Unhurt = player.Unhurt, Points = player.HitPoints, Stature = player.RootOffset.Y, Swings = player.Line == WebLine.Swing } : null;
@@ -172,7 +172,7 @@ public partial class CityLife
         (_ray.From, _ray.To) = (place + Near * Vector3.Up, place + Near * Vector3.Down);
         using var found = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (found.Count == 0) return;
-        var hit = new Player.Hit(found["position"].AsVector3(), found["normal"].AsVector3(), found["collider"].AsGodotObject(), found["face_index"].AsInt32(), found["shape"].AsInt32());
+        var hit = Player.Hit.FromRay(found);
         asked("terrain_fx_event", [GameSpace.ToGodot(hit.Position), new Stuff(hit.Surface())]);
     }
 
@@ -189,7 +189,7 @@ public partial class CityLife
     }
 
     private bool Foul(CarPerson person) => !person.Hidden && !person.Overlooked && (person.Scripted ? Teams.Hostile(HeroTeam, person.Fight.Team) && !Teams.Bystander(person.Fight.Team) :
-        person.Body.Role == Cast.Thug || _city.IsVenom && person.Body.Role == Cast.Cop);
+        person.Body.Role == Cast.Thug || person.Body.Role == Cast.Cop && HeroTeam == "VENOM");
 
     bool IBrawlWorld.Arrests(Brawler who)
     {
@@ -341,7 +341,7 @@ public partial class CityLife
             to.Write(surface);
             to.Small(loud);
         });
-        return sound is { } heard ? Emit(heard, at, loud) : null;
+        return sound is { } heard ? Emit(heard, at, loud, runs || group is "RICOCHET" or "EXPLODE" || group.StartsWith("bullet_hit") ? null : body) : null;
     }
 
     private SoundBank FightBank(PersonModel body, Arm? with)
@@ -353,9 +353,9 @@ public partial class CityLife
         return bank;
     }
 
-    private Speaker Emit((AudioStreamWav Wave, Tone Tone, float Pitch) sound, Vector3 at, float loud = 1f)
+    private Speaker Emit((AudioStreamWav Wave, Tone Tone, float Pitch) sound, Vector3 at, float loud = 1f, PersonModel? by = null)
     {
-        var speaker = new Speaker { Gain = _gain * loud, Once = true };
+        var speaker = new Speaker { Gain = _gain * loud, Once = true, On = by?.Root, Beat = by == null ? null : () => by.Pace };
         AddChild(speaker);
         speaker.GlobalPosition = GameSpace.ToGodot(at);
         speaker.Play(sound.Wave, sound.Tone, sound.Pitch);
@@ -449,7 +449,7 @@ public partial class CityLife
         {
             _aside = side;
             if (_hero is not { } hero || touched.Contains(Token) || !Teams.Hostile(who.Team, HeroTeam) || person.Spared.Contains(CarPerson.Hero) ||
-                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck is Venom ? Stout : Girth)) continue;
+                Him is not { Down: false, Aboard: false } struck || !Touches(hero, struck.Huge ? Stout : Girth)) continue;
             touched.Add(Token);
             if (prey == Token) who.Meets();
             landed |= Lands(person, attack, hero, null);
@@ -482,7 +482,7 @@ public partial class CityLife
             string surface = victim != null ? ((IMark)victim).Surface : Him?.Impacts?.Surface ?? "DEFAULT";
             FightSound(person.Body, "ATTACK_IMPACT", at, surface: surface, loud: Impacts.Loudness(sound.Arg(1)));
         }
-        Flash(person.Body.Moves.Impacts, Impacts.Lands, person.Body.Limb(person.Fight.Limb) ?? GameSpace.ToGodot(at));
+        Flash(person.Body.Moves.Impacts, Impacts.Lands, person.Body.Limb(person.Fight.Limb) ?? GameSpace.ToGodot(at), person.Body.Tag);
         return true;
     }
 

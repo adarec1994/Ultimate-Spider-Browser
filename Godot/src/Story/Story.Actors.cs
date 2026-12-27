@@ -94,7 +94,7 @@ public partial class Story
         if (name == "") return null;
         if (_ways.TryGetValue(name, out var known)) return known;
         uint hash = GameAssets.Hash(name);
-        try { known = _assets.Resources.FirstOrDefault(e => e.Type == 46 && e.Hash == hash) is { } entry ? new PathGraph(name, entry.ReadBytes(1 << 20), _assets.Mount.HashNames) : null; }
+        try { known = _assets.Find(46, hash) is { } entry ? new PathGraph(name, entry.ReadBytes(1 << 20), _assets.Mount.HashNames) : null; }
         catch (Exception e) when (e is System.IO.InvalidDataException or ArgumentException) { GD.PushWarning($"[Story] {name}: {e.Message}"); }
         if (known == null) GD.Print($"[Story] There is no path {name}.");
         return _ways[name] = known;

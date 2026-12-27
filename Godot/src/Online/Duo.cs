@@ -12,7 +12,7 @@ internal sealed class Duo : IDisposable
 {
     private const byte Posed = 1, Pictured = 2, Told = 3, Worded = 4, Passed = 5, Casts = 6;
     private const double Brisk = 1.0 / 20.0;
-    private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10, Patience = 1.5;
+    private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10, Patience = 1.5, Settles = 5;
     private const int MostHeard = 12, Kept = 40;
 
     private sealed class Peer(int number)
@@ -66,6 +66,7 @@ internal sealed class Duo : IDisposable
     private bool _rains;
     private HeroSounds? _listened;
     private int _opened;
+    private double _suited = double.NegativeInfinity, _swapped;
 
     internal Party Party { get; }
     internal event Action<string>? Joined, Left;
@@ -77,7 +78,7 @@ internal sealed class Duo : IDisposable
     internal bool Hosting => Party.State == OnlineState.Hosting;
     internal bool Visiting => Party.State == OnlineState.Joined;
     internal string Other => string.Join(" + ", _peers.Select(p => p.Name));
-    internal HeroRole Part => Visiting && Given is var given and > 0 && given < HeroRole.All.Length && HeroRole.All[given].Guest ? HeroRole.All[given] : HeroRole.Gwen;
+    internal HeroRole Part => Visiting && Given is var given and > 0 && given < HeroRole.All.Length && HeroRole.All[given].Joins ? HeroRole.All[given] : HeroRole.Gwen;
     private byte Given => Party.Members.FirstOrDefault(m => m.Number == Party.You)?.Plays ?? 0;
     private IEnumerable<Peer> Direct => _peers.Where(p => Hosting || p.Number == 0);
 
@@ -85,7 +86,7 @@ internal sealed class Duo : IDisposable
 
     internal Duo(string name)
     {
-        Party = new Party(() => true) { PlayerName = name, Parts = [.. HeroRole.All.Where(r => r.Guest).Select(PartOf)] };
+        Party = new Party(() => true) { PlayerName = name, Parts = [.. HeroRole.All.Where(r => r.Joins).Select(PartOf)] };
         Party.Hinted += Hinted;
         Party.Said += Said;
     }
@@ -236,7 +237,7 @@ internal sealed class Duo : IDisposable
         }
         (city.Seat, city.OwnTitle) = (Party.You, Party.PlayerName);
         city.Taken = [.. Party.Members.Where(m => m.Number != Party.You).Select(m => m.Plays)];
-        if (Hosting && city.Role.Guest) city.ChooseHero(HeroRole.Spider);
+        if (Hosting && city.Role.Joins) city.ChooseHero(HeroRole.Spider);
         if (Visiting) KeepPart(city);
         Send(city, inside, playing);
         bool together = false;
@@ -260,8 +261,31 @@ internal sealed class Duo : IDisposable
         Share(city, playing, dt);
     }
 
+    private bool Suits(CityWorld city)
+    {
+        bool second = Party.Members.Where(m => m.Number > 0).Select(m => m.Number).DefaultIfEmpty(-1).Min() == Party.You;
+        byte venom = PartOf(HeroRole.Venom);
+        bool wanted = second && city.EchoedMission != "" && PeerOf(0) is { Latest: { Here: true } host } && (host.Role == venom || city.Lent && Now - _suited < Settles);
+        if (wanted && PeerOf(0)!.Latest!.Role == venom) _suited = Now;
+        return wanted;
+    }
+
     private void KeepPart(CityWorld city)
     {
+        bool lent = Suits(city);
+        if (lent || city.Lent)
+        {
+            city.Lent = true;
+            var part = lent ? HeroRole.Agent : HeroRole.All[Given] is { Joins: true } own ? own : Part;
+            if (city.Role == part || Now - _swapped > Patience && city.ChooseHero(part))
+            {
+                city.Lent = lent;
+                _asked = Now;
+                return;
+            }
+            if (Now - _swapped > Patience) _swapped = Now;
+            return;
+        }
         byte plays = PartOf(city.Role), given = Given;
         if (given == 0 || plays == given)
         {

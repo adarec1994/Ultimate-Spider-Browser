@@ -17,6 +17,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
         public Quad Shape;
         public int Hidden;
         private readonly Plane[] _sides = new Plane[5];
+        private readonly Vector3[] _extent = new Vector3[5];
 
         public void Aim(Vector3 eye)
         {
@@ -27,6 +28,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             _sides[3] = Away(eye, d, a, b);
             var face = new Plane((b - a).Cross(c - a).Normalized(), a);
             _sides[4] = face.DistanceTo(eye) < 0f ? -face : face;
+            for (int i = 0; i < _sides.Length; ++i) _extent[i] = _sides[i].Normal.Abs();
         }
 
         private static Plane Away(Vector3 eye, Vector3 from, Vector3 to, Vector3 within)
@@ -43,8 +45,8 @@ internal sealed class CityOcclusion(BoxWorld boxes)
 
         public bool Hides(Vector3 centre, Vector3 half)
         {
-            foreach (var side in _sides)
-                if (side.DistanceTo(centre) + half.Dot(side.Normal.Abs()) > 0f) return false;
+            for (int i = 0; i < _sides.Length; ++i)
+                if (_sides[i].DistanceTo(centre) + half.Dot(_extent[i]) > 0f) return false;
             return true;
         }
     }
@@ -62,24 +64,234 @@ internal sealed class CityOcclusion(BoxWorld boxes)
 
     private sealed class Fixed(GeometryInstance3D node, Vector3 centre, Vector3 half)
     {
-        public readonly GeometryInstance3D Node = node;
         public readonly Vector3 Centre = centre, Half = half;
-        public readonly float Radius = half.Length();
-        public readonly uint Layers = node.Layers;
-        public bool Hidden;
+        public readonly float Radius = half.Length(), Horizontal = Extent(half);
+        private readonly bool _casts = node.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+        private readonly uint _layers = node.Layers;
+        private readonly float _begin = MathF.Max(0, node.VisibilityRangeBegin - node.VisibilityRangeBeginMargin - Travel);
+        private readonly float _end = node.VisibilityRangeEnd > 0 ? node.VisibilityRangeEnd + node.VisibilityRangeEndMargin + Travel : float.PositiveInfinity;
+        private bool _hidden;
+
+        public bool InRange(Vector3 eye)
+        {
+            float d = Centre.DistanceSquaredTo(eye);
+            return d >= _begin * _begin && d <= _end * _end;
+        }
+
+        public void Hide(bool hidden)
+        {
+            if (hidden == _hidden) return;
+            _hidden = hidden;
+            if (!GodotObject.IsInstanceValid(node)) return;
+            if (_casts) node.CastShadow = hidden ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.On;
+            else node.Layers = hidden ? (_layers & CityWorld.Outside) != 0 ? UnseenOutside : Unseen : _layers;
+        }
     }
 
+    private const float Travel = 24f;
+    private Vector3 _scanned = Vector3.Inf;
     private readonly List<Quad> _quads = [];
     private readonly List<Occluder> _occluders = [], _spare = [];
     private readonly List<BoxWorld.Box> _near = [];
-    private readonly List<Fixed> _fixed = [];
+    private readonly List<Fixed> _fixed = [], _inRange = [];
     private readonly List<Follower> _followers = [];
     private readonly Dictionary<ulong, Follower> _followed = [];
     private readonly Plane[] _sides = new Plane[6];
+    private readonly List<(Vector3 Center, Vector3 Half)> _water = [];
+    private readonly List<Occluder> _walls = [];
     private int _turn;
 
     public int Occluders => _occluders.Count;
     public int Hidden { get; private set; }
+
+    internal void Coast(Image mask, Aabb bounds)
+    {
+        if (mask.GetFormat() != Image.Format.Rgba8) return;
+        var data = mask.GetData();
+        var map = CityWorld.CoastMap;
+        int width = mask.GetWidth(), height = mask.GetHeight();
+        float dx = map.Z / width, dz = -map.W / height;
+        int step = Math.Max(1, width / 48);
+        for (int y = 0; y < height; y += step)
+            for (int x = 0; x < width; x += step)
+            {
+                int right = Math.Min(x + step, width), bottom = Math.Min(y + step, height);
+                int x0 = right, x1 = x, y0 = bottom, y1 = y;
+                for (int j = y; j < bottom; ++j)
+                    for (int i = x; i < right; ++i)
+                    {
+                        if (data[(j * width + i) * 4 + 3] == 0) continue;
+                        x0 = Math.Min(i, x0);
+                        y0 = Math.Min(j, y0);
+                        x1 = Math.Max(i + 1, x1);
+                        y1 = Math.Max(j + 1, y1);
+                    }
+                if (x0 >= x1) continue;
+                var center = new Vector3(map.X + dx * (x0 + x1) * 0.5f, bounds.GetCenter().Y, -map.Y + dz * (y0 + y1) * 0.5f);
+                var half = new Vector3(MathF.Abs(dx) * (x1 - x0 + 1.1f), bounds.Size.Y + 0.1f, MathF.Abs(dz) * (y1 - y0 + 1.1f)) * 0.5f;
+                _water.Add((center, half));
+            }
+    }
+
+    internal sealed class Front(Node3D root, List<WorldBatch.Panel> walls, float distance)
+    {
+        public readonly Node3D Root = root;
+        public readonly List<WorldBatch.Panel> Walls = walls;
+        public readonly Rect2 Area = Nearby(walls).Grow(distance);
+        public readonly float RangeSquared = distance * distance;
+
+        private static Rect2 Nearby(List<WorldBatch.Panel> walls)
+        {
+            var bounds = new Rect2(walls[0].A, Vector2.Zero);
+            foreach (var wall in walls) bounds = bounds.Expand(wall.A).Expand(wall.B);
+            return bounds;
+        }
+    }
+
+    private const float ReflectionRange = 955f;
+    private const int Sectors = 1024;
+    private const float Angles = Sectors / MathF.Tau;
+
+    private struct Sector
+    {
+        public float Near, Above, Below, Water;
+
+        public readonly bool Covers(float near, float above, float below, bool water) =>
+            water ? Water <= near : Near <= near && Above >= above && Below >= below;
+    }
+
+    internal List<Front> Fronts = [];
+    private readonly Sector[] _limits = new Sector[Sectors];
+    private bool _mapped;
+    private Vector3 _eye;
+
+    private void Survey(Camera3D camera, Vector3 eye, bool culls)
+    {
+        _mapped = false;
+        if (!culls || Fronts.Count == 0 || (camera.CullMask & CityWorld.Outside) == 0 || eye.Y > 225f ||
+            camera.Projection != Camera3D.ProjectionType.Perspective) return;
+        _eye = eye;
+        var here = new Vector2(eye.X, eye.Z);
+        var back = camera.GlobalBasis.Z;
+        var facing = MathF.Abs(back.Y) < 0.7f ? new Vector2(-back.X, -back.Z) : Vector2.Zero;
+        _mapped = true;
+        float height = _water.Count == 0 ? float.PositiveInfinity : eye.Y - _water[0].Center.Y + _water[0].Half.Y;
+        float surface = _water.Count == 0 ? 0f : MathF.Max(0f, eye.Y - _water[0].Center.Y - _water[0].Half.Y);
+        float clip = MathF.Max(0.5f, camera.Near * 6f);
+        Array.Fill(_limits, new Sector { Near = float.PositiveInfinity, Water = float.PositiveInfinity });
+        foreach (var block in Fronts)
+        {
+            if (!block.Area.HasPoint(here) || !block.Root.IsVisibleInTree()) continue;
+            foreach (var wall in block.Walls)
+            {
+                if (wall.Bottom >= eye.Y) continue;
+                var a = wall.A - here;
+                var b = wall.B - here;
+                float far = MathF.Max(a.LengthSquared(), b.LengthSquared());
+                if (far > block.RangeSquared || facing.Dot(a) < -2f && facing.Dot(b) < -2f) continue;
+                float side = a.Cross(b);
+                float width = a.DistanceSquaredTo(b);
+                if (wall.Cull && side >= 0f || side * side <= clip * clip * width) continue;
+                if (wall.Top <= eye.Y)
+                {
+                    float drop = (eye.Y - wall.Top) * ReflectionRange;
+                    if (surface <= 0f || side * side * surface * surface <= drop * drop * width) continue;
+                }
+                if (here.DistanceSquaredTo(wall.Origin) >= wall.ReachSquared) continue;
+                float range = 1f + MathF.Sqrt(far) * 1.02f;
+                float above = (wall.Top - eye.Y) / range;
+                float below = (eye.Y - wall.Bottom) / range;
+                float water = height > 0 ? MathF.Max(range, height / below) : float.PositiveInfinity;
+                float left = MathF.Atan2(a.Y, a.X) * Angles;
+                float right = MathF.Atan2(b.Y, b.X) * Angles;
+                if (MathF.Abs(left - right) > Sectors / 2)
+                {
+                    if (left < right) left += Sectors;
+                    else right += Sectors;
+                }
+                float margin = 0.012f * Angles / MathF.Sqrt(MathF.Min(a.LengthSquared(), b.LengthSquared()));
+                int start = Mathf.CeilToInt(MathF.Min(left, right) + margin);
+                int end = Mathf.FloorToInt(MathF.Max(left, right) - margin);
+                for (int i = start; i < end; ++i)
+                {
+                    ref var sector = ref _limits[i & (Sectors - 1)];
+                    sector.Water = MathF.Min(sector.Water, water);
+                    if (above <= 0f || sector.Near < range) continue;
+                    sector.Near = range;
+                    sector.Above = above;
+                    sector.Below = below;
+                }
+            }
+        }
+    }
+
+    private static float Extent(Vector3 half) => MathF.Sqrt(half.X * half.X + half.Z * half.Z) + 0.25f;
+
+    private bool Screened(Vector3 center, Vector3 half, float radius, bool water)
+    {
+        var way = center - _eye;
+        float d = MathF.Sqrt(way.X * way.X + way.Z * way.Z);
+        float near = d - radius;
+        if (near <= 1f) return false;
+        float angle = MathF.Atan2(way.Z, way.X) * Angles;
+        float above = (way.Y + half.Y + 0.2f) / near;
+        float below = (half.Y - way.Y + 0.2f) / near;
+        ref var middle = ref _limits[Mathf.FloorToInt(angle) & (Sectors - 1)];
+        if (!middle.Covers(near, above, below, water)) return false;
+        float spread = MathF.Asin(radius / d) * Angles;
+        int last = Mathf.FloorToInt(angle + spread);
+        for (int i = Mathf.FloorToInt(angle - spread); i <= last; ++i)
+        {
+            ref var sector = ref _limits[i & (Sectors - 1)];
+            if (!sector.Covers(near, above, below, water)) return false;
+        }
+        return true;
+    }
+
+    private int _aimed;
+
+    internal bool Reflections(Vector3 eye)
+    {
+        if (_water.Count == 0) return true;
+        _aimed = 0;
+        for (int i = 0; i < _water.Count; ++i)
+        {
+            var (center, half) = _water[i];
+            if (!Exposed(eye, center, half, 0)) continue;
+            if (i > 0) (_water[0], _water[i]) = (_water[i], _water[0]);
+            return true;
+        }
+        return false;
+    }
+
+    private bool Exposed(Vector3 eye, Vector3 center, Vector3 half, int level)
+    {
+        var near = ((center - eye).Abs() - half).Max(Vector3.Zero);
+        if (near.LengthSquared() >= ReflectionRange * ReflectionRange) return false;
+        foreach (var side in _sides)
+            if (side.DistanceTo(center) > half.Dot(side.Normal.Abs())) return false;
+        if (_mapped && Screened(center, half, Extent(half), true)) return false;
+        foreach (var wall in _occluders)
+            if (wall.Hides(center, half)) return false;
+        for (int i = 0; i < _quads.Count; ++i)
+        {
+            if (i == _aimed)
+            {
+                if (i == _walls.Count) _walls.Add(new Occluder());
+                _walls[i].Shape = _quads[i];
+                _walls[i].Aim(eye);
+                ++_aimed;
+            }
+            if (_walls[i].Hides(center, half)) return false;
+        }
+        if (level >= 4) return true;
+        half.X *= 0.5f;
+        half.Z *= 0.5f;
+        for (int x = -1; x <= 1; x += 2)
+            for (int z = -1; z <= 1; z += 2)
+                if (Exposed(eye, center + new Vector3(x * half.X, 0, z * half.Z), half, level + 1)) return true;
+        return false;
+    }
 
     public void Add(Node root)
     {
@@ -88,7 +300,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             var box = node.GlobalTransform * (node.CustomAabb.HasVolume() ? node.CustomAabb : node.GetAabb());
             _fixed.Add(new Fixed(node, box.GetCenter(), 0.5f * box.Size));
         }
-        foreach (var child in root.GetChildren()) Add(child);
+        for (int i = 0, count = root.GetChildCount(); i < count; ++i) Add(root.GetChild(i));
     }
 
     public Follower Follow(Node3D root, float height, float radius)
@@ -104,24 +316,49 @@ internal sealed class CityOcclusion(BoxWorld boxes)
     public void Update(Camera3D camera, bool culls)
     {
         Hidden = 0;
-        camera.GetFrustum().CopyTo(_sides, 0);
+        var frustum = camera.GetFrustum();
+        using ((Godot.Collections.Array)frustum) frustum.CopyTo(_sides, 0);
         var sides = _sides;
-        if (culls) Choose(camera);
-        else _occluders.Clear();
         var eye = camera.GlobalPosition;
-        foreach (var thing in _fixed)
+        Survey(camera, eye, culls);
+        if (culls)
         {
-            bool hidden = culls && Within(sides, thing.Centre, thing.Radius) && Covered(thing);
-            if (hidden) ++Hidden;
-            if (hidden == thing.Hidden) continue;
-            thing.Hidden = hidden;
-            if (GodotObject.IsInstanceValid(thing.Node)) thing.Node.Layers = hidden ? (thing.Layers & CityWorld.Outside) != 0 ? UnseenOutside : Unseen : thing.Layers;
+            if (eye.DistanceSquaredTo(_scanned) >= Travel * Travel)
+            {
+                _scanned = eye;
+                _inRange.Clear();
+                foreach (var thing in _fixed)
+                {
+                    if (thing.InRange(eye)) _inRange.Add(thing);
+                    else thing.Hide(false);
+                }
+            }
+            Choose(camera);
+            foreach (var thing in _inRange)
+            {
+                bool hidden = Within(sides, thing.Centre, thing.Radius) && Covered(thing);
+                if (hidden) ++Hidden;
+                thing.Hide(hidden);
+            }
+        }
+        else if (_scanned.IsFinite())
+        {
+            foreach (var thing in _inRange) thing.Hide(false);
+            _inRange.Clear();
+            _scanned = Vector3.Inf;
+            _spare.AddRange(_occluders);
+            _occluders.Clear();
         }
         foreach (var one in _followers)
         {
             if (!GodotObject.IsInstanceValid(one.Root) || !one.Root.IsInsideTree()) continue;
             if (!one.Root.Visible)
             {
+                if (one.Hidden && !culls)
+                {
+                    one.Hidden = false;
+                    Veil(one, false);
+                }
                 one.Seen = false;
                 continue;
             }
@@ -158,7 +395,8 @@ internal sealed class CityOcclusion(BoxWorld boxes)
                 one.Veiled.Add((part, part.Layers));
                 part.Layers = Unseen;
             }
-            foreach (var child in node.GetChildren()) Collect(child);
+            int count = node.GetChildCount();
+            for (int i = 0; i < count; ++i) Collect(node.GetChild(i));
         }
     }
 
@@ -176,7 +414,7 @@ internal sealed class CityOcclusion(BoxWorld boxes)
             ++one.Hidden;
             return true;
         }
-        return false;
+        return _mapped && Screened(thing.Centre, thing.Half, thing.Horizontal, false);
     }
 
     private bool Covered(Vector3 centre, float radius)
@@ -204,12 +442,13 @@ internal sealed class CityOcclusion(BoxWorld boxes)
         _occluders.RemoveRange(kept, _occluders.Count - kept);
         for (int left = Math.Min(Tried, _quads.Count); left > 0; --left)
         {
-            var next = new Occluder();
+            Occluder next;
             if (_spare.Count > 0)
             {
                 next = _spare[^1];
                 _spare.RemoveAt(_spare.Count - 1);
             }
+            else next = new Occluder();
             next.Shape = _quads[_turn++ % _quads.Count];
             _occluders.Add(next);
         }

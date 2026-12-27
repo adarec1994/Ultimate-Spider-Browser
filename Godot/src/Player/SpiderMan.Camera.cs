@@ -58,19 +58,25 @@ public partial class SpiderMan
         }
     }
 
+    private readonly PhysicsShapeQueryParameters3D _lensQuery = new() { Shape = Lens };
+
     internal (Vector3 Point, Vector3 Normal)? Touching(Vector3 centre, float radius, uint layers)
     {
         Lens.Radius = radius;
-        using var query = new PhysicsShapeQueryParameters3D { Shape = Lens, Transform = new Transform3D(Basis.Identity, centre), CollisionMask = layers };
-        using var rest = GetWorld3D().DirectSpaceState.GetRestInfo(query);
-        return rest.Count == 0 ? null : (rest["point"].AsVector3(), rest["normal"].AsVector3());
+        _lensQuery.Transform = new Transform3D(Basis.Identity, centre);
+        _lensQuery.CollisionMask = layers;
+        _lensQuery.Motion = Vector3.Zero;
+        using var rest = GetWorld3D().DirectSpaceState.GetRestInfo(_lensQuery);
+        return rest.Count == 0 ? null : (rest[Hit.PointKey].AsVector3(), rest[Hit.NormalKey].AsVector3());
     }
 
     internal bool Passes(Vector3 from, Vector3 to)
     {
         Lens.Radius = Radius;
-        using var query = new PhysicsShapeQueryParameters3D { Shape = Lens, Transform = new Transform3D(Basis.Identity, from), Motion = to - from, CollisionMask = CollisionMask };
-        return GetWorld3D().DirectSpaceState.CastMotion(query)[0] >= 1f;
+        _lensQuery.Transform = new Transform3D(Basis.Identity, from);
+        _lensQuery.CollisionMask = CollisionMask;
+        _lensQuery.Motion = to - from;
+        return GetWorld3D().DirectSpaceState.CastMotion(_lensQuery)[0] >= 1f;
     }
 
     private static float Rested(float value)
@@ -81,17 +87,21 @@ public partial class SpiderMan
 
     private static float Stronger(float a, float b) => MathF.Abs(b) > MathF.Abs(a) ? b : a;
 
+    private protected Vector2 Moused { get; private set; }
+    private protected virtual bool Unseen => false;
+    private protected virtual Transform3D Frames(Transform3D pose, float dt) => pose;
+
     private Vector2 LookAxes()
     {
         var mouse = _mouse * (Mathf.Clamp(MouseSensitivity + Binds.Sensitivity - 50, 0, 100) * 0.001f + 0.001f);
-        _mouse = Vector2.Zero;
+        (Moused, _mouse) = (_mouse, Vector2.Zero);
         var pad = Pads.Right;
         if (MathF.Abs(pad.X) < StickLeast) pad.X = 0f;
         if (MathF.Abs(pad.Y) < StickLeast) pad.Y = 0f;
         var look = new Vector2(
             Stronger(Stronger(Rested(mouse.X), pad.X), Axis(Binds.Down(Key.Kp6), Binds.Down(Key.Kp4))),
             Stronger(Stronger(Rested(mouse.Y), pad.Y), Axis(Held(Key.Kp2, Key.Pagedown), Held(Key.Kp8, Key.Pageup))));
-        if (Frontend.ChatBox.Writes) look = Vector2.Zero;
+        if (Frontend.ChatBox.Writes || Wheel?.Open == true) look = Vector2.Zero;
         if (InvertCameraH != Binds.InvertX) look.X = -look.X;
         if (InvertCameraV != Binds.InvertY) look.Y = -look.Y;
         return look;
@@ -140,7 +150,7 @@ public partial class SpiderMan
             jolt = pose.Basis.Orthonormalized() * eye.Jolt(Motion.Position);
             pose *= eye.Root(Motion.Position);
         }
-        return new Subject(pose, GlobalPosition + RootOffset, Gait, this is Venom ? 1.15f : 0.75f, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
+        return new Subject(pose, GlobalPosition + RootOffset, Gait, Huge ? 1.15f : 0.75f, Wall != Vector3.Zero ? WallPlant : RootOffset.Y, jolt);
     }
 
     private void CameraStep(float dt)
@@ -152,11 +162,11 @@ public partial class SpiderMan
         var look = Looked = LookAxes();
         Eye.Step(subject, RaceLocked || Mounted || !LooksAround || Deaf ? Vector2.Zero : look, prey, _foes, dt);
         Camera.GlobalTransform = FixedView is { } view && !view.From.IsEqualApprox(view.At)
-            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Eye.Pose;
+            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Frames(Eye.Pose, dt);
         if (_shakes.Count > 0) Quake(dt);
         var away = (subject.Body - Eye.Place).Slide(Up);
         if (away.LengthSquared() > 1e-4f) _yaw = MathF.Atan2(-away.X, -away.Z);
-        Visual.Visible = !Swallowed && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > 0.57f;
+        Visual.Visible = !Swallowed && !Unseen && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > 0.57f;
     }
 
     internal bool FacesFoes { get => Eye.MayFight; set => Eye.MayFight = value; }

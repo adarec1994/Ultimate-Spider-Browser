@@ -39,7 +39,7 @@ public partial class CityLife
         var ride = CarAt(car) ?? throw new ArgumentOutOfRangeException(nameof(car), $"There is no car {car}.");
         if (ride.Car.Parked && _graph?.OnRoad(ride.Car.Position, ride.Car.Forward) is { } road)
         {
-            _taken.Remove(ride.Car.Target);
+            Vacate(ride);
             ride.Car.Drop(road.Lane, road.Point, road.Segment, false);
         }
         return ride;
@@ -76,7 +76,7 @@ public partial class CityLife
             {
                 try
                 {
-                    made = CarModel.Load(_assets, new PcmReader(mesh, _assets, true), (int)_city.Detail);
+                    made = CarModel.Load(_assets, new PcmReader(mesh, _assets, true) { Rides = true }, (int)_city.Detail);
                     bank.Read(_assets.Find(mesh, 4, hash)?.ReadBytes(1 << 20));
                 }
                 catch (System.IO.InvalidDataException e) { GD.PushWarning($"[Traffic] {name}: {e.Message}"); }
@@ -111,6 +111,16 @@ public partial class CityLife
         if (points > 0) ride.Car.Repair(points);
         ride.Car.Take();
         ride.Car.OpenToDrivers = false;
+    }
+
+    internal void Stand(Ride ride, Transform3D pose)
+    {
+        pose = pose.Orthonormalized();
+        var ahead = pose.Basis.Z.Slide(Vector3.Up);
+        Stand(ride, pose.Origin, ahead.LengthSquared() > 0.0001f ? ahead : ride.Car.Forward);
+        if (ride.Flight != null) return;
+        ride.Loose = pose.Basis.Y.Y > 0.9998f ? null : GameSpace.ToGodot(pose);
+        if (ride.Loose is { } lies) ride.View.GlobalTransform = lies;
     }
 
     internal int NumberOf(Ride ride) => _cars.IndexOf(ride);

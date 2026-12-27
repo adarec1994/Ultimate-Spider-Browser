@@ -13,7 +13,7 @@ namespace SpiderBrowser.Traffic;
 public partial class CityLife
 {
     private const float Upward = 10f, Scatter = 10f, MostSpin = 20f, FlyTime = 5f, RestTime = 0.5f, RestSpeed = 0.1225f, FadeTime = 2f;
-    private const float BlastRadius = 6f, BlastDamage = 15f, LightRange = 20f, LightTime = 2.1f;
+    private const float BlastRadius = 6f, BlastDamage = 15f, LightTime = 2.1f;
     private static readonly PhysicsMaterial Scrap = new() { Friction = 2f };
 
     private sealed class Wreck(Node3D heap)
@@ -22,7 +22,7 @@ public partial class CityLife
         public readonly List<RigidBody3D> Pieces = [];
         public readonly HashSet<object> Hit = [];
         public GameEffect? Fire;
-        public OmniLight3D? Glow;
+        public Node3D? Glow;
         public Vector3? Spot;
         public readonly List<ShaderMaterial> Paint = [];
         public float Time, Rest;
@@ -35,13 +35,15 @@ public partial class CityLife
     private float _burn;
     public int Wrecks => _wrecks.Count;
 
-    private GameEffect? Effect(string name)
+    private GameEntry? Effects(string name)
     {
         if (!_effects.TryGetValue(name, out var entry))
             _effects[name] = entry = _assets.TryGet("game://packs/pc/CITY_ARENA.PCPACK", out var pack)
                 ? pack.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(name)) : null;
-        return GameEffect.Create(_assets, entry);
+        return entry;
     }
+
+    private GameEffect? Effect(string name) => GameEffect.Create(_assets, Effects(name));
 
     private float Swing(float size) => (2f * _random.NextSingle() - 1f) * size;
 
@@ -55,7 +57,7 @@ public partial class CityLife
 
         var heap = new Node3D { Name = "Wreckage" };
         AddChild(heap);
-        var wreck = new Wreck(heap) { Spot = car.Parked ? car.Target : null };
+        var wreck = new Wreck(heap) { Spot = ride.Spot };
         foreach (var (mesh, part) in _wreckage)
         {
             var bounds = mesh.GetAabb();
@@ -78,8 +80,8 @@ public partial class CityLife
             AddChild(wreck.Fire);
             wreck.Fire.GlobalPosition = middle;
         }
-        wreck.Glow = new OmniLight3D { LightColor = new Color(1f, 0.596f, 0f), LightEnergy = 4f, OmniRange = LightRange, ShadowEnabled = false };
-        AddChild(wreck.Glow);
+        AddChild(wreck.Glow = new Node3D { Name = "Glow" });
+        LampHolder.Hang(wreck.Glow, Effects("fx_explo_light"));
         wreck.Glow.GlobalPosition = middle;
         _wrecks.Add(wreck);
 
@@ -87,7 +89,7 @@ public partial class CityLife
         Withdraw(ride);
         if (wreck.Spot is { } kept) _taken.Add(kept);
         view.Show(car, 0f, false);
-        view.Sounds?.Shot("EXPLODE", _gain);
+        view.Sounds?.Shot("EXPLODE", _gain, true);
         Blast(centre, BlastRadius, BlastDamage);
     }
 
@@ -132,7 +134,11 @@ public partial class CityLife
             wreck.Time += dt;
             if (wreck.Glow is { } glow)
             {
-                glow.OmniRange = Mathf.Lerp(LightRange, 0.01f, Math.Min(1f, wreck.Time / LightTime));
+                foreach (var lamp in glow.GetChildren().OfType<LampHolder>())
+                {
+                    float share = Math.Min(1f, dt / Math.Max(dt, LightTime - wreck.Time + dt));
+                    lamp.Range = (Mathf.Lerp(lamp.Range.Near, 0.01f, share), Mathf.Lerp(lamp.Range.Far, 0.01f, share));
+                }
                 if (wreck.Time >= LightTime)
                 {
                     glow.QueueFree();

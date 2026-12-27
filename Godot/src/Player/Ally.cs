@@ -86,6 +86,7 @@ internal sealed class Ally
             if (bone < bones) rig.SetBonePosePosition(bone, place);
         foreach (var (bone, place) in to.Moves)
             if (bone < bones) rig.SetBonePosePosition(bone, rig.GetBonePosePosition(bone).Lerp(place, share));
+        _body.Likens(dt);
         if (_body.Web is not WebStrand web) return;
         if (from.Web.Length != to.Web.Length || leaps) web.Mirror(to.Web, dt);
         else

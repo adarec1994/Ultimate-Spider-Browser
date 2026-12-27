@@ -46,8 +46,9 @@ public partial class Story
         return [];
     }
 
-    internal bool Allowed(Vector3 point) => Array.Find(_houses, l => l.Count > 0) is not { } houses || houses.Exists(h => Array.Exists(h.Rooms, r => r.Holds(point)));
-    internal bool Walled => Array.Exists(_houses, l => l.Count > 0);
+    internal bool Fenceless { get; set; }
+    internal bool Allowed(Vector3 point) => Fenceless || Array.Find(_houses, l => l.Count > 0) is not { } houses || houses.Exists(h => Array.Exists(h.Rooms, r => r.Holds(point)));
+    internal bool Walled => !Fenceless && Array.Exists(_houses, l => l.Count > 0);
 
     private void Raze(ScriptModule owner)
     {

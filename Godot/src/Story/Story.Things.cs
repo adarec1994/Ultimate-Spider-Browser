@@ -52,6 +52,7 @@ public partial class Story
             if (effect == null && model != null && EffectNoise.Of(_assets, _assets.Find(Inside(pack), 4, hash)) is { } noise) model.AddChild(noise);
             if (_assets.Find(Inside(pack), 4, hash) is { } says)
             {
+                LampHolder.Hang(made.Body!, says);
                 if (model != null) made = Solidify(made, says, owner);
                 if (!Echoes && ScriptOf(says) is { } script && Role(owner, HomeOf(says) ?? pack, script) is { } role) made.Own = _machine.Make(role, "ENX_MASTER_OBJECT", _machine.IdOf(made));
             }
@@ -111,6 +112,8 @@ public partial class Story
         if (name.Equals("CHASE_CAM", StringComparison.OrdinalIgnoreCase)) return Camera();
         return _entities.LastOrDefault(e => e.Valid && e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Standing(name);
     }
+
+    internal bool Raining => _entities.Exists(e => e.Valid && e.Name.Equals("rain_particles", StringComparison.OrdinalIgnoreCase));
 
     internal StoryTrigger? FindTrigger(string name) => _triggers.LastOrDefault(t => !t.Gone && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Built(name);
 
@@ -408,15 +411,20 @@ public partial class Story
         });
         Over("entity.wait_change_color(vector3d,vector3d,num)", c =>
         {
+            var tone = c.Point();
             c.Point();
-            c.Point();
-            return (c.Number(), (_, _, _) => { });
+            return (c.Number(), (e, share, _) =>
+            {
+                if (e.Body is LampHolder lamp) lamp.Tone = lamp.Tone.Lerp(tone, share);
+            });
         });
         Over("entity.wait_change_range(num,num,num)", c =>
         {
-            c.Number();
-            c.Number();
-            return (c.Number(), (_, _, _) => { });
+            float near = c.Number(), far = c.Number();
+            return (c.Number(), (e, share, _) =>
+            {
+                if (e.Body is LampHolder lamp) lamp.Range = (Mathf.Lerp(lamp.Range.Near, near, share), Mathf.Lerp(lamp.Range.Far, far, share));
+            });
         });
         On("set_state(num,num)", (e, c) =>
         {

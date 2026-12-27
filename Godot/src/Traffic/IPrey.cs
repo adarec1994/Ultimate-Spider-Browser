@@ -5,8 +5,10 @@ namespace SpiderBrowser.Traffic;
 internal interface IPrey
 {
     bool Active { get; }
+    IPrey Real => this;
     Vector3 Position { get; }
     bool Edible { get; }
+    bool Graspable => Edible;
     bool Fed { get; }
     Transform3D? Held { get; }
     bool Swallowed { get; set; }
@@ -18,4 +20,5 @@ internal interface IPrey
     float Spurns => 0f;
     void Burst(Transform3D from) { }
     void Discard();
+    void Vanish();
 }

@@ -33,6 +33,7 @@ public partial class SpiderMan : CharacterBody3D
     public HeroSounds? Sounds { get; private set; }
     internal SpiderSense? Senses { get; set; }
     internal Texture2D? Streak { get; set; }
+    internal virtual SkillWheel? Wheel => null;
     public SwingMotion SwingMotion { get; private set; } = null!;
     public Swing Swing { get; } = new();
     public AirControl Air { get; } = new();
@@ -210,8 +211,7 @@ public partial class SpiderMan : CharacterBody3D
         _rayQuery.CollisionMask = mask == 0 ? CollisionMask : mask;
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_rayQuery);
         if (hit.Count == 0) return null;
-        return new Hit(hit["position"].AsVector3(), hit["normal"].AsVector3(),
-            hit["collider"].AsGodotObject(), hit["face_index"].AsInt32(), hit["shape"].AsInt32());
+        return Hit.FromRay(hit);
     }
 
     internal GodotObject? WebMeets(uint mask)
@@ -756,6 +756,11 @@ public partial class SpiderMan : CharacterBody3D
         return "idle";
     }
 
+    internal virtual bool Huge => false;
+    internal virtual bool Feared => Huge;
+    private protected virtual string Poses(string state) => state;
+    private protected virtual float Tempo(string state) => 1f;
+
     protected virtual void Animate(float dt, Vector2 move, bool walk)
     {
         if (Line == WebLine.Zip && WebZip.Crawling)
@@ -800,7 +805,8 @@ public partial class SpiderMan : CharacterBody3D
         else state = IdlePose(dt);
         if (state != "idle") _stillTime = 0f;
         Visual.Position = Visual.Position.Lerp(RootOffset, 1f - MathF.Exp(-20f * dt));
-        Motion.Step(state, dt, 1f, blend);
+        var pose = Poses(state);
+        Motion.Step(pose, dt, Tempo(pose), blend);
         var orientation = Basis.LookingAt(Facing, Up);
         if (Line == WebLine.Swing) Visual.Basis = SwingMotion.Frame;
         else if (floor && Visual.Basis.Y.Dot(Up) > 0.999f) Visual.Basis = orientation;
@@ -842,7 +848,8 @@ public partial class SpiderMan : CharacterBody3D
             Shape = _capsule, CollisionMask = CollisionMask,
             Transform = new Transform3D(Basis.Identity, feet + _capsuleCenter + Up * 0.025f)
         };
-        return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
+        using var contacts = (Godot.Collections.Array)GetWorld3D().DirectSpaceState.IntersectShape(query, 1);
+        return contacts.Count == 0;
     }
 
     private readonly PhysicsPointQueryParameters3D _buried = new() { CollisionMask = BoxWorld.Solid };
@@ -853,7 +860,8 @@ public partial class SpiderMan : CharacterBody3D
         const float Near = 4f;
         var centre = GlobalPosition + _capsuleCenter;
         _buried.Position = centre;
-        if (GetWorld3D().DirectSpaceState.IntersectPoint(_buried, 1).Count == 0)
+        using var overlaps = (Godot.Collections.Array)GetWorld3D().DirectSpaceState.IntersectPoint(_buried, 1);
+        if (overlaps.Count == 0)
         {
             _open = GlobalPosition;
             return;

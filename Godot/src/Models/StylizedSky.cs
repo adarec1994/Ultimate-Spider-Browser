@@ -37,11 +37,17 @@ internal sealed class StylizedSky
         [(0f, Night), (4.2f, Night), (5.3f, Twilight), (6.4f, Dawn), (8.8f, Day), (16.2f, Day), (18.3f, Sunset), (19.5f, Twilight), (20.7f, Night), (24f, Night)];
 
     private const float Change = 3f, Sundown = 19f, Moonrise = 19.7f, Moonset = 5f, Sunrise = 5.6f;
-    private const string Drift = "usm_cloud_drift", Light = "usm_cloud_light", Lit = "usm_lit", Shade = "usm_shade";
+    private static readonly StringName ClockSlot = "clock", BodySlot = "body", ShineSlot = "shine", MoonSlot = "moon";
+    private static readonly StringName ZenithSlot = "zenith", MiddleSlot = "middle", HorizonSlot = "horizon", CloudLightSlot = "cloud_light";
+    private static readonly StringName CloudToneSlot = "cloud_tone", CloudDarkSlot = "cloud_dark", GlowSlot = "glow", BodyColorSlot = "body_color";
+    private static readonly StringName BodySizeSlot = "body_size", RaysSlot = "rays", StarsSlot = "stars", CoverSlot = "cover";
+    private static readonly StringName OvercastSlot = "overcast";
+    private static readonly StringName Drift = "usm_cloud_drift", Light = "usm_cloud_light", Lit = "usm_lit", Shade = "usm_shade";
 
     private readonly MeshInstance3D _dome;
     private readonly ShaderMaterial _paint = new() { ResourceName = "StylizedSky", Shader = GD.Load<Shader>("res://src/World/StylizedSky.gdshader"), RenderPriority = -128 };
     private Look _from, _look;
+    private Look? _painted;
     private Vector3 _fromLight;
     private double _clock;
     private float _change = 1f, _hour, _fromHour, _fromShine;
@@ -135,27 +141,29 @@ internal sealed class StylizedSky
 
     private void Paint(Vector3 body, bool moon, float shine)
     {
-        _paint.SetShaderParameter("clock", (float)(_clock % 36000.0));
-        _paint.SetShaderParameter("body", body);
-        _paint.SetShaderParameter("shine", shine);
-        _paint.SetShaderParameter("moon", moon ? 1f : 0f);
-        _paint.SetShaderParameter("zenith", Of(_look.Zenith));
-        _paint.SetShaderParameter("middle", Of(_look.Middle));
-        _paint.SetShaderParameter("horizon", Of(_look.Horizon));
-        _paint.SetShaderParameter("cloud_light", Of(_look.CloudLight));
-        _paint.SetShaderParameter("cloud_tone", Of(_look.CloudTone));
-        _paint.SetShaderParameter("cloud_dark", Of(_look.CloudDark));
-        _paint.SetShaderParameter("glow", Of(_look.Glow));
-        _paint.SetShaderParameter("body_color", Of(_look.Body));
-        _paint.SetShaderParameter("body_size", _look.Size);
-        _paint.SetShaderParameter("rays", _look.Rays);
-        _paint.SetShaderParameter("stars", _look.Stars);
-        _paint.SetShaderParameter("cover", _look.Cover);
-        _paint.SetShaderParameter("overcast", _look.Overcast);
+        _paint.SetShaderParameter(ClockSlot, (float)(_clock % 36000.0));
+        _paint.SetShaderParameter(BodySlot, body);
+        _paint.SetShaderParameter(ShineSlot, shine);
+        _paint.SetShaderParameter(MoonSlot, moon ? 1f : 0f);
+        RenderingServer.GlobalShaderParameterSet(Drift, new Vector2((float)(_clock * 5.5 % 262144.0), (float)(_clock * 2.3 % 262144.0)));
+        RenderingServer.GlobalShaderParameterSet(Light, new Vector4(ToLight.X, ToLight.Y, ToLight.Z, _look.CloudShadows * shine));
         var even = _look.Lit.Lerp(_look.Shade, 0.5f);
         RenderingServer.GlobalShaderParameterSet(Lit, Of(even.Lerp(_look.Lit, shine)));
         RenderingServer.GlobalShaderParameterSet(Shade, Of(even.Lerp(_look.Shade, shine)));
-        RenderingServer.GlobalShaderParameterSet(Drift, new Vector2((float)(_clock * 5.5 % 262144.0), (float)(_clock * 2.3 % 262144.0)));
-        RenderingServer.GlobalShaderParameterSet(Light, new Vector4(ToLight.X, ToLight.Y, ToLight.Z, _look.CloudShadows * shine));
+        if (_painted == _look) return;
+        _painted = _look;
+        _paint.SetShaderParameter(ZenithSlot, Of(_look.Zenith));
+        _paint.SetShaderParameter(MiddleSlot, Of(_look.Middle));
+        _paint.SetShaderParameter(HorizonSlot, Of(_look.Horizon));
+        _paint.SetShaderParameter(CloudLightSlot, Of(_look.CloudLight));
+        _paint.SetShaderParameter(CloudToneSlot, Of(_look.CloudTone));
+        _paint.SetShaderParameter(CloudDarkSlot, Of(_look.CloudDark));
+        _paint.SetShaderParameter(GlowSlot, Of(_look.Glow));
+        _paint.SetShaderParameter(BodyColorSlot, Of(_look.Body));
+        _paint.SetShaderParameter(BodySizeSlot, _look.Size);
+        _paint.SetShaderParameter(RaysSlot, _look.Rays);
+        _paint.SetShaderParameter(StarsSlot, _look.Stars);
+        _paint.SetShaderParameter(CoverSlot, _look.Cover);
+        _paint.SetShaderParameter(OvercastSlot, _look.Overcast);
     }
 }

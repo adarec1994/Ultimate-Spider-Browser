@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 namespace SpiderBrowser.Models;
 
@@ -17,6 +18,7 @@ public partial class CityWorld
     internal CityOcclusion? Occlusion { get; private set; }
 
     private static Shader? _mirrorSea, _plainSea;
+    private bool _mirroring;
     private bool _reflects = true;
     [Export] public bool ScreenReflections
     {
@@ -29,13 +31,16 @@ public partial class CityWorld
         }
     }
 
-    private void ReflectSea()
+    private void ReflectSea(bool visible = true)
     {
+        _mirroring = _reflects && visible;
         _mirrorSea ??= GD.Load<Shader>("res://src/World/Ocean.gdshader");
         _plainSea ??= new Shader { Code = _mirrorSea.Code.Replace("shader_type spatial;", "shader_type spatial;\n#define STILL_WATER") };
         foreach (var water in new[] { _sea, _oldWater })
-            if (water != null) water.Shader = _reflects ? _mirrorSea : _plainSea;
+            if (water != null) water.Shader = _mirroring ? _mirrorSea : _plainSea;
     }
+
+    internal static float Seen(float radius) => MathF.Max(Reaches[WorldIndex.ReachFor(radius)], 10f);
 
     private float ReachOf(int kind) => !ModelCulling || Detail != LodMode.Automatic || kind == 0 || Reaches[kind] >= Everywhere ? Everywhere : Reaches[kind] * DetailScale;
 
@@ -67,5 +72,10 @@ public partial class CityWorld
         if (Occlusion is not { } occlusion || !Loaded || !IsInsideTree() || GetViewport().GetCamera3D() is not { } camera) return;
         LookOut(camera);
         occlusion.Update(camera, OcclusionCulling);
+        if (_reflects)
+        {
+            bool mirror = !OcclusionCulling || occlusion.Reflections(camera.GlobalPosition);
+            if (_mirroring != mirror) ReflectSea(mirror);
+        }
     }
 }

@@ -42,7 +42,7 @@ internal sealed class DisplayOptions
             Apply(new Settings(Mode.Windowed, saved));
             return;
         }
-        if (!loaded) return;
+        if (!loaded || (OS.GetCmdlineUserArgs().Contains("--max-graphics") && OS.GetCmdlineArgs().Contains("--resolution"))) return;
         var mode = (Mode)config.GetValue("display", "mode", 0).AsInt32();
         var size = config.GetValue("display", "resolution", Vector2I.Zero).AsVector2I();
         var desktop = Desktop;

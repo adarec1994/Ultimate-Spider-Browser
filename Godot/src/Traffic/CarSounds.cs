@@ -58,7 +58,6 @@ internal sealed partial class CarSounds : Node3D
     private readonly Speaker?[] _loops = new Speaker?[Groups.Length];
     private readonly float[] _pitch = new float[Groups.Length];
     private readonly VoiceBox _voice = new() { Name = "Voice" };
-    private Speaker? _shots;
     private float _hornDelay = 1f, _hornLength = 1f, _hornTimer, _siren, _speed;
     private bool _hornReady;
     public int Honks { get; private set; }
@@ -106,15 +105,16 @@ internal sealed partial class CarSounds : Node3D
             _pitch[i] = sound.Pitch;
         }
         player.Gain = level * gain;
-        player.PitchScale = Math.Max(0.05f, pitch * _pitch[i]);
+        player.Rate = pitch * _pitch[i];
     }
 
-    public void Shot(string group, float gain)
+    public void Shot(string group, float gain, bool stays = false)
     {
         if (_bank.Pick(group, _random, false) is not { } sound) return;
-        _shots ??= Player();
-        _shots.Gain = gain;
-        _shots.Play(sound.Wave, sound.Tone, sound.Pitch);
+        var shot = new Speaker { Gain = gain, Once = true };
+        AddChild(shot);
+        if (stays) Stay(shot);
+        shot.Play(sound.Wave, sound.Tone, sound.Pitch);
     }
 
     public void Say(string cue, float gain)
@@ -126,10 +126,17 @@ internal sealed partial class CarSounds : Node3D
         _hornReady = false;
     }
 
+    private static void Stay(Speaker shot)
+    {
+        var place = shot.GlobalTransform;
+        shot.TopLevel = true;
+        shot.GlobalTransform = place;
+    }
+
     public void Silence()
     {
         foreach (var player in _loops) player?.Stop();
-        _shots?.Stop();
+        foreach (var child in GetChildren()) if (child is Speaker { Once: true } shot) Stay(shot);
         _voice.Silence();
         _siren = _hornTimer = 0f;
         _hornReady = false;

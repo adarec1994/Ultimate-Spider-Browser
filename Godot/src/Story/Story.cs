@@ -146,19 +146,19 @@ public partial class Story : Node3D
         Fence();
         if (!held)
         {
-            Watch();
+            if (!_stopped) Watch();
             Buttons();
             _missions.Advance(step);
             AdvanceCars();
             FeelWeb();
-            Soak();
+            if (!_stopped) Soak();
         }
         _turns++;
         MeetMates();
         _machine.Advance(step);
         AdvanceDuel();
         KeepTogether(step);
-        PlayScene(step);
+        if (_stage != null) PlayScene(Hud?.Holding == true ? 0f : step);
         Sweep();
         Turn(step);
         AdvanceCredits(step);
@@ -367,6 +367,7 @@ public partial class Story : Node3D
         {
             _bringers.Remove(pack);
             _packs.Remove(pack);
+            if (Pack(pack) is { } file) _city.Life?.ReleasePeople(file);
         }
         foreach (var stranger in _strangers.Values.Concat<StoryEntity>(_passers.Values)) _machine.Forget(stranger);
         _strangers.Clear();

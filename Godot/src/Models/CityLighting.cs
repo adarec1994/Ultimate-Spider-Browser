@@ -7,13 +7,21 @@ namespace SpiderBrowser.Models;
 
 internal sealed partial class PcmShader
 {
-    private sealed class CityBinding
+    internal sealed class CityBinding
     {
+        public string Name = "";
+        public ShaderMaterial? Material;
+        public bool Hidden, CullBack;
+        public Shader? Program;
         public Vector3[]? Tints;
         public Texture2D?[]? Diffuse, Windows, Film;
+        public Texture2D? Picture, Mask;
+        public int Room;
+        public float Reference, Bias, Opacity = 1f;
+        public bool Solid, Blended, Scrolling, Checked, Glow;
+        public CityAtlas.Place? Location;
     }
 
-    private readonly Dictionary<ShaderMaterial, CityBinding> _sources = [];
     private readonly Dictionary<ShaderMaterial, CityBinding> _draws = [];
     private readonly List<Color> _distantColors = [];
     private sealed class Reel(ShaderMaterial material, StringName slot, Texture2D?[] frames, bool timed)
@@ -24,51 +32,123 @@ internal sealed partial class PcmShader
         {
             if (frames[(timed ? sky + 4 * frame : frame) % frames.Length] is not { } texture || texture == _shown) return;
             _shown = texture;
-            material.SetShaderParameter(slot, texture);
+            using Variant picture = texture;
+            material.SetShaderParameter(slot, picture);
         }
     }
 
     private static readonly StringName DiffuseSlot = "diffuse", InkSlot = "ink";
     private readonly List<Reel> _animated = [];
-    private readonly Dictionary<(ShaderMaterial Source, int Layer, int Detail, Vector2 Range), ShaderMaterial> _variants = [];
+    private readonly Dictionary<(CityBinding Source, int Layer, int Detail, Vector2 Range), ShaderMaterial> _variants = [];
 
-    internal ShaderMaterial Variant(ShaderMaterial source, int layer, int detail, Vector2 range)
+    internal bool Fades(int layer) => layer is 3 or CityAtlas.Baked || layer == 1 && DetailScale <= 2f;
+
+    internal ShaderMaterial Resolve(CityBinding binding)
     {
-        if (_variants.TryGetValue((source, layer, detail, range), out var variant)) return variant;
-        variant = (ShaderMaterial)source.Duplicate();
-        if (layer == 3) variant.Shader = Fading(source.Shader);
+        if (binding.Material == null) binding.Material = Build(binding, false);
+        if (binding.Program != null) _draws[binding.Material] = binding;
+        return binding.Material;
+    }
+
+    internal static Texture2D? Picture(CityBinding source) =>
+        source.Program != null ? source.Picture : source.Material?.GetShaderParameter(DiffuseSlot).AsGodotObject() as Texture2D;
+
+    private void LightSource(ShaderMaterial material, bool glow)
+    {
+        material.SetShaderParameter("lod_scale", DetailScale);
+        material.SetShaderParameter("night", SkyIndex == 1);
+        material.SetShaderParameter("glow", glow);
+        if (_light != null) material.SetShaderParameter("ramp", _light);
+        if (_windows != null) material.SetShaderParameter("window_ramp", _windows);
+    }
+
+    private ShaderMaterial Build(CityBinding binding, bool fades)
+    {
+        var source = new ShaderMaterial
+        {
+            ResourceName = binding.Name,
+            Shader = fades ? Fading(binding.Program!) : binding.Program,
+            RenderPriority = binding.Blended ? Overlay : 0
+        };
+        if (binding.Solid) source.SetMeta("solid", true);
+        if (binding.Blended) source.SetMeta("blended", true);
+        Atlas.Upload(binding.Picture);
+        Atlas.Upload(binding.Mask);
+        if (binding.Diffuse != null) foreach (var frame in binding.Diffuse) Atlas.Upload(frame);
+        if (binding.Windows != null) foreach (var frame in binding.Windows) Atlas.Upload(frame);
+        if (binding.Film != null) foreach (var frame in binding.Film) Atlas.Upload(frame);
+        LightSource(source, binding.Glow);
+        if (binding.Picture != null)
+        {
+            source.SetShaderParameter(DiffuseSlot, binding.Picture);
+            source.SetShaderParameter("has_texture", true);
+        }
+        if (binding.Mask != null)
+        {
+            source.SetShaderParameter(InkSlot, binding.Mask);
+            source.SetShaderParameter("window_mask", true);
+        }
+        if (binding.Bias != 0f) source.SetShaderParameter("depth_bias", binding.Bias);
+        if (binding.Reference != 0f) source.SetShaderParameter("alpha_reference", binding.Reference);
+        if (binding.Opacity != 1f) source.SetShaderParameter("opacity", binding.Opacity);
+        if (binding.Room != 0) source.SetShaderParameter("room", (float)binding.Room);
+        if (binding.Tints != null) source.SetShaderParameter("lod_color", binding.Tints[SkyIndex]);
+        return source;
+    }
+
+    internal ShaderMaterial Variant(CityBinding source, int layer, int detail, Vector2 range)
+    {
+        if (layer == 0) return Resolve(source);
+        var key = (source, layer, detail, range);
+        if (_variants.TryGetValue(key, out var variant)) return variant;
+        bool fades = Fades(layer);
+        if (source.Material == null) variant = Build(source, fades);
+        else
+        {
+            variant = (ShaderMaterial)source.Material.Duplicate();
+            if (fades) variant.Shader = Fading(source.Material.Shader);
+        }
         variant.SetShaderParameter("layer", layer);
         variant.SetShaderParameter("detail", detail);
         variant.SetShaderParameter("lod_range", range);
-        Track(source, variant);
-        return _variants[(source, layer, detail, range)] = variant;
+        if (source.Program != null) _draws[variant] = source;
+        return _variants[key] = variant;
     }
 
-    internal void PrepareWeather(ShaderMaterial material, GameAssets assets, GameEntry entry,
-        Vector3[]? tints, string diffuse, string windows, bool timed)
+    internal void PrepareWeather(CityBinding binding, GameAssets assets, GameEntry entry,
+        Vector3[]? tints, string diffuse, string windows, bool timed, int room, Texture2D? mask)
     {
-        if (!_sources.TryGetValue(material, out var binding)) return;
+        if (binding.Program == null) return;
         binding.Tints = tints;
+        binding.Room = room;
+        binding.Mask = mask;
         if (timed) (binding.Diffuse, binding.Windows) = (Frames(diffuse), Frames(windows));
-        else if (assets.Film(entry, diffuse) is { Length: > 1 } film) binding.Film = film;
+        else if (assets.Film(entry, diffuse, binding.Material == null) is { Length: > 1 } film) binding.Film = film;
 
-        Texture2D?[]? Frames(string name) => assets.Film(entry, name) is { Length: >= 4 } frames ? frames : null;
+        Texture2D?[]? Frames(string name) => assets.Film(entry, name, binding.Material == null) is { Length: >= 4 } frames ? frames : null;
     }
 
-    internal CityAtlas.Place? Placed(Material material) =>
-        material is ShaderMaterial source && _sources.TryGetValue(source, out var binding) && binding.Film == null
-            ? Atlas.Find(source, binding.Tints, binding.Diffuse, binding.Windows) : null;
-
-    internal void Drop(Material source)
+    internal CityAtlas.Place? Placed(CityBinding binding)
     {
-        if (source is ShaderMaterial shader) _sources.Remove(shader);
+        if (binding.Program == null || binding.Film != null) return null;
+        if (!binding.Checked)
+        {
+            binding.Location = Atlas.Make(binding);
+            binding.Checked = true;
+        }
+        return binding.Location;
     }
 
-    internal void Track(Material source, Material draw)
+    private readonly Dictionary<ShaderMaterial, ShaderMaterial> _leaving = [];
+
+    internal Material Leaving(Material source)
     {
-        if (source is ShaderMaterial sm && draw is ShaderMaterial target &&
-            _sources.TryGetValue(sm, out var binding))
-            _draws[target] = binding;
+        if (source is not ShaderMaterial solid) return source;
+        if (_leaving.TryGetValue(solid, out var copy)) return copy;
+        copy = Clone(solid);
+        copy.Shader = Fading(solid.Shader);
+        copy.SetShaderParameter("layer", 7);
+        return _leaving[solid] = copy;
     }
 
     internal ShaderMaterial Clone(ShaderMaterial source)
@@ -79,32 +159,31 @@ internal sealed partial class PcmShader
         return copy;
     }
 
-    internal Vector2 DistantTint(ShaderMaterial material)
+    internal Vector2 DistantTint(CityBinding entry)
     {
-        int index = _distantColors.Count / 4;
-        _sources.TryGetValue(material, out var entry);
-        var fallback = material.GetShaderParameter("diffuse").AsGodotObject() as Texture2D;
+        int index = _distantColors.Count / 8;
+        bool glazed = entry.Mask != null, wall = (entry.Room & 7) is 2 or 3;
+        var fallback = entry.Picture;
         for (int i = 0; i < 4; ++i)
         {
-            var tex = entry?.Diffuse?[i] ?? fallback;
-            var average = tex?.GetMeta("_average", Colors.Gray).AsColor() ?? Colors.Gray;
-            var tint = entry?.Tints?[i] ?? Vector3.One;
-            _distantColors.Add(average * new Color(tint.X, tint.Y, tint.Z));
+            var average = Atlas.Average(entry.Diffuse?[i] ?? fallback);
+            var tint = entry.Tints?[i] ?? Vector3.One;
+            _distantColors.Add(new Color(average.R * tint.X, average.G * tint.Y, average.B * tint.Z, glazed ? average.A : 1f));
         }
-        return new Vector2(index % 256, index / 256 * 4);
+        for (int i = 0; i < 4; ++i) _distantColors.Add(glazed ? Atlas.Average(entry.Windows?[i] ?? entry.Mask) : Colors.Black);
+        return new Vector2(index % 256 + (wall ? 0.5f : 0f), index / 256 * 8);
     }
 
     internal void FinishCity(ShaderMaterial streets, ShaderMaterial towers)
     {
-        Track(streets, streets);
-        Track(streets, towers);
-        _sources.Clear();
+        if (_draws.TryGetValue(streets, out var street)) _draws[towers] = street;
+        _variants.Clear();
         _atlas?.Close();
         if (_distantColors.Count != 0)
         {
-            using var image = Image.CreateEmpty(256, 4 * ((_distantColors.Count + 1023) / 1024), false, Image.Format.Rgb8);
+            using var image = Image.CreateEmpty(256, 8 * ((_distantColors.Count + 2047) / 2048), false, Image.Format.Rgba8);
             for (int i = 0; i < _distantColors.Count; ++i)
-                image.SetPixel(i / 4 % 256, i / 1024 * 4 + i % 4, _distantColors[i]);
+                image.SetPixel(i / 8 % 256, i / 2048 * 8 + i % 8, _distantColors[i]);
             var palette = ImageTexture.CreateFromImage(image);
             foreach (var target in new[] { streets, towers })
             {
@@ -143,8 +222,7 @@ internal sealed partial class PcmShader
     internal void Haze(Vector3? color)
     {
         _haze = color;
-        using var horizon = new StringName("horizon");
-        foreach (var material in _draws.Keys) material.SetShaderParameter(horizon, Horizon);
+        RenderingServer.GlobalShaderParameterSet(PaintedLight.Horizon, Horizon);
     }
 
     internal void ChangeSky(GameAssets assets, CityWorld.SkyType sky, ShaderMaterial streets, ShaderMaterial towers)
@@ -154,14 +232,12 @@ internal sealed partial class PcmShader
         foreach (var reel in _animated) reel.Forget();
         int slot = SkyIndex;
         _atlas?.ChangeSky(slot);
-        using var horizon = new StringName("horizon");
         using var night = new StringName("night");
         using var ramp = new StringName("ramp");
         using var windowRamp = new StringName("window_ramp");
         using var tint = new StringName("lod_color");
         foreach (var (material, binding) in _draws)
         {
-            material.SetShaderParameter(horizon, Horizon);
             material.SetShaderParameter(night, slot == 1);
             if (_light != null) material.SetShaderParameter(ramp, _light);
             if (_windows != null) material.SetShaderParameter(windowRamp, _windows);

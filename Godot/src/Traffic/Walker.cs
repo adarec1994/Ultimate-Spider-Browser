@@ -589,6 +589,12 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         Mood = Mood.Down;
     }
 
+    public void Vanish()
+    {
+        Health = 0f;
+        Remove();
+    }
+
     public void Hit()
     {
         if (!Active || Mood is Mood.Down or Mood.Fed) return;

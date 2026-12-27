@@ -24,6 +24,9 @@ public partial class SymbioteChain : MeshInstance3D
     [Export] public Vector3 Point5 { get => _points[4]; set => Change(ref _points[4], value); }
     [Export] public Vector3 Point6 { get => _points[5]; set => Change(ref _points[5], value); }
 
+    internal Color? Dye { get; init; }
+    internal float Taper { get; init; } = 0.72f;
+
     private readonly Vector3[] _points = new Vector3[6];
     private Vector3 _profile;
     private Vector3[] _curve = [], _vertices = [], _normals = [];
@@ -62,7 +65,7 @@ public partial class SymbioteChain : MeshInstance3D
         _colors = new Color[_vertices.Length];
         _circle = new Vector2[sides];
         _indices = new int[(_curve.Length - 1) * sides * 6];
-        Color color = Shape switch
+        Color color = Dye ?? Shape switch
         {
             CrossSection.Tongue => new(0.55f, 0.060f, 0.095f),
             CrossSection.Blade => new(0.62f, 0.035f, 0.025f),
@@ -104,7 +107,21 @@ public partial class SymbioteChain : MeshInstance3D
             float tip = MathF.Pow(Math.Clamp((1 - along) / 0.56f, 0, 1), 1.18f);
             return new Vector2(0.26f, 0.070f) * (diameter * root * tip);
         }
-        return Vector2.One * (diameter * 0.5f * (1 - 0.72f * along));
+        return Vector2.One * (diameter * 0.5f * (1 - Taper * along));
+    }
+
+    internal void Lay(Transform3D into, Vector3[] path, float width)
+    {
+        for (int i = 0; i < _points.Length; ++i) _points[i] = into * path[i];
+        _profile = new Vector3(width, 0f, 0f);
+        Schedule();
+    }
+
+    internal void Fold()
+    {
+        if (_profile == Vector3.Zero) return;
+        _profile = Vector3.Zero;
+        Schedule();
     }
 
     private float _extension;

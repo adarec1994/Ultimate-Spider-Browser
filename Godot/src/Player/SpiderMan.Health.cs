@@ -270,7 +270,7 @@ public partial class SpiderMan
         PlayOnce(Motion.Has(fall.State) ? fall.State : "idle");
         ActionTime = float.PositiveInfinity;
         var world = new Surroundings(GetWorld3D().DirectSpaceState) { Ignored = off?.GetRid() ?? default };
-        _doll = new Ragdoll(Rig, this is Venom ? RagdollParts.Venom : RagdollParts.Man, world, Vector3.Zero, fall.Cold ? null : Motion.ClipFor(fall.State));
+        _doll = new Ragdoll(Rig, Huge ? RagdollParts.Venom : RagdollParts.Man, world, Vector3.Zero, fall.Cold ? null : Motion.ClipFor(fall.State));
         if (push != Vector3.Zero) _doll.SetSpeed(GameSpace.ToGodot(push));
         if (fall.Keep != 1f) _doll.SetSpeed(_doll.Speed * fall.Keep);
         _doll.Kick(fall.Push(GameSpace.ToGodot(way)));

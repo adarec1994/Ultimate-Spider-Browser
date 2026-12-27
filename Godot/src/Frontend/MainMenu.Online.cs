@@ -18,7 +18,7 @@ public partial class MainMenu
     private ChatBox? _chat;
     private string _playerName = "", _typing = "", _typed = "", _late = "";
     private int _audience, _part;
-    private static readonly HeroRole[] Guests = [.. HeroRole.All.Where(r => r.Guest)];
+    private static readonly HeroRole[] Guests = [.. HeroRole.All.Where(r => r.Joins)];
     private ulong _copied;
     private bool Copied => Time.GetTicksMsec() < _copied;
     private ulong[] _servers = [];

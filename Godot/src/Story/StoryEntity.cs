@@ -48,7 +48,7 @@ internal class StoryEntity
         if (_grouped) return _groups;
         _grouped = true;
         string name = File[(File.LastIndexOfAny(['\\', '/']) + 1)..];
-        if (name == "" || assets.Resources.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(name)) is not { } entry) return null;
+        if (name == "" || assets.Find(4, GameAssets.Hash(name)) is not { } entry) return null;
         var table = new SoundTable(assets, []);
         try { table.Read(entry.ReadBytes(16 << 20)); }
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or ArgumentException) { return null; }
@@ -63,7 +63,7 @@ internal class StoryEntity
         if (_handled) return _handle;
         _handled = true;
         string name = File[(File.LastIndexOfAny(['\\', '/']) + 1)..];
-        if (name != "" && assets.Resources.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash(name)) is { } entry) _handle = Combat.Handle.Of(entry.ReadBytes(1 << 20));
+        if (name != "" && assets.Find(4, GameAssets.Hash(name)) is { } entry) _handle = Combat.Handle.Of(entry.ReadBytes(1 << 20));
         return _handle;
     }
 
@@ -95,6 +95,7 @@ internal class StoryEntity
     protected virtual Node3D? Part(string name)
     {
         if (!Valid) return null;
+        if (LampHolder.On(Body!, name) is { } lamp) return lamp;
         if (Skeleton(Body!) is not { } skeleton) return Body!.FindChild(name, true, false) as Node3D;
         if (skeleton.GetNodeOrNull<BoneAttachment3D>(name.ToUpperInvariant()) is { } piece) return piece;
         int bone = skeleton.FindBone(name);
@@ -237,7 +238,7 @@ internal class StoryEntity
     {
         if (!Valid || File == "") return null;
         uint hash = GameAssets.Hash(File[(File.LastIndexOfAny(['\\', '/']) + 1)..]);
-        if (assets.Resources.FirstOrDefault(e => e.Type == 21 && e.Hash == hash) is not { } mesh) return SceneFigure.Parted(Body!);
+        if (assets.Find(21, hash) is not { } mesh) return SceneFigure.Parted(Body!);
         return Skeleton(Body!) is { } bones ? SceneFigure.Over(assets, mesh, bones) : SceneFigure.Of(assets, mesh, Body);
     }
 
@@ -339,7 +340,7 @@ internal sealed class StoryHero(Func<SpiderMan?> hero) : StoryEntity
 
     public override SceneFigure? Puppet(GameAssets assets)
     {
-        string name = Player is Venom ? "VENOM" : "ULTIMATE_SPIDERMAN";
+        string name = Player is { Huge: true } ? "VENOM" : "ULTIMATE_SPIDERMAN";
         uint hash = GameAssets.Hash(name);
         return Player is { Rig: { } bones } && assets.TryGet($"game://packs/pc/{name}.PCPACK", out var pack) && pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == hash) is { } mesh
             ? SceneFigure.Over(assets, mesh, bones) : null;

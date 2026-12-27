@@ -20,8 +20,7 @@ internal sealed class WalkerModel
     private readonly AnimationPlayer _player;
     internal bool Rests { get; set; }
     private float _stride;
-    private readonly GameAssets _assets;
-    private readonly GameEntry _entry;
+    private readonly Wardrobe.Palette _palette;
     private readonly MeshInstance3D _geometry;
     private readonly Wardrobe? _wardrobe;
     private readonly ArrayMesh[] _shapes = [];
@@ -36,7 +35,7 @@ internal sealed class WalkerModel
     public Node3D Root { get; } = new();
     public VoiceBox Voice { get; } = new() { Name = "Voice" };
 
-    public WalkerModel(GameAssets assets, GameEntry entry, bool female)
+    public WalkerModel(GameAssets assets, GameEntry entry, bool female, Wardrobe.Palette palette)
     {
         var body = assets.Build(entry, out _, out var library);
         Root.AddChild(body);
@@ -47,7 +46,7 @@ internal sealed class WalkerModel
         _geometry = body.GetNode<MeshInstance3D>("Geometry");
         Root.AddChild(Voice);
 
-        (_assets, _entry) = (assets, entry);
+        _palette = palette;
         _wardrobe = assets.Find(entry, 4, entry.Hash) is { } entity ? Wardrobe.Read(entity.ReadBytes(1 << 20), assets.Mount.HashNames) : null;
         if (_wardrobe != null) _shapes = [.. _wardrobe.Outfits.Select(o => assets.Shape(entry, o.Parts))];
         _pictures = [.. Clothes.Select(name => assets.Find(entry, 8, GameAssets.Hash(name))).OfType<GameEntry>().Select(list => Wardrobe.Pictures(assets, list, entry)).Where(p => p.Length > 1)];
@@ -93,10 +92,12 @@ internal sealed class WalkerModel
         _look = look;
         if (_wardrobe is not { } wardrobe) return;
         var random = new Random(look);
-        var outfit = wardrobe.Outfits[random.Next(wardrobe.Outfits.Count)];
+        int index = random.Next(wardrobe.Outfits.Count);
+        var outfit = wardrobe.Outfits[index];
         int number = Wardrobe.Number(random);
         Voice.Speaker = wardrobe.Speaker(outfit, number, random) ?? "";
-        Wardrobe.Wear(_assets, _entry, _geometry, _pictures, outfit, number);
+        _geometry.Mesh = _shapes[index];
+        Wardrobe.Dress(_geometry, _pictures, outfit, number, _palette);
     }
 
     public void Show(Walker walker)

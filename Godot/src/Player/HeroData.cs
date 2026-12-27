@@ -16,7 +16,7 @@ internal static class HeroData
     internal static SpiderMan Create(GameAssets assets, HeroRole role)
     {
         if (role == HeroRole.Sable) return SableData.Create(assets);
-        bool venom = role.Symbiote;
+        bool agent = role == HeroRole.Agent, venom = role.Symbiote || agent;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
         if (!assets.TryGet(pack, out var actor)) throw new InvalidDataException("Missing " + pack);
@@ -35,11 +35,12 @@ internal static class HeroData
             if (rig is not Skeleton3D || library == null || !library.HasAnimation(venom ? "venidl" : "usmidl"))
                 throw new InvalidDataException("Missing gameplay rig or animation library.");
             if (role.Kit is { } kit) library = GuestMoves.Own(kit, library);
+            if (agent) library = AgentData.Own((Skeleton3D)rig);
             visual.GetNode<AnimationPlayer>("AnimationPlayer").AddAnimationLibrary("", library);
             var data = Resource(3, name).ReadBytes(4 << 20);
             var container = Resource(1, name);
             byte[] motion = container.ReadBytes(16 << 20);
-            if (venom) CharacterAnimations.AddSecondaryRig(assets, container, motion, (Skeleton3D)rig, library);
+            if (venom && !agent) CharacterAnimations.AddSecondaryRig(assets, container, motion, (Skeleton3D)rig, library);
             var clips = library.GetAnimationList().Where(n => n != "RESET")
                 .ToDictionary(n => GameAssets.Hash(n.ToString()), n => n.ToString());
             var hero = visual.GetNode<HeroMotion>("AnimationTree");
@@ -77,6 +78,7 @@ internal static class HeroData
             body.Tuning = ReadTuning(tuning, assets.Mount.HashNames);
             hero.Flags = flags;
             if (role.Kit is { } moves) GuestMoves.Teach(moves, body, hero, library);
+            if (agent) AgentData.Teach(body, hero, library);
             byte[] entity = Resource(4, name).ReadBytes(16 << 20);
             if (Health.Find(entity) is { } most) body.Health.Refill(most);
             body.Impacts = new(Resource(4, name), entity);
@@ -90,6 +92,13 @@ internal static class HeroData
             if (venom)
             {
                 VenomData.Configure(body, assets, model, sounds);
+                if (body is AgentVenom suited)
+                {
+                    AgentVoice.Teach(assets, sounds);
+                    suited.Effects = new AgentEffects(assets);
+                    suited.Arming = () => suited.Issue(assets);
+                    body.Streak = suited.Effects.Trail;
+                }
                 Preload();
                 GD.Print($"[Player] {model.Name}, {clips.Count} clips, {states.Count} animation states.");
                 return body;

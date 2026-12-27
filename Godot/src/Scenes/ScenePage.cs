@@ -46,6 +46,7 @@ internal sealed partial class ScenePage : Control
         TextureFilter = TextureFilterEnum.Linear;
         ProcessMode = ProcessModeEnum.Always;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Material = new ShaderMaterial { Shader = _paper };
     }
 
     public bool Covers { get; private set; }
@@ -196,7 +197,8 @@ internal sealed partial class ScenePage : Control
         window.Within = new Rect2(0f, (taken.End.Y - shown.End.Y) / taken.Size.Y, shown.Size.X / taken.Size.X, shown.Size.Y / taken.Size.Y);
 
         float shape = picture.Size.X / picture.Size.Y, side = MathF.Tan(0.5f * width);
-        var half = shape < 16f / 9f ? new Vector2(0.5625f * side * shape, 0.5625f * side) : new Vector2(side, side / shape);
+        float tall = Own.Equals(name, StringComparison.OrdinalIgnoreCase) ? MathF.Min(0.75f, Size.Y / MathF.Max(1f, Size.X)) : 0.75f;
+        var half = shape < 1f / tall ? new Vector2(tall * side * shape, tall * side) : new Vector2(side, side / shape);
         const float near = 0.1f;
         var centre = (taken.GetCenter() - picture.GetCenter()) / picture.Size * 2f * half * near;
         window.Eye.SetFrustum(taken.Size.Y / picture.Size.Y * 2f * half.Y * near, centre, near, 10000f);
@@ -210,6 +212,21 @@ internal sealed partial class ScenePage : Control
         Recolor(window, panel);
     }
 
+    private const float Aside = 8f;
+    private static readonly Shader _paper = new()
+    {
+        Code = """
+            shader_type canvas_item;
+            render_mode unshaded, blend_premul_alpha;
+            varying vec4 tone;
+            void vertex() { tone = COLOR; }
+            void fragment() {
+                bool window = UV.x > 4.0;
+                vec4 seen = texture(TEXTURE, window ? UV - vec2(8.0, 0.0) : UV);
+                COLOR = window ? seen * tone.a : vec4(seen.rgb * tone.rgb, 1.0) * seen.a * tone.a;
+            }
+            """
+    };
     private static Shader? _ramp;
 
     private void Recolor(Window window, Shown panel)
@@ -290,15 +307,18 @@ internal sealed partial class ScenePage : Control
                 {
                     float share = alpha * keys.Number(frame, part, 5);
                     if ((keys.Whole(frame, part, 6) & 1) == 0 || share <= 0f || keys.Named(part, keys.Whole(frame, part, 4)) is not { } name || Picture(name) is not { } picture) break;
-                    var of = keys.Sides(frame, part, 0);
-                    Lay(size.X < 0f || size.Y < 0f ? new Rect2(-size * 0.5f, size) : whole, new Color(1f, 1f, 1f, share), picture, new Rect2(of.Position.X, 1f - of.End.Y, of.Size));
+                    var area = size.X < 0f || size.Y < 0f ? new Rect2(-size * 0.5f, size) : whole;
+                    var lies = keys.Sides(frame, part, 0);
+                    if ((keys.Whole(frame, part, 6) & 2) != 0) lies = new Rect2((lies.Position - new Vector2(pose.Origin.X, pose.Origin.Y) - area.Position) / area.Size, lies.Size / area.Size);
+                    if (lies.Size.X == 0f || lies.Size.Y == 0f) break;
+                    Lay(area, new Color(1f, 1f, 1f, share), picture, new Rect2(-lies.Position.X / lies.Size.X, (lies.End.Y - 1f) / lies.Size.Y, Vector2.One / lies.Size));
                     break;
                 }
                 case PanelKeys.View: case PanelKeys.View + 1:
                 {
                     float share = alpha * keys.Number(frame, part, 5);
                     if ((keys.Whole(frame, part, 6) & 1) == 0 || share <= 0f || !_windows.TryGetValue((keys.Name, part), out var window)) break;
-                    Lay(new Rect2(whole.Position + window.Fills.Position * whole.Size, window.Fills.Size * whole.Size), new Color(1f, 1f, 1f, share), window.View.GetTexture(), window.Within);
+                    Lay(new Rect2(whole.Position + window.Fills.Position * whole.Size, window.Fills.Size * whole.Size), new Color(1f, 1f, 1f, share), window.View.GetTexture(), new Rect2(window.Within.Position + Vector2.Right * Aside, window.Within.Size));
                     break;
                 }
                 case PanelKeys.Fill: case PanelKeys.Fill + 1:

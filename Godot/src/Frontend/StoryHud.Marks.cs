@@ -9,7 +9,7 @@ namespace SpiderBrowser.Frontend;
 
 public partial class StoryHud
 {
-    private const float ArrowAhead = 2f, ArrowAbove = 0.7f, ArrowSpin = 3f;
+    private const float ArrowAhead = 2f, ArrowAbove = 0.7f, ArrowSpin = 3f, Upright = 0.75f;
     private Node3D? _arrow;
     private bool _noArrow, _indoors;
     private float _spin, _alarmAge;
@@ -27,7 +27,8 @@ public partial class StoryHud
         }
         _spin = (_spin + ArrowSpin * dt) % MathF.Tau;
         var eye = camera.IsPhysicsInterpolatedAndEnabled() ? camera.GetGlobalTransformInterpolated() : camera.GlobalTransform;
-        var at = GameSpace.ToGodot(eye * new Vector3(0f, ArrowAbove, -ArrowAhead));
+        float wide = Math.Max(1f, Size.X * Upright / Math.Max(1f, Size.Y));
+        var at = GameSpace.ToGodot(eye * new Vector3(0f, ArrowAbove, -ArrowAhead * wide));
         var way = aim.Target.Place - at;
         way = way.LengthSquared() > 1e-6f ? way.Normalized() : Vector3.Back;
         var side = MathF.Abs(way.Y) < 0.999f ? Vector3.Up.Cross(way).Normalized() : Vector3.Right;
@@ -41,7 +42,7 @@ public partial class StoryHud
     {
         if (_arrow != null || _noArrow) return _arrow;
         _noArrow = true;
-        if (_assets.Resources.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash("US_ARROW")) is not { } entry) return null;
+        if (_assets.Find(21, GameAssets.Hash("US_ARROW")) is not { } entry) return null;
         try { _arrow = _assets.Build(entry, out _, out _, animate: false); }
         catch (Exception e)
         {
@@ -192,11 +193,15 @@ public partial class StoryHud
             }
             """;
         private static Shader? _shader;
+        private static readonly StringName MapArt = "art", MapArea = "area", MapAhead = "ahead", MapTilt = "tilt";
+        private static readonly Vector3 View = new(Wide * (1f + Beneath / 55f), Tall * (1f + Beneath / 45f), Away);
 
         private readonly StoryHud _hud;
         private readonly Control _window = new() { Name = "Window", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         private readonly List<(ColorRect Sheet, ShaderMaterial Look, int Street)> _sheets = [];
         private Vector3 _ahead = Vector3.Back;
+        private Vector2 _center = Vector2.Inf;
+        private float _lean;
         private float _tick;
         private const float MapHead = 0.36f;
 
@@ -221,35 +226,56 @@ public partial class StoryHud
             for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f)
                 foreach (var tracker in _hud._story.Trackers)
                     if (tracker.Ring > 0) --tracker.Ring;
-            _ahead = _hud.Ahead();
-            var (sin, cos) = MathF.SinCos(_hud.Lean());
+            var ahead = _hud.Ahead();
+            float lean = _hud.Lean();
             var here = _hud._story.Hero.Place;
+            var center = new Vector2(here.X, here.Z);
+            QueueRedraw();
+            if (_center == center && _ahead == ahead && _lean == lean) return;
+            (_center, _ahead, _lean) = (center, ahead, lean);
+            var (sin, cos) = MathF.SinCos(lean);
+            var facing = new Vector2(ahead.X, ahead.Z);
+            var bounds = Footprint(center, facing, sin, cos);
             int used = 0;
             for (int i = 0; i < _hud._streets.Count; ++i)
             {
                 var (_, area, art) = _hud._streets[i];
-                if (!area.Grow(500f).HasPoint(new Vector2(here.X, here.Z))) continue;
+                if (!area.Intersects(bounds)) continue;
                 if (used == _sheets.Count) _sheets.Add(Sheet());
                 var (sheet, look, street) = _sheets[used];
                 if (street != i)
                 {
-                    look.SetShaderParameter("art", art);
+                    look.SetShaderParameter(MapArt, art);
                     _sheets[used] = (sheet, look, i);
                 }
-                look.SetShaderParameter("area", new Vector4(area.Position.X - here.X, area.Position.Y - here.Z, area.End.X - here.X, area.End.Y - here.Z));
-                look.SetShaderParameter("ahead", new Vector2(_ahead.X, _ahead.Z));
-                look.SetShaderParameter("tilt", new Vector2(sin, cos));
+                look.SetShaderParameter(MapArea, new Vector4(area.Position.X - here.X, area.Position.Y - here.Z, area.End.X - here.X, area.End.Y - here.Z));
+                look.SetShaderParameter(MapAhead, facing);
+                look.SetShaderParameter(MapTilt, new Vector2(sin, cos));
                 sheet.Visible = true;
                 ++used;
             }
             for (int i = used; i < _sheets.Count; ++i) _sheets[i].Sheet.Visible = false;
-            QueueRedraw();
+        }
+
+        private static Rect2 Footprint(Vector2 center, Vector2 ahead, float sin, float cos)
+        {
+            var right = new Vector2(ahead.Y, -ahead.X) * View.X;
+            var bounds = new Rect2(center, Vector2.Zero);
+            for (int edge = -1; edge <= 1; edge += 2)
+            {
+                float y = edge * View.Y;
+                float along = y * View.Z / (sin - y * cos);
+                var middle = center + ahead * along;
+                var side = right * (View.Z + along * cos);
+                bounds = bounds.Expand(middle - side).Expand(middle + side);
+            }
+            return bounds.Grow(1f);
         }
 
         private (ColorRect, ShaderMaterial, int) Sheet()
         {
             var look = new ShaderMaterial { Shader = _shader ??= new Shader { Code = Ground } };
-            look.SetShaderParameter("view", new Vector3(Wide * (1f + Beneath / 55f), Tall * (1f + Beneath / 45f), Away));
+            look.SetShaderParameter("view", View);
             var sheet = new ColorRect { Material = look, MouseFilter = MouseFilterEnum.Ignore };
             _window.AddChild(sheet);
             sheet.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

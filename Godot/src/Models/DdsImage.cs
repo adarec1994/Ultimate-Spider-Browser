@@ -7,9 +7,12 @@ namespace SpiderBrowser.Models;
 
 internal static class DdsImage
 {
-    public static Image? Read(GameEntry entry)
+    public static Image? Read(GameEntry entry) => Read(Source(entry));
+
+    internal static byte[] Source(GameEntry entry) => entry.ReadBytes(32 << 20);
+
+    internal static Image? Read(byte[] data)
     {
-        byte[] data = entry.ReadBytes(32 * 1024 * 1024);
         if (data.Length < 128 || !data.AsSpan().StartsWith("DDS "u8)) return null;
         int Int(int at) => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(at));
         int w = Int(16), h = Int(12);
@@ -37,6 +40,7 @@ internal static class DdsImage
             return Image.CreateFromData(w, h, false, Image.Format.Rgba8, rgba);
         }
 
+        data = (byte[])data.Clone();
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(28), 1);
         var image = new Image();
         if (image.LoadDdsFromBuffer(data) == Error.Ok && !image.IsEmpty()) return image;

@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using SpiderBrowser.Archive;
 
 namespace SpiderBrowser.Models;
@@ -32,22 +34,56 @@ internal sealed partial class PcmReader
         }
     }
 
+    internal sealed class Plan(PcmReader reader)
+    {
+        private readonly Dictionary<int, PcmShader.CityBinding> _paints = new(reader._materials.Count);
+
+        public void Include(int part)
+        {
+            int n = reader.Int(part + 8), table = reader.Table(reader.Int(part + 12), n, 8, 4096);
+            for (int i = 0; i < n; ++i)
+            {
+                int key = reader.Int(reader.Table(reader.Int(table + 8*i + 4), 1, 76, 1));
+                if (!_paints.ContainsKey(key)) _paints.Add(key, reader.WorldMaterial(key, true));
+            }
+        }
+
+        public void Add(WorldBatch batch, int part, int layer, Vector2 range = default, Transform3D? mount = null) =>
+            reader.Emit(batch, part, layer, range, mount, _paints);
+    }
+
+    internal Task<(string District, PcmReader Reader, WorldBatch Batch)> PrepareDistrict(string district, int layer, int detail, bool walls = false)
+    {
+        var plan = new Plan(this);
+        foreach (int part in WorldParts) plan.Include(part);
+        return Task.Run(() =>
+        {
+            var output = new WorldBatch(detail);
+            foreach (int part in WorldParts) plan.Add(output, part, layer);
+            if (walls) output.FindWalls();
+            return (district, this, output);
+        });
+    }
+
     internal void Emit(WorldBatch output, int part, int layer = 0, Vector2 range = default, Transform3D? mount = null)
+        => Emit(output, part, layer, range, mount, null);
+
+    private void Emit(WorldBatch output, int part, int layer, Vector2 range, Transform3D? mount, Dictionary<int, PcmShader.CityBinding>? paints)
     {
         int n = Int(part + 8), table = Table(Int(part + 12), n, 8, 4096);
-        string name = Name(Int(part));
         if (layer == -1)
         {
+            string name = Name(Int(part));
             int suffix = name.Length;
             while (suffix > 0 && char.IsDigit(name[suffix-1])) --suffix;
             layer = suffix > 0 && name[suffix-1] == 'c' ? 1 : 0;
         }
-        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), range, _assets.Materials, mount ?? Transform3D.Identity);
+        output.Begin(layer, GameSpace.ToGodot(Vec(part + 32)), Float(part + 48), range, _assets.Materials, mount ?? Transform3D.Identity);
         for (int i = 0; i < n; ++i)
-            AddSection(null, Table(Int(table + 8*i + 4), 1, 76, 1), output);
+            AddSection(null, Table(Int(table + 8*i + 4), 1, 76, 1), output, paints);
     }
 
-    internal Material? WorldMaterial(string name)
+    internal PcmShader.CityBinding? WorldMaterial(string name)
     {
         foreach (int key in _materials.Keys)
             if (Name(key).Equals(name, StringComparison.OrdinalIgnoreCase)) return WorldMaterial(key);
@@ -59,37 +95,107 @@ internal sealed partial class PcmReader
 
 internal sealed class WorldBatch(int detail)
 {
-    internal sealed class Surface
+    internal sealed class Surface(Surface? source = null)
     {
+        public bool Solid;
+
+        public void Clear()
+        {
+            Points.Clear();
+            Normals.Clear();
+            Uv.Clear();
+            Centers.Clear();
+            Colors.Clear();
+            Indices.Clear();
+        }
+
+        public void Reserve(int points, int indices, bool centers = true)
+        {
+            Points.EnsureCapacity(points);
+            Normals.EnsureCapacity(points);
+            Uv.EnsureCapacity(points);
+            Colors.EnsureCapacity(points);
+            if (centers) Centers.EnsureCapacity(points);
+            Indices.EnsureCapacity(indices);
+        }
+
+        public static Span<T> Extend<T>(List<T> values, int length)
+        {
+            int start = values.Count;
+            CollectionsMarshal.SetCount(values, start + length);
+            return CollectionsMarshal.AsSpan(values)[start..];
+        }
+
+        public void Connect(List<int> source, int offset)
+        {
+            var from = CollectionsMarshal.AsSpan(source);
+            var to = Extend(Indices, from.Length);
+            for (int i = 0; i < from.Length; ++i) to[i] = from[i] + offset;
+        }
+
         public void Into(ArrayMesh mesh, Material? material)
         {
-            using var a = new Godot.Collections.Array();
-            a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = Points.ToArray();
-            a[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
-            a[(int)Mesh.ArrayType.TexUV] = Uv.ToArray();
-            if (Centers.Count != 0) a[(int)Mesh.ArrayType.TexUV2] = Centers.ToArray();
-            a[(int)Mesh.ArrayType.Color] = Colors.ToArray();
-            a[(int)Mesh.ArrayType.Index] = Indices.ToArray();
+            using var a = Pack();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
             if (material != null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
 
-        public readonly List<Vector3> Points = [], Normals = [];
-        public readonly List<Vector2> Uv = [], Centers = [];
-        public readonly List<Color> Colors = [];
-        public readonly List<int> Indices = [];
+        public Godot.Collections.Array Pack()
+        {
+            var a = new Godot.Collections.Array();
+            a.Resize((int)Mesh.ArrayType.Max);
+            Set(Mesh.ArrayType.Vertex, CollectionsMarshal.AsSpan(Points));
+            Set(Mesh.ArrayType.Normal, CollectionsMarshal.AsSpan(Normals));
+            Set(Mesh.ArrayType.TexUV, CollectionsMarshal.AsSpan(Uv));
+            if (Centers.Count != 0) Set(Mesh.ArrayType.TexUV2, CollectionsMarshal.AsSpan(Centers));
+            Set(Mesh.ArrayType.Color, CollectionsMarshal.AsSpan(Colors));
+            Set(Mesh.ArrayType.Index, CollectionsMarshal.AsSpan(Indices));
+            return a;
+
+            void Set(Mesh.ArrayType slot, Variant values)
+            {
+                using (values) a[(int)slot] = values;
+            }
+        }
+
+        public readonly List<Vector3> Points = source?.Points ?? [], Normals = source?.Normals ?? [];
+        public readonly List<Vector2> Uv = source?.Uv ?? [], Centers = [];
+        public readonly List<Color> Colors = source?.Colors ?? [];
+        public readonly List<int> Indices = source?.Indices ?? [];
     }
-    private readonly Dictionary<(Material Source, int Layer, Vector2 Range), Surface> _surfaces = [];
+    internal sealed class Buffers
+    {
+        public readonly Surface Skyline = new();
+        private readonly List<Surface> _groups = [];
+
+        public Surface Group(int index)
+        {
+            if (index == _groups.Count) _groups.Add(new());
+            var group = _groups[index];
+            group.Clear();
+            return group;
+        }
+    }
+
+    private readonly Dictionary<(PcmShader.CityBinding Source, int Layer, Vector2 Range), Surface> _surfaces = [];
+
+    internal IEnumerable<(Material Material, Surface Data)> Parts()
+    {
+        foreach (var ((source, _, _), surface) in _surfaces)
+            yield return (_materials.Resolve(source), surface);
+    }
+
     private int _layer;
     private Vector3 _center;
+    private float _reach;
     private Vector2 _range;
     private Transform3D _mount = Transform3D.Identity;
 
     private PcmShader _materials = null!;
 
-    internal void Begin(int layer, Vector3 center, Vector2 range, PcmShader materials, Transform3D mount)
+    internal void Begin(int layer, Vector3 center, float radius, Vector2 range, PcmShader materials, Transform3D mount)
     {
+        _reach = Mathf.Clamp(radius + MathF.Min(CityWorld.Seen(radius), 157f) * materials.DetailScale, 0f, 2047f) / 2048f;
         _materials = materials;
         _layer = layer;
         _center = center;
@@ -97,12 +203,11 @@ internal sealed class WorldBatch(int detail)
         _mount = mount;
     }
 
-    internal void Append(Material material, Vector3[] vertices, Vector3[] normals,
-        Vector2[] uv, Color[] colors, List<int> indices, Vector2[]? second = null)
+    internal void Append(PcmShader.CityBinding material, Span<Vector3> vertices, Span<Vector3> normals,
+        Span<Vector2> uv, ReadOnlySpan<Color> colors, List<int> indices, Vector2[]? second = null, bool solid = false)
     {
-        if (material is ShaderMaterial sm && sm.GetShaderParameter("debug_volume").AsBool()) return;
         var key = (material, _layer, _range);
-        if (!_surfaces.TryGetValue(key, out var dst)) _surfaces.Add(key, dst = new());
+        if (!_surfaces.TryGetValue(key, out var dst)) _surfaces.Add(key, dst = new Surface { Solid = solid });
         if (_mount != Transform3D.Identity)
             for (int i = 0; i < vertices.Length; ++i)
             {
@@ -115,29 +220,87 @@ internal sealed class WorldBatch(int detail)
         dst.Colors.AddRange(colors);
         if (_layer is 1 or 2)
         {
-            var xz = new Vector2(_center.X, _center.Z);
-            for (int i = 0; i < vertices.Length; ++i)
-            {
-                dst.Centers.Add(xz);
-                if (_layer == 2) uv[i].X = _center.Y;
-            }
+            var xz = new Vector2(_layer == 1 ? MathF.Round(_center.X) + _reach : _center.X, _center.Z);
+            Surface.Extend(dst.Centers, vertices.Length).Fill(xz);
+            if (_layer == 2)
+                for (int i = 0; i < uv.Length; ++i) uv[i].X = _center.Y;
         }
         else if (second != null) dst.Centers.AddRange(second);
         dst.Uv.AddRange(uv);
-        foreach (var index in indices) dst.Indices.Add(start + index);
+        dst.Connect(indices, start);
+    }
+
+    internal readonly record struct Panel(Vector2 A, Vector2 B, float Bottom, float Top, Vector2 Origin, float ReachSquared, bool Cull);
+    internal List<Panel>? Panels { get; private set; }
+
+    internal void FindWalls()
+    {
+        var edges = new Dictionary<(int, int), int>();
+        foreach (var ((source, layer, _), surface) in _surfaces)
+        {
+            if (!surface.Solid || layer > 1 || source.Scrolling || source.Program == null) continue;
+            edges.Clear();
+            var points = surface.Points;
+            var faces = surface.Indices;
+            for (int i = 0; i < faces.Count; i += 3)
+            {
+                int a = faces[i], b = faces[i + 1], c = faces[i + 2];
+                float low = MathF.Min(points[a].Y, MathF.Min(points[b].Y, points[c].Y));
+                float high = MathF.Max(points[a].Y, MathF.Max(points[b].Y, points[c].Y));
+                if (high - low < 3f) continue;
+                Pair(a, b, c);
+                Pair(b, c, a);
+                Pair(c, a, b);
+            }
+
+            void Pair(int x, int y, int z)
+            {
+                var a = points[x];
+                var b = points[y];
+                if (MathF.Abs(a.Y - b.Y) < 3f) return;
+                static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
+                var left = Flat(a);
+                var right = Flat(b);
+                if (left.DistanceSquaredTo(right) < 16f) return;
+                if (!edges.TryGetValue((y, x), out int other))
+                {
+                    edges[(x, y)] = z;
+                    return;
+                }
+                var third = points[z];
+                var fourth = points[other];
+                if (Flat(third).DistanceSquaredTo(left) > Flat(fourth).DistanceSquaredTo(left)) (third, fourth) = (fourth, third);
+                if (Flat(third).DistanceSquaredTo(left) > 0.0001f || Flat(fourth).DistanceSquaredTo(right) > 0.0001f) return;
+                if (MathF.Abs(third.Y - b.Y) > 0.03f || MathF.Abs(fourth.Y - a.Y) > 0.03f) return;
+                var origin = Vector2.Zero;
+                float reach = float.PositiveInfinity;
+                if (layer == 1)
+                {
+                    var center = surface.Centers[x];
+                    if (center != surface.Centers[y] || center != surface.Centers[z] || center != surface.Centers[other]) return;
+                    origin = new(MathF.Floor(center.X), center.Y);
+                    reach = (center.X - origin.X) * 2048f - 3f;
+                    if (reach <= 0f) return;
+                }
+                var normal = (points[z] - a).Cross(b - a);
+                if (normal.X * (right.Y - left.Y) < normal.Z * (right.X - left.X)) (left, right) = (right, left);
+                var inset = (right - left).Normalized() * 0.05f;
+                Panels ??= [];
+                Panels.Add(new(left + inset, right - inset, MathF.Min(a.Y, b.Y) + 0.1f, MathF.Max(a.Y, b.Y) - 0.1f, origin, reach * reach, source.CullBack));
+            }
+        }
     }
 
     internal void ResolveGrass()
     {
         foreach (var key in _surfaces.Keys.Where(k => k.Layer == 0 &&
-                     k.Source is ShaderMaterial sm && sm.ResourceName.Contains("grass", StringComparison.OrdinalIgnoreCase) &&
-                     !sm.GetShaderParameter("has_texture").AsBool()).ToArray())
+                     k.Source.Name.Contains("grass", StringComparison.OrdinalIgnoreCase) &&
+                     PcmShader.Picture(k.Source) == null).ToArray())
         {
             var flat = _surfaces[key];
             foreach (var ((source, layer, _), grass) in _surfaces)
             {
-                if (layer != 0 || source is not ShaderMaterial shader ||
-                    shader.GetShaderParameter("diffuse").AsGodotObject() is not Texture2D tex ||
+                if (layer != 0 || PcmShader.Picture(source) is not { } tex ||
                     !tex.ResourceName.Equals("NAT_GRASS_A.dds", StringComparison.OrdinalIgnoreCase)) continue;
 
                 int[] remap = flat.Points.Select(p =>
@@ -159,12 +322,12 @@ internal sealed class WorldBatch(int detail)
         }
     }
 
-    private static bool PhysicalSurface(Material material)
+    private static bool PhysicalSurface(PcmShader.CityBinding material)
     {
-        string name = material.ResourceName.ToLowerInvariant();
+        string name = material.Name.ToLowerInvariant();
         if (name.StartsWith("fx_") || name.Contains("shdw") || name.Contains("shadow")
             || name.Contains("obj_flag") || name.Contains("obj_banners")) return false;
-        if (material.HasMeta("solid")) return true;
+        if (material.Solid) return true;
         return name.Contains("fireescape") || name.Contains("fence") || name.Contains("truss")
             || name.Contains("rail") || name.Contains("ladder") || name.Contains("gate_bar")
             || name.StartsWith("gate bar") || name is "gate" or "blg_security_gate" or "obj_rf_watertowerfloor";
@@ -186,148 +349,202 @@ internal sealed class WorldBatch(int detail)
         return shape;
     }
 
-    internal Aabb Extent()
+    internal Aabb Extent(out float size)
     {
         Aabb? all = null;
-        foreach (var ((material, _, _), surface) in _surfaces)
-            if (material.HasMeta("solid"))
-                foreach (var point in surface.Points) all = all?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+        var low = Vector3.Inf;
+        var high = -Vector3.Inf;
+        foreach (var surface in _surfaces.Values)
+        {
+            foreach (var point in surface.Points)
+            {
+                low = low.Min(point);
+                high = high.Max(point);
+                if (surface.Solid) all = all?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+            }
+        }
+        size = low.IsFinite() ? (high - low).Length() : 0f;
         return all ?? default;
     }
 
-    internal bool Paves => Extent().Size is { Y: < 0.1f, X: > 15f, Z: > 15f };
-
-    internal ArrayMesh? Shadows()
+    internal ArrayMesh? Shadows(Surface buffer)
     {
-        var vertices = new List<Vector3>();
-        var indices = new List<int>();
-        foreach (var ((material, _, _), surface) in _surfaces)
+        buffer.Clear();
+        var vertices = buffer.Points;
+        var indices = buffer.Indices;
+        foreach (var surface in _surfaces.Values)
         {
-            if (!material.HasMeta("solid")) continue;
+            if (!surface.Solid) continue;
             int offset = vertices.Count;
             vertices.AddRange(surface.Points);
-            foreach (int index in surface.Indices) indices.Add(offset + index);
+            buffer.Connect(surface.Indices, offset);
         }
         if (indices.Count == 0) return null;
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = CollectionsMarshal.AsSpan(vertices);
+        arrays[(int)Mesh.ArrayType.Index] = CollectionsMarshal.AsSpan(indices);
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
 
-    internal ArrayMesh? Distant(Material material, bool upper = false)
+    internal ArrayMesh? Distant(Surface dst, Material material, bool upper = false)
     {
-        var dst = new Surface();
+        var parts = new List<(Surface Source, Vector2 Tint)>();
+        int points = 0, indices = 0;
         foreach (var ((source, layer, _), surface) in _surfaces)
         {
-            if (layer != (upper ? 1 : 0) || source is not ShaderMaterial shader) continue;
-            if (!shader.HasMeta("solid") || shader.HasMeta("scrolling")) continue;
-            var paletteUv = _materials.DistantTint(shader);
+            if (layer != (upper ? 1 : 0)) continue;
+            if (!surface.Solid || source.Scrolling) continue;
+            parts.Add((surface, _materials.DistantTint(source)));
+            points += surface.Points.Count;
+            indices += surface.Indices.Count;
+        }
+        if (indices == 0) return null;
+        dst.Clear();
+        dst.Reserve(points, indices, upper);
+        foreach (var (surface, paletteUv) in parts)
+        {
             int offset = dst.Points.Count;
             dst.Points.AddRange(surface.Points);
             dst.Normals.AddRange(surface.Normals);
             if (upper) dst.Centers.AddRange(surface.Centers);
             dst.Colors.AddRange(surface.Colors);
-            for (int i = 0; i < surface.Points.Count; ++i) dst.Uv.Add(paletteUv);
-            foreach (int index in surface.Indices) dst.Indices.Add(offset + index);
+            Surface.Extend(dst.Uv, surface.Points.Count).Fill(paletteUv);
+            dst.Connect(surface.Indices, offset);
         }
-        if (dst.Indices.Count == 0) return null;
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = dst.Points.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = dst.Normals.ToArray();
-        if (upper) arrays[(int)Mesh.ArrayType.TexUV2] = dst.Centers.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = dst.Colors.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = dst.Uv.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = dst.Indices.ToArray();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(0, material);
+        dst.Into(mesh, material);
         return mesh;
     }
 
     private static readonly string[] Known = ["shadow", "tree gate", "grass edge"];
 
     private List<(CityAtlas.Look Look, int Layer, Vector2 Range, Surface Surface, string Name)>? _together;
-    private List<(Material Source, int Layer, Vector2 Range, Surface Surface)>? _apart;
+    private List<(PcmShader.CityBinding Source, int Layer, Vector2 Range, Surface Surface)>? _apart;
+    private bool? _mergedScrolling;
 
-    private void Merge(bool? scrolling)
+    internal bool DirectCutouts => _surfaces.Count <= 8 && _together?.Any(p => !p.Look.Blended && !p.Look.Solid) == true;
+
+    internal bool CanBake()
     {
+        Merge(null);
+        return _apart!.Count == 0 && _together!.Count is > 0 and <= 240;
+    }
+
+    private void Merge(bool? scrolling, Buffers? buffers = null)
+    {
+        if (_together != null && scrolling == _mergedScrolling) return;
+        _mergedScrolling = scrolling;
         (_together, _apart) = ([], []);
-        var places = new List<(CityAtlas.Place Place, int Layer, Vector2 Range, Surface Surface, string Name)>();
+        var places = new List<(Surface Source, int Group, int Layer, int Row)>(_surfaces.Count);
+        var sizes = new List<(int Points, int Indices, int Count)>();
         foreach (var ((source, layer, range), s) in _surfaces)
         {
-            if (scrolling.HasValue && source.HasMeta("scrolling") != scrolling.Value) continue;
-            string name = source.ResourceName.ToLowerInvariant();
-            if (layer is >= 0 and <= 3 && !name.Contains("trffc") && _materials.Placed(source) is { } place)
-                places.Add((place, layer, range, s, Array.Find(Known, name.Contains) ?? "city"));
-            else _apart.Add((source, layer, range, s));
-        }
-        foreach (var (place, layer, range, s, name) in places)
-        {
-            int at = _together.FindIndex(g => g.Layer == layer && g.Range == range && g.Name == name && g.Look == place.Look);
+            if (scrolling.HasValue && source.Scrolling != scrolling.Value) continue;
+            string name = source.Name.ToLowerInvariant();
+            if (layer is < 0 or > 3 || name.Contains("trffc") || _materials.Placed(source) is not { } place)
+            {
+                _apart.Add((source, layer, range, s));
+                continue;
+            }
+            string label = "city";
+            foreach (var special in Known)
+                if (name.Contains(special)) { label = special; break; }
+            int at = _together.FindIndex(g => g.Layer == layer && g.Range == range && g.Name == label && g.Look == place.Look);
             if (at < 0)
             {
                 at = _together.Count;
-                _together.Add((place.Look, layer, range, new Surface(), name));
+                _together.Add((place.Look, layer, range, s, label));
+                sizes.Add(default);
             }
-            var all = _together[at].Surface;
-            int offset = all.Points.Count;
-            all.Points.AddRange(s.Points);
-            all.Normals.AddRange(s.Normals);
-            all.Uv.AddRange(s.Uv);
-            all.Colors.AddRange(s.Colors);
-            for (int i = 0; i < s.Points.Count; ++i)
-                all.Centers.Add(new Vector2(place.Row, layer is 1 or 2 ? _materials.Atlas.Center(new(s.Centers[i].X, layer == 2 ? s.Uv[i].X : 0f, s.Centers[i].Y)) : 0));
-            foreach (int index in s.Indices) all.Indices.Add(offset + index);
+            var size = sizes[at];
+            sizes[at] = (size.Points + s.Points.Count, size.Indices + s.Indices.Count, size.Count + 1);
+            places.Add((s, at, layer, place.Row));
+        }
+        int shared = 0;
+        for (int i = 0; i < sizes.Count; ++i)
+        {
+            var group = _together[i];
+            group.Surface = sizes[i].Count == 1 ? new Surface(group.Surface) : buffers?.Group(shared++) ?? new Surface();
+            group.Surface.Reserve(sizes[i].Points, sizes[i].Indices);
+            _together[i] = group;
+        }
+        foreach (var (s, group, layer, row) in places)
+        {
+            var all = _together[group].Surface;
+            if (sizes[group].Count > 1)
+            {
+                all.Connect(s.Indices, all.Points.Count);
+                all.Points.AddRange(s.Points);
+                all.Normals.AddRange(s.Normals);
+                all.Uv.AddRange(s.Uv);
+                all.Colors.AddRange(s.Colors);
+            }
+            var centers = Surface.Extend(all.Centers, s.Points.Count);
+            if (layer is 1 or 2)
+            {
+                var last = Vector3.Zero;
+                int center = 0;
+                for (int i = 0; i < centers.Length; ++i)
+                {
+                    var middle = new Vector3(s.Centers[i].X, layer == 2 ? s.Uv[i].X : 0f, s.Centers[i].Y);
+                    if (i == 0 || last != middle) center = _materials.Atlas.Center(last = middle);
+                    centers[i] = new Vector2(row, center);
+                }
+            }
+            else centers.Fill(new Vector2(row, 0));
         }
     }
 
-    private IEnumerable<(Material Source, int Layer, Vector2 Range, Surface Surface, string? Name)> Merged(bool? scrolling)
+    private (Material, Surface, string) Draw(PcmShader.CityBinding source, int layer, Vector2 range, Surface surface) =>
+        (_materials.Variant(source, layer, detail, range), surface, source.Name);
+
+    private IEnumerable<(Material, Surface, string)> Merged(bool? scrolling, Buffers? buffers)
     {
-        Merge(scrolling);
-        return _together!.Select(t => ((Material)_materials.Atlas.Worn(t.Look, t.Layer, detail, t.Range), t.Layer, t.Range, t.Surface, (string?)t.Name))
-            .Concat(_apart!.Select(a => (a.Source, a.Layer, a.Range, a.Surface, (string?)null)));
+        Merge(scrolling, buffers);
+        foreach (var part in _together!)
+            yield return (_materials.Atlas.Worn(part.Look, part.Layer, detail, part.Range), part.Surface, part.Name);
+        foreach (var (source, layer, range, surface) in _apart!)
+            yield return Draw(source, layer, range, surface);
+        if (buffers != null) _together = null;
     }
 
-    internal List<(CityAtlas.Look Look, Surface Surface)> Ready(bool blended) => [.. (_together ?? []).Where(t => t.Look.Blended == blended).Select(t => (t.Look, t.Surface))];
+    internal List<(CityAtlas.Look Look, Surface Surface)> Ready(bool blended)
+    {
+        var ready = new List<(CityAtlas.Look, Surface)>();
+        if (_together == null) return ready;
+        foreach (var part in _together)
+            if (part.Look.Blended == blended) ready.Add((part.Look, part.Surface));
+        return ready;
+    }
 
     internal ArrayMesh? Veil(string label, Vector2 range) => Build(label, _together!.Where(t => t.Look.Blended)
-        .Select(t => ((Material)_materials.Atlas.Worn(t.Look, t.Layer, detail, range), t.Layer, range, t.Surface, (string?)t.Name)), null).FirstOrDefault();
+        .Select(t => ((Material)_materials.Atlas.Worn(t.Look, t.Layer, detail, range), t.Surface, t.Name)), null).FirstOrDefault();
 
-    internal ArrayMesh? Rest(string label) => Build(label, _apart!.Select(a => (a.Source, a.Layer, a.Range, a.Surface, (string?)null)), null).FirstOrDefault();
+    internal ArrayMesh? Rest(string label) => _apart!.Count == 0 ? null : Build(label, _apart.Select(a => Draw(a.Source, a.Layer, a.Range, a.Surface)), null).FirstOrDefault();
 
-    internal IEnumerable<ArrayMesh> Finish(string label, bool? scrolling = null, bool merge = false)
+    internal IEnumerable<ArrayMesh> Finish(string label, bool? scrolling = null, bool merge = false, Buffers? buffers = null)
     {
-        if (merge) return Build(label, Merged(scrolling), scrolling);
-        return Build(label, _surfaces.Select(p => (p.Key.Source, p.Key.Layer, p.Key.Range, p.Value, (string?)null)), scrolling);
+        if (merge) return Build(label, Merged(scrolling, buffers), scrolling);
+        return Build(label, _surfaces.Where(p => !scrolling.HasValue || p.Key.Source.Scrolling == scrolling.Value)
+            .Select(p => Draw(p.Key.Source, p.Key.Layer, p.Key.Range, p.Value)), scrolling);
     }
 
-    private IEnumerable<ArrayMesh> Build(string label, IEnumerable<(Material, int, Vector2, Surface, string?)> surfaces, bool? scrolling)
+    private static IEnumerable<ArrayMesh> Build(string label, IEnumerable<(Material Material, Surface Surface, string Name)> surfaces, bool? scrolling)
     {
         ArrayMesh? mesh = null;
-        foreach (var (source, layer, range, s, name) in surfaces)
+        foreach (var (material, surface, name) in surfaces)
         {
-            if (scrolling.HasValue && source.HasMeta("scrolling") != scrolling.Value) continue;
             if (mesh == null)
             {
                 mesh = new ArrayMesh { ResourceName = label };
                 if (scrolling == true) mesh.SetMeta("scrolling", true);
             }
             int index = mesh.GetSurfaceCount();
-            s.Into(mesh, null);
-            Material material = source;
-            if (name != null) { }
-            else if (layer != 0)
-            {
-                material = _materials.Variant((ShaderMaterial)source, layer, detail, range);
-            }
-            else _materials.Track(source, material);
-            mesh.SurfaceSetMaterial(index, material);
-            mesh.SurfaceSetName(index, name ?? source.ResourceName);
+            surface.Into(mesh, material);
+            mesh.SurfaceSetName(index, name);
             if (index == 239)
             {
                 yield return mesh;

@@ -8,10 +8,10 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,AgentVenom")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
-    internal bool IsVenom => _hero is Venom;
+    internal bool IsVenom => _hero is { Huge: true };
     private HeroRole _webhead = HeroRole.Spider;
     internal HeroRole Role => _hero is { } hero ? HeroRole.Of(hero) : _webhead;
     internal HeroRole[] Roles => _runtime is { } assets ? Array.FindAll(HeroRole.All, r => r.Available(assets) && Free(r) && Open(r)) : [];
@@ -27,7 +27,7 @@ public partial class CityWorld
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0], _milesSuit = HeroCostume.Miles[0];
 
-    internal HeroCostume Worn(HeroRole role) => role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : HeroCostume.Default(false);
+    internal HeroCostume Worn(HeroRole role) => role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : role == HeroRole.Agent ? HeroCostume.Agent[0] : HeroCostume.Default(false);
     internal HeroCostume[] Wardrobe(HeroRole role) => Array.FindAll(role.Suits, s => s.Available(_runtime!) && (Story == null || role != HeroRole.Spider || Story.Owns(s)));
 
     private static Skeleton3D Rig(SpiderMan hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");
@@ -46,14 +46,26 @@ public partial class CityWorld
             costume.Dress(_runtime!, Rig(hero));
     }
 
+    private HeroRole StartingRole()
+    {
+        var role = HeroRole.Named(StartAs) ?? HeroRole.Spider;
+        return role == HeroRole.Sable && TellsStory ? HeroRole.Spider : role;
+    }
+
+    private CharacterAnimations.Pending? PreparePlayer()
+    {
+        if (Engine.IsEditorHint() || _runtime == null || !BuildCollision || !PlayAsSpiderMan) return null;
+        var role = StartingRole();
+        return role == HeroRole.Sable ? null : _runtime.PrepareHero(role.Pack);
+    }
+
     private void BuildPlayer()
     {
         if (Engine.IsEditorHint() || _runtime == null || !BuildCollision || !PlayAsSpiderMan) return;
         try
         {
             var spawn = GetNode<Marker3D>("HeroSpawn").Position;
-            var first = HeroRole.Named(StartAs) ?? HeroRole.Spider;
-            if (first == HeroRole.Sable && TellsStory) first = HeroRole.Spider;
+            var first = StartingRole();
             try { _hero = HeroData.Create(_runtime, first); }
             catch (Exception e) when (first != HeroRole.Spider)
             {

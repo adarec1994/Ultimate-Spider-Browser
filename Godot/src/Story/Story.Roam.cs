@@ -69,7 +69,7 @@ public partial class Story
 
     internal bool KeepRoam()
     {
-        if (!Roams || !MaySave) return false;
+        if (!Roams || _city.TemporarySession || !MaySave) return false;
         _unkept = -1f;
         return Keep().Store(SavedGame.Roam);
     }

@@ -19,11 +19,13 @@ internal sealed partial class Waterfront : Node3D
         public GameEffect? Shown;
     }
 
-    private static readonly (string Pack, Vector3[] Lamps, Vector3[] Stacks)[] Bridge =
+    private static readonly (string Pack, Vector3[] Lamps, Vector3[] Stacks, Vector3[] Lights)[] Bridge =
     [
-        ("II", [new(-260.244f, 107.748f, -182.079f), new(-260.244f, 107.748f, -165.555f), new(-342.309f, 121.814f, -182.079f), new(-342.309f, 121.814f, -165.555f)], []),
+        ("II", [new(-260.244f, 107.748f, -182.079f), new(-260.244f, 107.748f, -165.555f), new(-342.309f, 121.814f, -182.079f), new(-342.309f, 121.814f, -165.555f)], [],
+            [new(-342.3f, 121.81f, -173.83f), new(-260.31f, 107.83f, -173.83f)]),
         ("IJ", [new(-536.08f, 107.732f, -165.263f), new(-536.08f, 107.732f, -181.828f), new(-454.015f, 121.814f, -181.828f), new(-454.015f, 121.814f, -165.263f)],
-            [new(-545.64f, 62f, -273.11f), new(-510.55f, 62f, -273.11f)])
+            [new(-545.64f, 62f, -273.11f), new(-510.55f, 62f, -273.11f)],
+            [new(-454.17f, 121.39f, -175.38f), new(-536.44f, 107.63f, -175.38f)])
     ];
 
     private readonly List<Spot> _spots = [];
@@ -61,11 +63,17 @@ internal sealed partial class Waterfront : Node3D
             Line($"{district}_FX_SHORELINE", Narrow, narrow);
             Line($"{district}_FX_SHORELINE_b", Wide, wide);
         }
-        foreach (var (name, lamps, stacks) in Bridge)
+        foreach (var (name, lamps, stacks, lights) in Bridge)
         {
             if (Pack(name) is not { } pack) continue;
             if (Find(pack, 4, "fx_smokestack") is { } smoke)
                 foreach (var at in stacks) made._spots.Add(new Spot(smoke, new Transform3D(Basis.Identity, GameSpace.ToGodot(at)), false));
+            foreach (var at in lights)
+            {
+                var light = new Node3D { Name = "Light", Position = GameSpace.ToGodot(at) };
+                made.AddChild(light, true);
+                LampHolder.Hang(light, Find(pack, 4, "fx_bridgelight"));
+            }
             if (Find(pack, 21, "ii_torchtop_glow") is not { } glow) continue;
             foreach (var at in lamps)
             {

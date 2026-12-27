@@ -9,6 +9,13 @@ namespace SpiderBrowser.Player;
 public partial class Venom
 {
     private const float Haul = 23f / 30f, Inside = 1f / 15f, Lift = 0.867f, Loop = 1f / 3f;
+    private protected void Ate()
+    {
+        Told?.Invoke("VENOM_HAS_FED");
+        Told?.Invoke("VENOM_RECENTLY_FED");
+        EmitSignal(SignalName.Fed);
+    }
+
     private const float Healing = 21f, Ration = 7f;
     [Signal] public delegate void FedEventHandler();
 

@@ -9,7 +9,8 @@ namespace SpiderBrowser.Player;
 public partial class Venom
 {
     private const string Grab = "Prep_Throw_Prop_State", Slowly = "Throw_Prop_Slow", Hard = "Throw_Prop_Fast";
-    private const float Near = 10f, SlowThrow = 15f, Far = 20f, FastThrow = 30f, Steepest = 50f, Weight = 2f, Amiss = 0.5f;
+    private const float Near = 10f, SlowThrow = 15f, Far = 20f, FastThrow = 30f, Steepest = 50f, Amiss = 0.5f;
+    private protected const float Weight = 2f;
     private const float Ahead = 30f, Over = 10f;
     private const float LooksAway = 0.25f, Picks = 0.8f, PickTime = 0.2f, Hurry = 1.25f;
 
@@ -195,7 +196,7 @@ public partial class Venom
         return GameSpace.ToGodot(GlobalPosition + RootOffset - Camera.GlobalBasis.Z * Ahead + Up * Over);
     }
 
-    private static Vector3 Launch(Vector3 from, Vector3 to)
+    private protected static Vector3 Launch(Vector3 from, Vector3 to)
     {
         var way = to - from;
         float distance = way.Length(), time = MathF.Max(0.01f, distance / Mathf.Lerp(SlowThrow, FastThrow, Math.Clamp((distance - Near) / (Far - Near), 0f, 1f)));

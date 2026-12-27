@@ -31,24 +31,26 @@ internal sealed partial class PropDamage
     {
         if (!_sounds.TryGetValue(name, out var clip))
             _sounds[name] = clip = MenuAudio.Read(_assets.Mount, bank, name, loop);
-        if (clip == null) return;
-        var player = new Story.Speaker { Gain = _volume() };
+        if (clip != null) Ring(point, clip, Story.SoundBanks.Of(_assets).About(name), 1f, loop);
+    }
+
+    private void Ring(Vector3 point, AudioStreamWav clip, Story.Tone tone, float pitch, bool loop = false)
+    {
+        var player = new Story.Speaker { Gain = _volume(), Once = !loop };
         _root.AddChild(player);
         player.GlobalPosition = point;
-        player.Play(clip, Story.SoundBanks.Of(_assets).About(name));
-        Expire(player, loop ? 6 : clip.GetLength() + 0.1);
+        player.Play(clip, tone, pitch);
+        if (loop) Expire(player, 6);
     }
+
+    private Player.SoundTable? _table;
 
     private void BreakSound(Prop prop, Vector3 point)
     {
-        if (prop.Ward is { Own: true }) return;
-        if (_assets.Mount.HashNames.TryGetValue(prop.Sound, out var cue) && cue.StartsWith("BR_"))
-        {
-            string bank = cue.StartsWith("BR_WOOD") ? "V02_WOLVERINE" : "V12_VENVSCAR";
-            Sound(point, bank, cue);
-            if (_sounds[cue] != null) return;
-        }
-        Sound(point, "STREAMS_SFX", "S03_03EF01_SFX_DebriSmall1");
+        if (prop.Ward is { Own: true } || prop.Source.Sound == 0) return;
+        _table ??= new Player.SoundTable(_assets, ["CITY_ARENA", "STREAMS_SFX"]);
+        if (_table.Sample(prop.Source.Sound) is not { Wave: { } clip, Tone: var tone }) return;
+        Ring(point, clip, tone, tone.Pitch * (1f + (2f * _random.NextSingle() - 1f) * prop.Source.Variation));
     }
 
     private const uint Wrecks = 0x10000;

@@ -20,6 +20,12 @@ public partial class CityWorld
 
     private HitStop? _stop;
 
+    internal void Ease(double pace)
+    {
+        if (_stop == null) AddChild(_stop = new HitStop { Name = "HitStop" });
+        HitStop.Ease = pace;
+    }
+
     internal void Jolt()
     {
         if (_stop == null) AddChild(_stop = new HitStop { Name = "HitStop" });
@@ -52,7 +58,7 @@ public partial class CityWorld
         {
             if (Gone()) return;
             Hud!.Hush();
-            Hud.Ask(Hud.Words(509, "FAILURE!"), Paired ? "BOTH HEROES WERE DEFEATED!" : hero is Venom ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is var role && role != HeroRole.Spider ? role.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
+            Hud.Ask(Hud.Words(509, "FAILURE!"), Paired ? "BOTH HEROES WERE DEFEATED!" : hero.Huge ? Hud.Words(746, "VENOM WAS DEFEATED!") : HeroRole.Of(hero) is var role && role != HeroRole.Spider ? role.Title + " WAS DEFEATED!" : Hud.Words(745, "SPIDER-MAN WAS DEFEATED!"), () => HandleRespawn(hero));
         }));
 
         void HandleRespawn(SpiderMan body)
@@ -75,7 +81,7 @@ public partial class CityWorld
 
     private void GoToMyNeighborhood(SpiderMan hero)
     {
-        var place = hero is Venom ? CentralPark : _neighborhoods?.At(GameSpace.ToGodot(hero.GlobalPosition)) switch
+        var place = hero.Huge ? CentralPark : _neighborhoods?.At(GameSpace.ToGodot(hero.GlobalPosition)) switch
         {
             Neighborhood.Uptown => Esu,
             Neighborhood.Midtown or Neighborhood.Downtown => DailyBugle,

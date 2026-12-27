@@ -77,7 +77,7 @@ public partial class Story
         if (_person != null) _machine.Unload(_person);
         _person = null;
         if (hero == null) return;
-        string name = hero is Venom ? "VENOM" : "ULTIMATE_SPIDERMAN";
+        string name = hero.Huge ? "VENOM" : "ULTIMATE_SPIDERMAN";
         if (Pack(name) is not { } pack || Read(pack, name) is not { } file) return;
         _person = _machine.Load(file, bare: true);
         _machine.Make(_person, "ENX_MASTER_OBJECT", _machine.IdOf(_hero));
@@ -170,7 +170,7 @@ public partial class Story
     {
         _missions.Halt();
         EndScene(false);
-        (_dark, Stopped) = (false, false);
+        (_dark, Stopped, Fenceless) = (false, false, false);
         foreach (var module in _machine.Modules.ToArray()) Unload(module);
         foreach (var entity in _entities) entity.Destroy();
         foreach (var trigger in _triggers) trigger.Gone = true;

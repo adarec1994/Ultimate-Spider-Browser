@@ -6,6 +6,8 @@ using SpiderBrowser.Player;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SpiderBrowser.Traffic;
 
@@ -96,9 +98,69 @@ public partial class CityLife
         return way.Lane.Node(way.Node);
     }
 
+    private readonly Dictionary<GameEntry, (CancellationTokenSource Stop, Task<PersonModel.Preparation> Work)> _arrivals = [];
+    private readonly List<(CancellationTokenSource Stop, Task Work)> _departures = [];
+
+    internal void PreparePeople(GameEntry pack)
+    {
+        FinishDepartures(false);
+        if (_arrivals.ContainsKey(pack) || !pack.Name.StartsWith("CITY_", StringComparison.OrdinalIgnoreCase) ||
+            !pack.Children.Any(e => e.Type == 56) || !pack.Children.Any(e => e.Type == 3)) return;
+        var assets = _assets;
+        var reader = assets.NewAnimationReader();
+        var stop = new CancellationTokenSource();
+        var token = stop.Token;
+        _arrivals[pack] = (stop, Task.Run(() => PersonModel.Prepare(assets, pack, reader, token)));
+    }
+
+    internal bool WaitingForPeople(GameEntry pack)
+    {
+        if (!_arrivals.TryGetValue(pack, out var job)) return false;
+        if (!job.Work.IsCompleted) return true;
+        if (job.Work.Exception is { } error)
+        {
+            GD.PushWarning($"[Traffic] {pack.Name}: {error.GetBaseException().Message}");
+            ReleasePeople(pack);
+        }
+        return false;
+    }
+
+    internal void ReleasePeople(GameEntry pack)
+    {
+        if (!_arrivals.Remove(pack, out var job)) return;
+        job.Stop.Cancel();
+        _departures.Add(job);
+        FinishDepartures(false);
+    }
+
+    private void FinishDepartures(bool wait)
+    {
+        for (int i = _departures.Count - 1; i >= 0; --i)
+        {
+            var (stop, work) = _departures[i];
+            if (!wait && !work.IsCompleted) continue;
+            work.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
+            stop.Dispose();
+            _departures.RemoveAt(i);
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        foreach (var job in _arrivals.Values)
+        {
+            job.Stop.Cancel();
+            _departures.Add(job);
+        }
+        _arrivals.Clear();
+        FinishDepartures(true);
+    }
+
     internal CarPerson? Invite(GameEntry pack, string owner)
     {
-        if (PersonModel.Of(_assets, pack, owner, _random) is not { } body) return null;
+        var prepared = _arrivals.TryGetValue(pack, out var job) && job.Work.IsCompletedSuccessfully
+            ? job.Work.Result.People.GetValueOrDefault(GameAssets.Hash(owner)) : null;
+        if (PersonModel.Of(_assets, pack, owner, _random, prepared: prepared) is not { } body) return null;
         body.Root.Name = $"{owner}{_people.Count}";
         AddChild(body.Root);
         var person = new CarPerson(this, body) { Scripted = true, Tag = body.Tag = ++_tags };
@@ -143,6 +205,7 @@ public partial class CityLife
 
     private void AdvancePeople(float dt)
     {
+        if (_departures.Count != 0) FinishDepartures(false);
         AdvanceTurns(dt);
         for (int i = 0; i < _people.Count; ++i)
         {
@@ -174,7 +237,7 @@ public partial class CityLife
     private void PullOut(Ride ride)
     {
         if (_graph!.OnRoad(ride.Car.Position, ride.Car.Forward) is not { } road) return;
-        _taken.Remove(ride.Car.Target);
+        Vacate(ride);
         ride.Car.Drop(road.Lane, road.Point, road.Segment, false);
     }
 

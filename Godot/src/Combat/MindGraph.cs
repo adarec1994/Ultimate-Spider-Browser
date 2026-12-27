@@ -26,7 +26,7 @@ internal sealed class MindGraphs(GameAssets assets)
     {
         if (_known.TryGetValue(name, out var known)) return known;
         uint hash = GameAssets.Hash(name);
-        var entry = assets.Resources.FirstOrDefault(e => e.Type == 55 && e.Hash == hash);
+        var entry = assets.Find(55, hash);
         return _known[name] = entry == null ? null : MindGraph.Read(name, entry.ReadBytes(1 << 20), assets.Mount.HashNames);
     }
 }

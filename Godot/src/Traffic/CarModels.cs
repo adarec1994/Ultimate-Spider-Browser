@@ -27,13 +27,14 @@ internal sealed class CarModel
     private const uint EntityTag = 0x7ACE5BAD;
     private readonly bool _whole, _made;
 
-    private sealed record Part(string Name, ArrayMesh Mesh, Transform3D Pose);
+    private sealed record Part(string Name, (Material Material, WorldBatch.Surface Data)[] Surfaces, Transform3D Pose);
     private readonly Dictionary<string, Part> _parts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<CarStyle, ArrayMesh> _bodies = [];
     private readonly Dictionary<(string Group, bool), ArrayMesh?> _cracks = [];
     private readonly Dictionary<Material, Material> _livery = [];
     private readonly GameAssets _assets;
     private readonly GameEntry _entry;
+    public GameEntry? Thing { get; }
     private readonly StandardMaterial3D?[] _stages = new StandardMaterial3D?[4];
     public bool IsModular { get; }
     public ArrayMesh? Lamps { get; }
@@ -90,10 +91,14 @@ internal sealed class CarModel
         _whole = !IsModular && !name.Equals(Taxi, StringComparison.OrdinalIgnoreCase);
         _assets = assets;
         _entry = pcm.Entry;
+        Thing = assets.Find(_entry, 4, _entry.Hash);
         Handle = Combat.Handle.Of(entity);
         var nodes = ReadNodes(assets, _entry, entity);
-        foreach (var (key, _, mesh, pose, _) in ReadParts(pcm, nodes, entity, detail))
-            if (mesh.GetSurfaceCount() > 0) _parts[key] = new(key, mesh, pose);
+        foreach (var (key, _, batch, pose, _) in ReadParts(pcm, nodes, entity, detail))
+        {
+            var surfaces = batch.Parts().Select(p => (assets.Materials.Leaving(p.Material), p.Data)).ToArray();
+            if (surfaces.Length != 0) _parts[key] = new(key, surfaces, pose);
+        }
         _made = _whole && _parts.ContainsKey("N2") && _parts.ContainsKey("T2");
         Transform3D Find(string key, Vector3 fallback)
         {
@@ -129,7 +134,7 @@ internal sealed class CarModel
         }
 
         Wheels = new[] { "DF", "PF", "DR", "PR" }.Where(_parts.ContainsKey)
-            .Select(w => (_parts[w].Mesh, _parts[w].Pose, w[1] == 'F')).ToArray();
+            .Select(w => (Wheel(_parts[w]), _parts[w].Pose, w[1] == 'F')).ToArray();
         if (Wheels.Length != 4) throw new InvalidDataException("a wheel is missing");
         WheelBase = MathF.Abs(Wheels[0].Pose.Origin.Z - Wheels[2].Pose.Origin.Z);
         WheelRadius = Wheels[0].Mesh.GetAabb().Size.Y * 0.5f;
@@ -137,16 +142,27 @@ internal sealed class CarModel
         Bounds = Body(default).GetAabb();
     }
 
+    private static ArrayMesh Wheel(Part part)
+    {
+        var mesh = new ArrayMesh { ResourceName = part.Name };
+        foreach (var (material, surface) in part.Surfaces)
+        {
+            surface.Into(mesh, material);
+            mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, material.ResourceName);
+        }
+        return mesh;
+    }
+
     internal static List<(string Name, int Id, ArrayMesh Mesh, Transform3D Pose)> Pieces(GameAssets assets, GameEntry mesh)
     {
         if (assets.Find(mesh, 4, mesh.Hash) is not { } entity) return [];
         try
         {
-            var pcm = new PcmReader(mesh, assets, true);
+            var pcm = new PcmReader(mesh, assets, true) { Rides = true };
             if (pcm.WorldParts.Count < 2) return [];
             byte[] data = entity.ReadBytes(1 << 20);
             bool car = mesh.Name.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase);
-            return [.. ReadParts(pcm, ReadNodes(assets, mesh, data), data, 0).Select(p => (p.Name, p.Id, car ? p.Mesh : new PcmReader(mesh, assets, shown: [p.Look]).ReadMesh(), p.Pose))];
+            return [.. ReadParts(pcm, ReadNodes(assets, mesh, data), data, 0).Select(p => (p.Name, p.Id, car ? p.Batch.Finish(p.Name).FirstOrDefault() ?? new ArrayMesh() : new PcmReader(mesh, assets, shown: [p.Look]).ReadMesh(), p.Pose))];
         }
         catch (InvalidDataException) { return []; }
     }
@@ -158,7 +174,7 @@ internal sealed class CarModel
         catch (InvalidDataException) { return []; }
     }
 
-    private static IEnumerable<(string Name, int Id, ArrayMesh Mesh, Transform3D Pose, int Look)> ReadParts(PcmReader pcm, List<Node> nodes, byte[] entity, int detail)
+    private static IEnumerable<(string Name, int Id, WorldBatch Batch, Transform3D Pose, int Look)> ReadParts(PcmReader pcm, List<Node> nodes, byte[] entity, int detail)
     {
         var drawn = nodes.Where(n => n.Drawn).ToArray();
         if (drawn.Length > pcm.WorldParts.Count) drawn = [.. drawn.Where(n => !n.Name.Equals("FAKEROOT", StringComparison.OrdinalIgnoreCase))];
@@ -170,8 +186,7 @@ internal sealed class CarModel
         {
             var batch = new WorldBatch(detail);
             pcm.Emit(batch, pcm.WorldParts[look]);
-            if (batch.Finish(part.Name).FirstOrDefault() is not { } mesh) mesh = new ArrayMesh();
-            yield return (part.Name, part.Id, mesh, part.Pose, look);
+            yield return (part.Name, part.Id, batch, part.Pose, look);
         }
     }
 
@@ -197,7 +212,7 @@ internal sealed class CarModel
         try
         {
             byte[] data = entity.ReadBytes(1 << 20);
-            return ReadParts(pcm, ReadNodes(assets, pcm.Entry, data), data, detail).Select(p => (p.Mesh, p.Pose)).ToList();
+            return ReadParts(pcm, ReadNodes(assets, pcm.Entry, data), data, detail).Select(p => (p.Batch.Finish(p.Name).FirstOrDefault() ?? new ArrayMesh(), p.Pose)).ToList();
         }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {
@@ -328,7 +343,7 @@ internal sealed class CarModel
             p.Name.StartsWith(nose, StringComparison.Ordinal) || p.Name.StartsWith(tail, StringComparison.Ordinal));
     }
 
-    private static Color Paint(CarStyle style) => Color.Color8((byte)(Paints[style.Paint] >> 16),
+    internal static Color Paint(CarStyle style) => Color.Color8((byte)(Paints[style.Paint] >> 16),
         (byte)(Paints[style.Paint] >> 8), (byte)Paints[style.Paint]);
 
     private readonly Dictionary<string, ArrayMesh> _coated = [];
@@ -342,9 +357,28 @@ internal sealed class CarModel
 
     public ArrayMesh Body(CarStyle style)
     {
+        if (IsModular) style = style with { Paint = 0 };
         if (_bodies.TryGetValue(style, out var mesh)) return mesh;
-        return _bodies[style] = Merge(Chosen(style), Paint(style), false, style.Police)
+        return _bodies[style] = Merge(Chosen(style), Paint(style), false, style.Police, sharedPaint: IsModular)
             ?? throw new InvalidDataException("the body has no surfaces");
+    }
+
+    internal void PrepareStyles()
+    {
+        if (!IsModular) return;
+        for (int nose = 0; nose < Noses.Length; ++nose)
+            for (int tail = 0; tail < Tails.Length; ++tail)
+            {
+                var style = new CarStyle(nose, tail, 0);
+                Body(style);
+                if (tail == 0)
+                {
+                    Cracks(style, false);
+                    DoorCracks(style, 0);
+                    DoorCracks(style, 1);
+                }
+                if (nose == 0) Cracks(style, true);
+            }
     }
 
     public Material? Stage(int stage) => _stages[stage];
@@ -383,15 +417,14 @@ internal sealed class CarModel
         var uv = new List<Vector2>();
         var indices = new List<int>();
         foreach (var part in parts)
-            for (int i = 0; i < part.Mesh.GetSurfaceCount(); ++i)
+            foreach (var (_, data) in part.Surfaces)
             {
-                using var arrays = part.Mesh.SurfaceGetArrays(i);
-                if (arrays[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil) continue;
+                if (data.Centers.Count == 0) continue;
                 int start = points.Count;
-                foreach (var v in arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array()) points.Add(part.Pose * v);
-                foreach (var v in arrays[(int)Mesh.ArrayType.Normal].AsVector3Array()) normals.Add(part.Pose.Basis * v);
-                uv.AddRange(arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
-                foreach (int index in arrays[(int)Mesh.ArrayType.Index].AsInt32Array()) indices.Add(start + index);
+                foreach (var v in data.Points) points.Add(part.Pose * v);
+                foreach (var v in data.Normals) normals.Add(part.Pose.Basis * v);
+                uv.AddRange(data.Centers);
+                foreach (int index in data.Indices) indices.Add(start + index);
             }
         ArrayMesh? mesh = null;
         if (indices.Count > 0)
@@ -427,43 +460,49 @@ internal sealed class CarModel
         return _livery[material] = painted;
     }
 
-    private ArrayMesh? Merge(IEnumerable<Part> parts, Color paint, bool lamps, bool police = false, IReadOnlyDictionary<string, Color>? coats = null)
+    private readonly Dictionary<ShaderMaterial, ShaderMaterial> _paintable = [];
+
+    private ShaderMaterial Paintable(ShaderMaterial material)
     {
-        var tools = new Dictionary<Material, (List<Vector3> Points, List<Vector3> Normals, List<Vector2> Uv, List<Color> Colors, List<int> Indices)>();
+        if (_paintable.TryGetValue(material, out var tinted)) return tinted;
+        tinted = _assets.Materials.Clone(material);
+        tinted.Shader = PcmShader.Vehicle(material.Shader);
+        return _paintable[material] = tinted;
+    }
+
+    private ArrayMesh? Merge(IEnumerable<Part> parts, Color paint, bool lamps, bool police = false, IReadOnlyDictionary<string, Color>? coats = null, bool sharedPaint = false)
+    {
+        var tools = new Dictionary<Material, WorldBatch.Surface>();
         foreach (var part in parts)
         {
-            var tint = coats != null && coats.TryGetValue(part.Name, out var coat) ? coat : part.Name == "BODY" || part.Name.Contains("NOTINT") || part.Name == "POLICE_GEAR" ? Colors.White : paint;
+            bool painted = part.Name is not ("BODY" or "POLICE_GEAR") && !part.Name.Contains("NOTINT");
+            var tint = coats != null && coats.TryGetValue(part.Name, out var coat) ? coat : painted ? paint : Colors.White;
             var normals = part.Pose.Basis;
-            for (int i = 0; i < part.Mesh.GetSurfaceCount(); ++i)
+            foreach (var (source, data) in part.Surfaces)
             {
-                string surface = part.Mesh.SurfaceGetName(i).ToLowerInvariant();
+                string surface = source.ResourceName.ToLowerInvariant();
                 bool glow = surface.Contains("flare") || surface.Contains("cone") || surface.EndsWith("_light1");
                 if (glow != lamps || (!police && surface.Contains("mission_car"))) continue;
-                var material = part.Mesh.SurfaceGetMaterial(i);
-                if (police) material = Livery(material, surface);
-                if (!tools.TryGetValue(material, out var dst)) tools[material] = dst = ([], [], [], [], []);
-                using var arrays = part.Mesh.SurfaceGetArrays(i);
+                var material = police ? Livery(source, surface) : source;
+                if (!tools.TryGetValue(material, out var dst)) tools[material] = dst = new();
                 int start = dst.Points.Count;
-                foreach (var v in arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array()) dst.Points.Add(part.Pose * v);
-                foreach (var v in arrays[(int)Mesh.ArrayType.Normal].AsVector3Array()) dst.Normals.Add(normals * v);
-                dst.Uv.AddRange(arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array());
-                foreach (var c in arrays[(int)Mesh.ArrayType.Color].AsColorArray()) dst.Colors.Add(c * tint);
-                foreach (int index in arrays[(int)Mesh.ArrayType.Index].AsInt32Array()) dst.Indices.Add(start + index);
+                foreach (var v in data.Points) dst.Points.Add(part.Pose * v);
+                foreach (var v in data.Normals) dst.Normals.Add(normals * v);
+                dst.Uv.AddRange(data.Uv);
+                if (sharedPaint)
+                {
+                    tint = Colors.White;
+                    WorldBatch.Surface.Extend(dst.Centers, data.Points.Count).Fill(painted ? Vector2.Right : Vector2.Zero);
+                }
+                foreach (var c in data.Colors) dst.Colors.Add(new Color(c.R * tint.R, c.R * tint.G, c.R * tint.B, c.A * tint.A));
+                dst.Connect(data.Indices, start);
             }
         }
         if (tools.Count == 0) return null;
         var mesh = new ArrayMesh();
         foreach (var (material, s) in tools)
         {
-            using var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = s.Points.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = s.Uv.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = s.Colors.ToArray();
-            arrays[(int)Mesh.ArrayType.Index] = s.Indices.ToArray();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+            s.Into(mesh, sharedPaint && material is ShaderMaterial paintable ? Paintable(paintable) : material);
             mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, material.ResourceName);
         }
         return mesh;

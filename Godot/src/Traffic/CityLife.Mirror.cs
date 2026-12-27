@@ -72,6 +72,8 @@ public partial class CityLife
         _shots.Clear();
         _gang.Clear();
         _turns.Clear();
+        _grips.Clear();
+        _loans.Clear();
         _likes.Clear();
         _strolling.Clear();
         _driving.Clear();
@@ -289,6 +291,7 @@ public partial class CityLife
 
     private void MirrorOn(float dt)
     {
+        KeepGrips(dt);
         _signals.Advance(dt);
         _lamps?.Show(_signals);
         _voices?.Advance(dt);
@@ -327,7 +330,7 @@ public partial class CityLife
             var person = like.Person;
             if (like.Seen.At(when, Patience) is not var (from, to, share))
             {
-                if (!person.Active) continue;
+                if (!person.Active || Gripped(APerson, person.Tag)) continue;
                 person.Remove();
                 person.Body.Vanish();
                 continue;
@@ -343,6 +346,7 @@ public partial class CityLife
             var walker = _walkers[tag];
             if (track.At(when, Patience) is not var (from, to, share))
             {
+                if (Gripped(AWalker, tag)) continue;
                 if (walker.Active) walker.Remove();
                 _bodies[tag].Show(walker);
                 continue;
@@ -360,7 +364,7 @@ public partial class CityLife
             var (car, view) = ride;
             if (track.At(when, LongPatience) is not var (from, to, share))
             {
-                if (!car.Active) continue;
+                if (!car.Active || Gripped(ACar, tag)) continue;
                 car.Remove();
                 view.Show(car, 0f, false);
                 continue;
@@ -369,7 +373,7 @@ public partial class CityLife
             var place = new Transform3D(new Basis(from.Turn.Slerp(to.Turn, share)), from.At.Lerp(to.At, share));
             var pose = GameSpace.ToGodot(place);
             car.Mirror(from, pose.Origin, pose.Basis.Z, dt);
-            view.Show(car, dt, _city.IsNight);
+            view.Show(car, dt, _city.IsNight, !_city.Rests(view));
             view.Visible = !from.Is(CarLooks.Hidden);
             if (from.Is(CarLooks.Loose)) view.GlobalTransform = place;
             if (from.Is(CarLooks.Burning)) view.Ignite(view.Fire == null ? Effect("fx_fire_1m") : null, _random);
@@ -380,6 +384,7 @@ public partial class CityLife
             }
             view.Sounds?.Advance(car, MathF.Sqrt(Flat(car.Position - _eye)), _gain, dt);
         }
+        ShowGrips();
         foreach (var (key, noise) in _firing.ToArray())
             if (PersonOf(key.Tag) is { Active: true } person) Carry(noise, person.Body, key.Arm);
             else
@@ -416,7 +421,7 @@ public partial class CityLife
         var known = _walkers[index];
         if (_pedestrians[female ? 1 : 0] is not { } entry) return known;
         var old = _bodies[index];
-        var body = new WalkerModel(_assets, entry, female);
+        var body = new WalkerModel(_assets, entry, female, _clothes);
         (body.Root.Name, body.Root.Visible) = ($"Ped{index}{(female ? "F" : "M")}", false);
         AddChild(body.Root);
         old.Root.QueueFree();

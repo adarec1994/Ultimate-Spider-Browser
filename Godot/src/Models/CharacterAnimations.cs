@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Godot;
 using SpiderBrowser.Archive;
 
@@ -13,7 +15,40 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 	public const string Home = "home";
 	private sealed record Container(GameEntry Entry, uint[] Rigs);
 	private readonly Dictionary<(string, bool, string?), WeakReference<AnimationLibrary>> _cache = new();
-	private Container[]? _containers;
+	private static readonly ConditionalWeakTable<GameMount, Lazy<Container[]>> All = new();
+	private readonly Lazy<Container[]> _catalog = All.GetValue(mount, static source =>
+		new Lazy<Container[]>(() => source.Resources.Where(e => e.Type == 1).Select(e => new Container(e, References(e))).ToArray()));
+
+	internal CharacterAnimations Fork() => new(assets, mount);
+
+	internal AnimationLibrary? Prepare(GameEntry model, bool shared, string? extra = null)
+	{
+		var bind = new PcmReader(model, assets).BindPoses;
+		if (bind.Length == 0) return null;
+		var rig = CharacterRig.Create(assets, model, bind, out var logical, out _);
+		try { return Load(model, rig, logical, bind, shared, extra); }
+		finally { rig.Free(); }
+	}
+
+	internal sealed class Pending(CharacterAnimations owner, GameEntry model) : IDisposable
+	{
+		private readonly Task<AnimationLibrary?> _work = Task.Run(() => owner.Fork().Prepare(model, true));
+
+		public void Complete()
+		{
+			try
+			{
+				if (_work.GetAwaiter().GetResult() is { } library)
+					owner._cache[(model.Path, true, null)] = new(library);
+			}
+			catch (Exception e) { GD.PushWarning($"Preparing {model.Name}: {e.Message}"); }
+		}
+
+		public void Dispose()
+		{
+			((Task)_work).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
+		}
+	}
 
 	private static readonly uint[] Heroes = [GameAssets.Hash("ULTIMATE_SPIDERMAN"), GameAssets.Hash("VENOM")];
 
@@ -34,8 +69,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		if (_cache.TryGetValue((model.Path, shared, extra), out var weak) && weak.TryGetTarget(out var found) &&
 			GodotObject.IsInstanceValid(found)) return found;
 
-		_containers ??= mount.Resources.Where(e => e.Type == 1)
-			.Select(e => new Container(e, References(e))).ToArray();
+		var containers = _catalog.Value;
 		byte[] targetData = target.ReadBytes(16 << 20);
 		bool pedestrian = targetData.Length >= 720 && BitConverter.ToUInt32(targetData, 4) == 0x500;
 		var reader = new Tracks(rig, logical, bind, targetData);
@@ -57,23 +91,23 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 				reader.Decode(bytes, hash, source == target ? null : source.ReadBytes(16 << 20), entry.Path);
 			}
 		}
-		foreach (var c in _containers.Where(c => c.Entry.Source == model.Source)) Read(c, false);
+		foreach (var c in containers.Where(c => c.Entry.Source == model.Source)) Read(c, false);
 		alone = reader.Count == 0;
-		foreach (var c in _containers.Where(c => alone && c.Entry.Source == model.Source)) Read(c, false);
-		foreach (var c in _containers.Where(c => c.Entry.Hash == model.Hash && c.Rigs.Contains(target.Hash)))
+		foreach (var c in containers.Where(c => alone && c.Entry.Source == model.Source)) Read(c, false);
+		foreach (var c in containers.Where(c => c.Entry.Hash == model.Hash && c.Rigs.Contains(target.Hash)))
 			Read(c, true);
 
 		foreach (string wanted in extra?.Split(';') ?? [])
 		{
 			string owner = wanted.Split(':')[0];
 			reader.Only = wanted.Length > owner.Length ? wanted[(owner.Length + 1)..] : null;
-			foreach (var c in _containers.Where(c => Path.GetFileNameWithoutExtension(c.Entry.Source)
+			foreach (var c in containers.Where(c => Path.GetFileNameWithoutExtension(c.Entry.Source)
 						 .Equals(owner, StringComparison.OrdinalIgnoreCase))) Read(c, false);
 		}
 		reader.Only = null;
 
 		if (shared)
-			foreach (var c in _containers.Where(c => c.Rigs.Contains(target.Hash))
+			foreach (var c in containers.Where(c => c.Rigs.Contains(target.Hash))
 						 .OrderBy(c => c.Entry.Path, StringComparer.OrdinalIgnoreCase))
 				Read(c, true);
 
@@ -81,7 +115,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		{
 			var related = mount.Resources.Where(e => e.Type == 21 && e.Hash == model.Hash)
 				.Select(e => e.Source).ToHashSet();
-			foreach (var c in _containers.Where(c => related.Contains(c.Entry.Source))
+			foreach (var c in containers.Where(c => related.Contains(c.Entry.Source))
 						 .OrderByDescending(c => c.Entry.Size))
 			{
 				Read(c, false);
@@ -89,7 +123,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 			}
 		}
 		if (reader.Count == 0)
-			foreach (var c in _containers.Where(c => c.Rigs.Contains(target.Hash))
+			foreach (var c in containers.Where(c => c.Rigs.Contains(target.Hash))
 						 .OrderByDescending(c => c.Entry.Size))
 				Read(c, true);
 
@@ -97,7 +131,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		if (reader.Count == 0 && name.EndsWith("_IGC", StringComparison.OrdinalIgnoreCase))
 		{
 			uint hash = GameAssets.Hash(name[..^4]);
-			foreach (var c in _containers.Where(c => c.Rigs.Contains(hash)))
+			foreach (var c in containers.Where(c => c.Rigs.Contains(hash)))
 			{
 				if (assets.Find(c.Entry, 2, hash) is not { } source || !tried.Add((c.Entry, hash))) continue;
 				reader.Decode(c.Entry.ReadBytes(64 << 20), hash, source.ReadBytes(16 << 20), c.Entry.Path);
@@ -116,9 +150,8 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 	internal (string Name, Animation Clip, byte[] Container)? Borrow(GameEntry model, uint clip)
 	{
 		if (assets.Find(model, 2, model.Hash) is not { } target) return null;
-		_containers ??= mount.Resources.Where(e => e.Type == 1).Select(e => new Container(e, References(e))).ToArray();
 		byte[] mark = BitConverter.GetBytes(clip);
-		foreach (var container in _containers.OrderBy(c => !c.Rigs.Contains(target.Hash)))
+		foreach (var container in _catalog.Value.OrderBy(c => !c.Rigs.Contains(target.Hash)))
 		{
 			if (container.Rigs.Length == 0) continue;
 			byte[] data = container.Entry.ReadBytes(64 << 20);
@@ -145,9 +178,8 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 
 	internal byte[]? Holder(uint clip, uint rig)
 	{
-		_containers ??= mount.Resources.Where(e => e.Type == 1).Select(e => new Container(e, References(e))).ToArray();
 		byte[] mark = BitConverter.GetBytes(clip);
-		foreach (var container in _containers.Where(c => c.Rigs.Contains(rig)))
+		foreach (var container in _catalog.Value.Where(c => c.Rigs.Contains(rig)))
 			if (container.Entry.ReadBytes(64 << 20) is var data && data.AsSpan().IndexOf(mark) >= 0) return data;
 		return null;
 	}
@@ -225,6 +257,7 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 		private readonly Dictionary<string, (int Frame, Vector3 Origin)> _sequences = new();
 		private readonly int[] _logical, _parents;
 		private readonly float[] _bind;
+		private float[] _keys = [];
 		private readonly byte[] _target;
 		private readonly NodePath[] _paths;
 		private readonly Animation _reset = new() { Length = 0.001f };
@@ -306,8 +339,10 @@ internal sealed class CharacterAnimations(GameAssets assets, GameMount mount)
 				Step = 1 / fps,
 				LoopMode = loop && sequence == null ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None
 			};
-			var buffer = new float[_logical.Length * stride];
-			Marshal.Copy(keys, buffer, 0, buffer.Length);
+			int count = _logical.Length * stride;
+			if (_keys.Length < count) _keys = new float[count];
+			var buffer = _keys;
+			Marshal.Copy(keys, buffer, 0, count);
 			var (first, origin) = _sequences.GetValueOrDefault(name);
 			if (sequence != null)
 			{

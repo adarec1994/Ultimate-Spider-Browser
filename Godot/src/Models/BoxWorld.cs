@@ -38,29 +38,67 @@ public sealed partial class BoxWorld : Node3D
         return false;
     }
 
-    private bool Carries(Vector3 at)
+    internal sealed class Floors
     {
-        const float Slack = 0.3f;
-        foreach (var (district, area) in _districts)
+        private const float Slack = 0.3f;
+        private readonly record struct Candidate(Aabb Area, List<Box> Boxes, int Index);
+        private readonly Dictionary<Vector2I, List<Candidate>> _cells = [];
+        private readonly List<Candidate> _large = [];
+
+        internal Floors(BoxWorld world)
         {
-            if (at.X < area.Position.X - 1f || at.X > area.End.X + 1f || at.Z < area.Position.Z - 1f || at.Z > area.End.Z + 1f) continue;
-            foreach (var box in _boxes[district])
+            foreach (var (district, area) in world._districts)
             {
+                var boxes = world._boxes[district];
+                for (int i = 0; i < boxes.Count; ++i)
+                {
+                    var box = boxes[i];
+                    var item = new Candidate(area, boxes, i);
+                    var half = box.Half + Vector3.One * (Slack + 0.001f);
+                    var size = box.Axes.X.Abs() * half.X + box.Axes.Y.Abs() * half.Y + box.Axes.Z.Abs() * half.Z;
+                    if (size.X > 96f || size.Z > 96f || !size.IsFinite() || !box.Centre.IsFinite())
+                    {
+                        _large.Add(item);
+                        continue;
+                    }
+                    var low = Cell(box.Centre - size);
+                    var high = Cell(box.Centre + size);
+                    for (int z = low.Y; z <= high.Y; ++z)
+                        for (int x = low.X; x <= high.X; ++x)
+                        {
+                            var cell = new Vector2I(x, z);
+                            if (!_cells.TryGetValue(cell, out var list)) _cells[cell] = list = [];
+                            list.Add(item);
+                        }
+                }
+            }
+        }
+
+        private static Vector2I Cell(Vector3 at) => new(Mathf.FloorToInt(at.X / 32f), Mathf.FloorToInt(at.Z / 32f));
+
+        private static bool Supports(List<Candidate> nearby, Vector3 at)
+        {
+            foreach (var (area, boxes, index) in nearby)
+            {
+                if (at.X < area.Position.X - 1f || at.X > area.End.X + 1f || at.Z < area.Position.Z - 1f || at.Z > area.End.Z + 1f) continue;
+                var box = boxes[index];
                 var way = (box.Axes.Transposed() * (at - box.Centre)).Abs();
                 if (way.X < box.Half.X + Slack && way.Y < box.Half.Y + Slack && way.Z < box.Half.Z + Slack) return true;
             }
+            return false;
         }
-        return false;
-    }
 
-    internal bool Carries(Transform3D pose, Aabb floor)
-    {
-        for (int i = 0; i < 5; ++i)
+        internal bool Carries(Transform3D pose, Aabb floor)
         {
-            var side = i == 4 ? Vector2.One * 0.5f : new Vector2((i & 1) == 0 ? 0.1f : 0.9f, i < 2 ? 0.1f : 0.9f);
-            if (!Carries(pose * (floor.Position + floor.Size * new Vector3(side.X, 0.5f, side.Y)))) return false;
+            for (int i = 0; i < 5; ++i)
+            {
+                var side = i == 4 ? Vector2.One * 0.5f : new Vector2((i & 1) == 0 ? 0.1f : 0.9f, i < 2 ? 0.1f : 0.9f);
+                var at = pose * (floor.Position + floor.Size * new Vector3(side.X, 0.5f, side.Y));
+                if (_cells.TryGetValue(Cell(at), out var list) && Supports(list, at)) continue;
+                if (!Supports(_large, at)) return false;
+            }
+            return true;
         }
-        return true;
     }
 
     private static int Root(byte[] data)
@@ -164,34 +202,35 @@ public sealed partial class BoxWorld : Node3D
         _sides[body.GetInstanceId()].Add(sides);
     }
 
-    internal void HandOut(Func<string, Transform3D, Vector3, bool, StaticBody3D, Node?> take)
+    internal IEnumerable<int> HandOut(Func<string, Transform3D, Vector3, bool, (Node Home, Action<StaticBody3D> Own)?> take)
     {
         var shapes = new Dictionary<Vector3, BoxShape3D>();
         var rest = new Dictionary<(string, uint), StaticBody3D>();
+        int done = 0;
         foreach (var (district, pose, half, layer, sides, post) in _props)
         {
-            var single = Body("Prop", layer);
-            single.Transform = pose;
-            if (take(district, pose, half, post, single) is { } home)
+            if (++done % 512 == 0) yield return done;
+            if (take(district, pose, half, post) is { } target)
             {
+                var single = Body("Prop", layer);
+                single.Transform = pose;
+                target.Own(single);
                 if (!shapes.TryGetValue(half, out var shape)) shape = shapes[half] = new BoxShape3D { Size = half * 2f };
                 single.AddChild(new CollisionShape3D { Shape = shape });
                 _sides[single.GetInstanceId()].Add(sides);
-                home.AddChild(single);
+                target.Home.AddChild(single);
                 continue;
             }
-            _sides.Remove(single.GetInstanceId());
-            single.Free();
             string own = _changing.Contains(district) ? district + "_" : "";
             if (!rest.TryGetValue((own, layer), out var body))
             {
                 body = rest[(own, layer)] = Body($"{own}Things_{layer}", layer);
                 if (own != "") _owned[district].Add(body);
+                AddChild(body);
             }
             Put(body, pose, half, sides);
             _boxes[district].Add(new Box(pose.Origin, pose.Basis, half));
         }
-        foreach (var body in rest.Values) AddChild(body);
         _props.Clear();
     }
 

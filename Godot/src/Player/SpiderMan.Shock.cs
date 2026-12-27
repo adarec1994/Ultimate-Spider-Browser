@@ -8,6 +8,8 @@ namespace SpiderBrowser.Player;
 public partial class SpiderMan
 {
     internal VenomShock? Volts { get; set; }
+    internal virtual void Shows(uint what, Vector3 at) => Volts?.Show(this, what, at);
+    internal virtual void Likens(float dt) { }
 
     private static bool Bodily(Attack attack) => (int)attack.Style is < 4 or 13;
 
@@ -23,7 +25,7 @@ public partial class SpiderMan
         City?.Life?.Flash(Impacts, VenomShock.Charges + (uint)which, Tip(limb) ?? Middle);
     }
 
-    private void Shocks(Attack attack, Vector3 at)
+    private protected virtual void Shocks(Attack attack, Vector3 at)
     {
         if (!Electric(attack)) return;
         bool last = attack.Name is "Punch5" or "Kick5";

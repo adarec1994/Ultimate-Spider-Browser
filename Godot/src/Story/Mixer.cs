@@ -21,6 +21,7 @@ internal static class Mixer
     private static void Ready(string name)
     {
         if (AudioServer.GetBusIndex(name) >= 0) return;
+        if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter());
         AudioServer.AddBus();
         AudioServer.SetBusName(AudioServer.BusCount - 1, name);
     }

@@ -268,10 +268,10 @@ internal sealed class ScriptMachine
         list.Remove(made);
     }
 
-    public void Advance(float step)
+    public void Advance(float step, ScriptModule? only = null)
     {
         Step = step;
-        foreach (var module in _modules.ToArray())
+        foreach (var module in only != null ? [only] : _modules.ToArray())
             foreach (var type in module.File.Classes)
             {
                 var list = module.Instances[type];

@@ -77,12 +77,15 @@ public partial class Story
             c.Return(_city.IsWater(at));
         });
 
+        bool Ready(string name) => _packs.Contains(name) && (Pack(name) is not { } home || _city.Life?.WaitingForPeople(home) != true);
+
         wait("push_pack(str)", c =>
         {
             string pack = c.Text().ToUpperInvariant();
-            if (_packs.Contains(pack)) return true;
+            if (_packs.Contains(pack)) return Ready(pack);
             _packs.Add(pack);
             _bringers[pack] = c.Thread.Instance.Module;
+            if (Pack(pack) is { } file) _city.Life?.PreparePeople(file);
             return false;
         });
         wait("pop_pack(str)", c =>
@@ -90,11 +93,15 @@ public partial class Story
             string name = c.Text().ToUpperInvariant();
             if (!_packs.Remove(name)) return true;
             var pack = Pack(name);
-            if (pack != null) foreach (var entity in _entities.Where(e => e.Valid && e.Home == pack).ToArray()) entity.Destroy();
+            if (pack != null)
+            {
+                _city.Life?.ReleasePeople(pack);
+                foreach (var entity in _entities.Where(e => e.Valid && e.Home == pack).ToArray()) entity.Destroy();
+            }
             return false;
         });
         wait("push_pack_into_district_slot(str)", c => !c.First);
-        add("is_pack_pushed(str)", c => c.Return(_packs.Contains(c.Text().ToUpperInvariant())));
+        add("is_pack_pushed(str)", c => c.Return(Ready(c.Text().ToUpperInvariant())));
 
         add("hero()", c => c.ReturnThing(_hero.Valid ? _hero : null));
         add("hero_exists()", c => c.Return(_hero.Valid));

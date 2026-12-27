@@ -301,7 +301,7 @@ public partial class CityLife
                     Raise("ATTACH_PRE_ANIMS_PHASE", ride, ride.Car.Position);
                     Raise("ATTACH_PRE_INTERACT_PHASE", ride, ride.Car.Position);
                 }
-                else if (hero is Venom && Aboard(ride, hero.GlobalPosition)) stage = ride;
+                else if (hero.Huge && Aboard(ride, hero.GlobalPosition)) stage = ride;
             }
         }
         if (stage != _arena)

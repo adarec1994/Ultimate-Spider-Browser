@@ -54,8 +54,9 @@ public partial class SpiderMan
         {
             Motion.Snap(clip);
             Motion.Advance(moment);
+            return;
         }
-        else Motion.Step(clip, dt);
+        Motion.Step(clip, dt);
         FireSignals();
     }
 

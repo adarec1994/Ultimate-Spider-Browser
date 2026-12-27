@@ -277,7 +277,7 @@ public partial class Story
     {
         uint hash = GameAssets.Hash(path[(path.LastIndexOf('\\') + 1)..]);
         var list = Packs().Select(p => p.Children.FirstOrDefault(e => e.Type == 8 && e.Hash == hash)).FirstOrDefault(e => e != null) ??
-            _assets.Resources.FirstOrDefault(e => e.Type == 8 && e.Hash == hash);
+            _assets.Find(8, hash);
         return list == null ? [TubeTexture(path)] : _assets.Film(list, list);
     }
 
@@ -286,6 +286,6 @@ public partial class Story
         uint hash = GameAssets.Hash(path[(path.LastIndexOf('\\') + 1)..]);
         foreach (var pack in Packs())
             if (pack.Children.FirstOrDefault(e => e.Type == 6 && e.Hash == hash) is { } entry) return _assets.Texture(entry);
-        return _assets.Resources.FirstOrDefault(e => e.Type == 6 && e.Hash == hash) is { } anywhere ? _assets.Texture(anywhere) : null;
+        return _assets.Find(6, hash) is { } anywhere ? _assets.Texture(anywhere) : null;
     }
 }

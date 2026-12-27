@@ -45,7 +45,7 @@ internal sealed class StoryCar : StoryEntity
         }
         set
         {
-            if (Wreck == null) Life.Stand(Ride, value.Origin, value.Basis.Z);
+            if (Wreck == null) Life.Stand(Ride, value);
             else Wreck = value;
         }
     }

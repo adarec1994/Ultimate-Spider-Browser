@@ -14,18 +14,18 @@ public partial class Story
     private void Soak()
     {
         if (_arena == null) return;
-        if (_hero.Valid && Drops(_hero, _hero.Place)) Tell(Sinks, _machine.IdOf(_hero));
+        if (_hero.Valid && Drops(_hero, _hero.Place, _held)) Tell(Sinks, _machine.IdOf(_hero));
         foreach (var person in _city.Life?.Afoot ?? [])
-            if (Drops(person, person.Position)) Tell(Sinks, _machine.IdOf(People.FirstOrDefault(p => p.Person == person) ?? Stray(person)));
+            if (Drops(person, person.Position, person.Body.Staged)) Tell(Sinks, _machine.IdOf(People.FirstOrDefault(p => p.Person == person) ?? Stray(person)));
         foreach (var walker in _city.Life?.Strolling ?? [])
-            if (Drops(walker, walker.Position)) Tell(Sinks, _machine.IdOf(new StoryWalker { Name = "", Walker = walker }));
+            if (Drops(walker, walker.Position, false)) Tell(Sinks, _machine.IdOf(new StoryWalker { Name = "", Walker = walker }));
     }
 
-    private bool Drops(object who, Vector3 place)
+    private bool Drops(object who, Vector3 place, bool staged)
     {
         static bool Enters(HashSet<object> inside, object who, bool now) => now ? inside.Add(who) : inside.Remove(who) && false;
         var at = GameSpace.ToGodot(place);
-        bool sinks = Enters(_deep, who, CityWorld.IsDeep(at)) && _city.IsWater(at);
+        bool sinks = Enters(_deep, who, CityWorld.IsDeep(at)) && !staged && _city.IsWater(at);
         return Enters(_slipped, who, _city.IsSlip(at)) || sinks;
     }
 

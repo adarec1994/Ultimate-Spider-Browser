@@ -34,6 +34,13 @@ internal sealed partial class Brawler
             Stance = Stance.Eaten;
         }
         var clip = moves.Kind(drained ? Drained : Swallowing).FirstOrDefault();
+        if (clip == null)
+        {
+            clip = (drained ? moves.State("FdWebTieBySpiderLoop") : null) ?? moves.State("Falling") ?? moves.State("idle");
+            Play(clip, true);
+            Hold(frame);
+            return;
+        }
         if (drained || Move != clip) Play(clip, drained);
         Hold(frame);
     }

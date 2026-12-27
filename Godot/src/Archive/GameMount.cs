@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace SpiderBrowser.Archive;
 
@@ -10,7 +11,59 @@ public enum GameKind { Directory, File, Pack, Resource }
 
 public sealed class GameEntry
 {
+    internal sealed class PackReader(GameEntry pack)
+    {
+        private FileStream? _stream;
+        private byte[]? _contents;
+        private readonly Dictionary<(uint Type, uint Hash), GameEntry> _local = [];
+        private int _users;
+
+        internal long Size => pack.Size;
+        internal void Index(GameEntry entry) => _local.TryAdd((entry.Type, entry.Hash), entry);
+        internal GameEntry? Find(uint type, uint hash) => _local.GetValueOrDefault((type, hash));
+
+        internal void Load()
+        {
+            lock (this)
+            {
+                if (_users == 0 || _contents != null) return;
+                using var input = new FileStream(pack.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                _contents = pack.ReadAt(input, checked((int)Size));
+            }
+        }
+
+        internal void Begin()
+        {
+            lock (this) ++_users;
+        }
+
+        internal void End()
+        {
+            lock (this)
+            {
+                if (--_users > 0) return;
+                _stream?.Dispose();
+                _stream = null;
+                _contents = null;
+            }
+        }
+
+        internal byte[]? Read(GameEntry entry, int count)
+        {
+            lock (this)
+            {
+                if (_users == 0) return null;
+                if (_contents != null && entry.Offset + count <= _contents.Length)
+                    return _contents.AsSpan((int)entry.Offset, count).ToArray();
+                _stream ??= new FileStream(entry.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return entry.ReadAt(_stream, count);
+            }
+        }
+    }
+
+    internal PackReader? Reader { get; private set; }
     private readonly List<GameEntry> _children = new();
+    private volatile WeakReference<byte[]>? _buffer;
 
     internal GameEntry(string name, string path, string source, GameKind kind, long size = 0,
         long offset = 0, uint hash = 0, uint type = 0)
@@ -36,7 +89,24 @@ public sealed class GameEntry
     public uint Hash { get; }
     public uint Type { get; }
     public IReadOnlyList<GameEntry> Children => _children;
-    internal void Add(GameEntry child) => _children.Add(child);
+    internal void Add(GameEntry child)
+    {
+        if (Kind == GameKind.Pack)
+        {
+            child.Reader = Reader ??= new PackReader(this);
+            Reader.Index(child);
+        }
+        _children.Add(child);
+    }
+
+    internal byte[]? Prefetch(int maxBytes)
+    {
+        if (Kind != GameKind.Pack || Size > maxBytes) return null;
+        var data = ReadBytes(maxBytes);
+        var buffer = new WeakReference<byte[]>(data);
+        foreach (var entry in _children) entry._buffer = buffer;
+        return data;
+    }
 
     public byte[] ReadBytes(int maxBytes)
     {
@@ -52,11 +122,20 @@ public sealed class GameEntry
         if (Kind == GameKind.Directory)
             throw new InvalidOperationException("Cannot read a directory.");
 
+        int count = (int)Math.Min(Size, maxBytes);
+        if (_buffer is { } cached && cached.TryGetTarget(out var data) && Offset + Size <= data.Length)
+            return data.AsSpan((int)Offset, count).ToArray();
+        if (Reader?.Read(this, count) is { } result) return result;
         using var stream = File.OpenRead(Source);
+        return ReadAt(stream, count);
+    }
+
+    private byte[] ReadAt(FileStream stream, int count)
+    {
         if (Offset + Size > stream.Length)
             throw new EndOfStreamException("The file changed. Rescan the game directory.");
         stream.Position = Offset;
-        byte[] bytes = new byte[(int)Math.Min(Size, maxBytes)];
+        byte[] bytes = GC.AllocateUninitializedArray<byte>(count);
         stream.ReadExactly(bytes);
         return bytes;
     }
@@ -64,13 +143,34 @@ public sealed class GameEntry
 
 public sealed class GameMount
 {
+    private sealed class ReadSession : IDisposable
+    {
+        private GameEntry.PackReader[] _readers;
+
+        internal ReadSession(GameEntry.PackReader[] readers)
+        {
+            _readers = readers;
+            foreach (var reader in readers) reader.Begin();
+        }
+
+        public void Dispose()
+        {
+            foreach (var reader in Interlocked.Exchange(ref _readers, [])) reader.End();
+        }
+    }
+
+    private GameEntry.PackReader[] _readers = [];
+    internal IDisposable OpenPacks() => new ReadSession(_readers);
+
     public const string RootPath = "game://";
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
     private readonly Dictionary<string, GameEntry> _entries = new(Names);
+    private readonly Dictionary<(uint Type, uint Hash), GameEntry> _resources = [];
     private readonly List<string> _warnings = new();
 
     public GameEntry Root { get; }
     internal IReadOnlyDictionary<uint, string> HashNames { get; private set; } = new Dictionary<uint, string>();
+    internal GameEntry? Resource(uint type, uint hash) => _resources.GetValueOrDefault((type, hash));
     internal IEnumerable<GameEntry> Resources => _entries.Values.Where(e => e.Kind == GameKind.Resource);
     public IReadOnlyList<string> Warnings => _warnings;
     public int PackCount { get; private set; }
@@ -103,27 +203,33 @@ public sealed class GameMount
 
         var names = ResourceNames.Load(mount._entries.Values, mount._warnings, token);
         mount.HashNames = names;
-        foreach (GameEntry pack in packs)
+        var contents = new List<GameEntry>?[packs.Length];
+        var workers = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) };
+        Parallel.For(0, packs.Length, workers, i =>
         {
-            token.ThrowIfCancellationRequested();
-            try
-            {
-                foreach (GameEntry entry in PackDirectory.Read(pack, names))
-                {
-                    mount.Add(pack, entry);
-                    mount.ResourceCount++;
-                }
-                mount.PackCount++;
-            }
+            try { contents[i] = PackDirectory.Read(packs[i], names); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                pack.PackError = e.Message;
-                mount._warnings.Add($"{pack.Path}: {e.Message}");
+                packs[i].PackError = e.Message;
             }
+        });
+        for (int i = 0; i < packs.Length; ++i)
+        {
+            token.ThrowIfCancellationRequested();
+            var pack = packs[i];
+            if (contents[i] is not { } entries)
+            {
+                mount._warnings.Add($"{pack.Path}: {pack.PackError}");
+                continue;
+            }
+            foreach (var entry in entries) mount.Add(pack, entry);
+            mount.ResourceCount += entries.Count;
+            mount.PackCount++;
         }
 
         if (mount.PackCount == 0)
             throw new InvalidDataException("No readable PC packs. " + mount._warnings.LastOrDefault());
+        mount._readers = [.. packs.Select(pack => pack.Reader).OfType<GameEntry.PackReader>()];
         return mount;
     }
 
@@ -131,6 +237,7 @@ public sealed class GameMount
     {
         if (!_entries.TryAdd(entry.Path, entry))
             throw new InvalidDataException($"Duplicate game path: {entry.Path}");
+        if (entry.Kind == GameKind.Resource) _resources.TryAdd((entry.Type, entry.Hash), entry);
         parent.Add(entry);
     }
 
