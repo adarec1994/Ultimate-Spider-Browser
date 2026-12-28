@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Online;
+using SpiderBrowser.Physics;
 using System;
 using System.Collections.Generic;
 
@@ -17,6 +18,8 @@ public partial class SpiderMan
     }
 
     internal Likeness? Afar { get; set; }
+    private protected virtual PoseAim? Sight => null;
+    internal Quaternion[] Aiming => Sight?.Aiming ?? [];
     internal Keepsake? Keepsake { get; set; }
     internal bool Grounded => Afar is { } far ? far.Grounded : IsOnFloor();
     internal bool Aboard => Afar is { } far ? far.Mounted : Mounted;

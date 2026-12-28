@@ -11,6 +11,7 @@ internal static class CarnageMark
     internal static readonly Color Light = Color.Color8(0xE4, 0x34, 0x2C);
 
     internal static Texture2D? Red(Texture2D? art) => Painted(art, _ => true, Blood, Richer);
+    internal static Texture2D? Greened(Texture2D? art) => Painted(art, hue => hue is > 0.58f and < 0.92f, 0.27f, 1.1f);
     internal static Texture2D? Stained(Texture2D? art) => Painted(art, hue => hue is > 0.58f and < 0.92f, Blood, Richer);
     internal static Texture2D? Steeled(Texture2D? art) => Painted(art, hue => hue is > 0.58f and < 0.92f, 0.56f, 0.35f);
 

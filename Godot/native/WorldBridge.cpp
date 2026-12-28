@@ -1,11 +1,11 @@
 #include <map>
 #include <array>
-#include "../../source/core/Helpers.h"
+#include "shared/core/Helpers.h"
 #define USM_WORLD_READERS_ONLY
-#include "../../source/world/WorldCommon.cpp"
-#include "../../source/world/SceneEntities.cpp"
-#include "../../source/world/Conglomerates.cpp"
-#include "../../source/world/Lego.cpp"
+#include "shared/world/WorldCommon.cpp"
+#include "shared/world/SceneEntities.cpp"
+#include "shared/world/Conglomerates.cpp"
+#include "shared/world/Lego.cpp"
 
 struct Binding { uint32_t pack, pcm, name, offset; };
 struct EntityFile { uint32_t pack, hash, offset, size; };

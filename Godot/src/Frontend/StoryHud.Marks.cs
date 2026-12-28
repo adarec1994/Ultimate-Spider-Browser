@@ -324,9 +324,9 @@ public partial class StoryHud
                 float grow = ((ring % 4) switch { 0 => 0.5f, 1 => 0.83f, 2 => 1.16f, _ => 1.5f }) * zoom;
                 items.Stamp(this, "minimap_ring", head, Vector2.Right * grow, Vector2.Down * grow, new Color(tint, 1f - ring % 4 / 3f));
             }
-            bool sable = _hud._city.Role == Player.HeroRole.Sable, rhino = _hud._city.Role == Player.HeroRole.Rhino;
+            bool sable = _hud._city.Role == Player.HeroRole.Sable, rhino = _hud._city.Role == Player.HeroRole.Rhino, goblin = _hud._city.Role == Player.HeroRole.Goblin;
             if (rhino) face = RhinoMark.Pin(_hud.Panel, items.Picture("map_icon_spidey"));
-            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : Marks[0], 0);
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : goblin ? GoblinMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : _hud._city.Role == Player.HeroRole.Beetle ? BeetleMark.Light : Marks[0], 0);
             face = null;
             _marked.Clear();
             void Add(Vector3 place, int icon, int ring) =>

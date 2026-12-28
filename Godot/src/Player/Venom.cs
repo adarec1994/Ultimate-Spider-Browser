@@ -9,7 +9,7 @@ public partial class Venom : SpiderMan
     private bool _preparing, _superFlight, _fromWall;
     private Vector3 _launchDirection, _launchWall;
     private JumpType _launchType;
-    private float _jumpTimer;
+    private float _jumpTimer, _windup;
 
     public override void _Ready()
     {
@@ -47,6 +47,7 @@ public partial class Venom : SpiderMan
         if (!(IsOnFloor() || Wall != Vector3.Zero) || Line != WebLine.None || Leaping
             || !Tuning.Flag("loco_allow_super_jump")) return;
         _preparing = true;
+        _windup = 0f;
         _launchWall = Wall;
         _fromWall = Wall != Vector3.Zero;
         if (!_fromWall)
@@ -89,12 +90,23 @@ public partial class Venom : SpiderMan
             _ => "jump_instant_super_jump_wall"
         };
         float height = Tuning.Get(type + "_height", 45f);
-        float rise = Rise(height, Tuning.Get("physics_gravity_normal", 3.75f));
-        float speed = Tuning.Get(type + "_distance", 120f) * rise / (4f * height);
+        bool wall = _fromWall && !WallCorner.Along(_launchWall, Up);
+        bool crawling = wall && _launchType is JumpType.SuperWall or JumpType.InstantSuperWall;
+        float rise = wall ? Rise(height) : Rise(height, Tuning.Get("physics_gravity_normal", 3.75f));
         _preparing = false;
         _superFlight = true;
-        Air.Begin(_launchType);
-        Velocity = (_fromWall ? _launchWall : Up) * rise + _launchDirection * speed;
+        Air.Begin(_launchType, crawling ? new Plane(_launchWall, GlobalPosition) : null, _windup);
+        if (wall && _launchType == JumpType.SuperWallIdle)
+        {
+            float clearance = Tuning.Get("jump_super_jump_wall_height", 2.8f);
+            Velocity = Up * rise + _launchWall.Slide(Up).Normalized() * (clearance * rise / (2f * height));
+        }
+        else
+        {
+            float speed = Tuning.Get(type + "_distance", 120f) * rise / (4f * height);
+            var along = crawling && _launchDirection.Y > 0f ? _launchDirection.Lerp(Up, _launchDirection.Y) : _launchDirection;
+            Velocity = (_fromWall ? _launchWall : Up) * rise + along * speed;
+        }
         Coyote = 0f;
         if (!_fromWall) return;
         if (_launchWall.Slide(Up) is var off && off.LengthSquared() > 0.01f) Facing = off.Normalized();
@@ -113,6 +125,7 @@ public partial class Venom : SpiderMan
         }
         if (_preparing)
         {
+            _windup += dt;
             _jumpTimer -= dt;
             if (_jumpTimer <= 0.00001f)
             {

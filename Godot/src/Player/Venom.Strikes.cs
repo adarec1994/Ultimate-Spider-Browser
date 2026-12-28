@@ -4,18 +4,18 @@ using SpiderBrowser.Models;
 
 namespace SpiderBrowser.Player;
 
-public partial class Venom
+public partial class SpiderMan
 {
     private Attack? _sweep;
-    private protected override Attack? Sweeping => _sweep;
+    private protected virtual Attack? Sweeping => _sweep;
 
-    private static Attack Swept(string name, float damage, string reaction, float radius, float flings) =>
+    private static Attack Sweep(string name, float damage, string reaction, float radius, float flings) =>
         new(GameAssets.Hash(name), name, reaction, "Dodge", damage, Style.Heavy, Approach.None, 0f, radius, 3f, false, new Cue(0u, 0u, MoveTree.Nobody, 0f, 1000f, 0f, 1000f, 0, [])) { Flings = flings };
 
     private protected int Strikes(string name, float damage, string reaction, Vector3 from, Vector3 to, float radius, bool anew = true, float flings = 0f)
     {
         if (City is not { } city) return 0;
-        _sweep = Swept(name, damage, reaction, radius, flings);
+        _sweep = Sweep(name, damage, reaction, radius, flings);
         if (anew) city.BeginPropAttack();
         else city.Life?.Wields(_sweep);
         city.Strike(from, from, to, radius, damage);

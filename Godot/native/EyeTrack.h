@@ -1,5 +1,5 @@
 #pragma once
-#include "../../source/nal/NalPose.h"
+#include "shared/nal/NalPose.h"
 
 struct EyeTrack {
     static constexpr int Values = 14;

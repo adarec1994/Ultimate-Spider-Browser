@@ -67,7 +67,11 @@ public partial class TokenGame
             (_race, _duel, _gate, _go, _waits) = (race, run, 0, false, Settles);
             _mateGates.Clear();
             (_result, _jumped, _countdown, _elapsed) = (false, false, 0f, 0f);
-            if (_hero.GlobalPosition.DistanceTo(race.Spawn) > Beside) _hero.RaceStart(race.Spawn + (race.Gates[0].Center - race.Spawn).Cross(Vector3.Up).Normalized() * 1.5f, race.Gates[0].Center);
+            var target = race.Gates[0].Center;
+            if (_hero.GlobalPosition.DistanceTo(race.Spawn) > Beside)
+                _hero.RaceStart(race.Spawn + (target - race.Spawn).Cross(Vector3.Up).Normalized() * 1.5f, target);
+            else
+                _hero.FaceGate(target);
             _hero.RaceLocked = true;
             _previous = Center;
             Refresh();

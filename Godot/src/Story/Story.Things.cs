@@ -35,6 +35,8 @@ public partial class Story
             uint hash = GameAssets.Hash(file);
             var effect = GameEffect.Create(_assets, _assets.Find(Inside(pack), 4, hash), quiet: true);
             Node3D? model = _assets.Find(Inside(pack), 21, hash) is { } mesh ? _assets.Whole(mesh) : null;
+            if (model is MeshInstance3D beam && file.Equals("us_fx_light_beam_b", StringComparison.OrdinalIgnoreCase))
+                PcmShader.MissionBeam(beam);
             if (effect == null && model == null && _assets.Find(Inside(pack), 4, hash) is { } entity && Figure(entity) is { Body: { } body } figure)
             {
                 _things.AddChild(body);
@@ -318,12 +320,13 @@ public partial class Story
             var forward = c.Point();
             if (!forward.IsZeroApprox()) e.Pose = new Transform3D(StoryEntity.Facing(forward), e.Place);
         });
-        foreach (string name in new[] { "set_xz_facing(vector3d)", "set_abs_xz_facing(vector3d)" })
-            On(name, (e, c) =>
-            {
-                var forward = c.Point() * new Vector3(1f, 0f, 1f);
-                if (!forward.IsZeroApprox()) e.Forward = forward;
-            });
+        static void FaceXZ(StoryEntity e, Vector3 forward)
+        {
+            forward.Y = 0f;
+            if (!forward.IsZeroApprox()) e.Forward = forward;
+        }
+        On("set_xz_facing(vector3d)", (e, c) => FaceXZ(e, c.Point()));
+        On("set_abs_xz_facing(vector3d)", (e, c) => FaceXZ(e, c.Point() - e.Place));
         On("look_at(vector3d)", (e, c) =>
         {
             var to = c.Point() - e.Place;

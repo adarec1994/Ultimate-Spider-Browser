@@ -62,9 +62,10 @@ public partial class CityWorld
         var eye = (GetViewport()?.GetCamera3D() ?? hero.Camera).GlobalTransform;
         (pose.Eye, pose.Look) = (eye.Origin, -eye.Basis.Z);
         pose.Bones = new Quaternion[rig.GetBoneCount()];
+        var aims = hero.Aiming;
         for (int i = 0; i < pose.Bones.Length; i++)
         {
-            pose.Bones[i] = rig.GetBonePoseRotation(i);
+            pose.Bones[i] = i < aims.Length ? aims[i] : rig.GetBonePoseRotation(i);
             var at = rig.GetBonePosePosition(i);
             if (at.DistanceSquaredTo(rig.GetBoneRest(i).Origin) > Slight * Slight) pose.Moves.Add(((byte)i, at));
         }

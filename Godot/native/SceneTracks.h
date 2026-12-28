@@ -1,5 +1,5 @@
 #pragma once
-#include "../../source/nal/NalAnimation.h"
+#include "shared/nal/NalAnimation.h"
 #include <array>
 #include <cstring>
 #include <string>

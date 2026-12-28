@@ -20,10 +20,11 @@ public partial class CityLife
         public required Blow Blow { get; init; }
         public required Streak Streak { get; init; }
         public float Blast;
-        public bool Passes;
+        public bool Passes, Feigned;
         public BulletLine? Line;
         public Vector3 Start, Place;
         public float Left;
+        public int Lingers;
     }
 
     private sealed class Target(CityLife life, Ride ride) : IMark
@@ -67,6 +68,14 @@ public partial class CityLife
         return (GameSpace.ToGodot(hit["position"].AsVector3()), GameSpace.ToGodot(hit["normal"].AsVector3()), view == null ? null : _cars.Find(r => r.View == view));
     }
 
+    internal bool Rumbles(Vector3 place, float near)
+    {
+        var at = GameSpace.ToGodot(place);
+        foreach (var ride in _cars)
+            if (ride is { Combat.Fought: true, Car: { Active: true, Disabled: false } } && ride.Car.Position.DistanceTo(at) < near + 1.5f) return true;
+        return false;
+    }
+
     internal IMark? InSight(Vector3 from, Vector3 look, float reach, IMark? last = null)
     {
         const float Widest = 0.35f, Beside = 8f, Loyal = 0.2f, Further = 1.6f;
@@ -95,20 +104,39 @@ public partial class CityLife
         return best;
     }
 
-    internal void HeroFires(Arm gun, GameEntry home, Node3D? holder, Vector3 muzzle, Vector3 way, in Blow blow, float blast, IMark? mark)
+    internal IMark? Vehicle(Vector3 from, Vector3 look, float reach)
+    {
+        const float Across = 0.16f, Upright = 0.75f;
+        IMark? best = null;
+        float nearest = reach;
+        var level = new Vector3(look.X, 0f, look.Z).Normalized();
+        foreach (var ride in _cars)
+        {
+            if (!ride.Car.Active || (ride.Target ??= new Target(this, ride)) is not { Around: true } mark) continue;
+            var gap = mark.Place - from;
+            var flat = new Vector3(gap.X, 0f, gap.Z);
+            float far = gap.Length(), ahead = flat.Dot(level);
+            if (far >= nearest || ahead < 1f || (flat - level * ahead).Length() > MathF.Max(1f, Across * ahead) || MathF.Abs(gap.Y / far - look.Y) > Upright) continue;
+            (best, nearest) = (mark, far);
+        }
+        return best;
+    }
+
+    internal void HeroFires(Arm gun, GameEntry home, Node3D? holder, Vector3 muzzle, Vector3 way, in Blow blow, float blast, IMark? mark, float? feigned = null)
     {
         var streak = gun.Streak ?? new Streak(Colors.White, 0.1f, 0.5f, 80f, 0f, 0f);
         if (blast > 0f) streak = streak with { Width = streak.Width * (1.5f + blast), Length = streak.Length * 1.6f };
         var shot = new Tracer
         {
-            Gun = gun, Home = home, Way = GameSpace.ToGodot(way).Normalized(), Blow = blow, Blast = blast, Passes = mark is CarPerson, Streak = streak, Start = GameSpace.ToGodot(muzzle), Place = GameSpace.ToGodot(muzzle),
-            Left = MathF.Min(gun.Range, 150f), Line = new BulletLine(streak, streak.Art == "" ? null : _assets.ResolveTexture(gun.Item, streak.Art))
+            Gun = gun, Home = home, Way = GameSpace.ToGodot(way).Normalized(), Blow = blow, Blast = blast, Passes = mark is CarPerson, Feigned = feigned != null, Streak = streak, Start = GameSpace.ToGodot(muzzle), Place = GameSpace.ToGodot(muzzle),
+            Left = feigned ?? MathF.Min(gun.Range, 150f), Line = new BulletLine(streak, streak.Art == "" ? null : _assets.ResolveTexture(gun.Item, streak.Art))
         };
         AddChild(shot.Line);
         _fired.Add(shot);
         GunSound(gun, "FIRE", shot.Start);
         if (Burst(home, gun.Flash.Name, muzzle, shot.Way) is not { } flash) return;
         flash.Left = gun.Flash.Time;
+        flash.ProcessMode = ProcessModeEnum.Pausable;
         if (holder == null) return;
         RemoveChild(flash);
         holder.AddChild(flash);
@@ -131,7 +159,14 @@ public partial class CityLife
         for (int i = _fired.Count - 1; i >= 0; --i)
         {
             var shot = _fired[i];
-            if (Flies(shot, dt)) continue;
+            if (shot.Lingers > 0)
+            {
+                if (--shot.Lingers > 0) continue;
+                shot.Line?.QueueFree();
+                _fired.RemoveAt(i);
+                continue;
+            }
+            if (Flies(shot, dt) || shot.Lingers > 0) continue;
             shot.Line?.QueueFree();
             _fired.RemoveAt(i);
         }
@@ -154,7 +189,16 @@ public partial class CityLife
             return shot.Left > 0f;
         }
         var at = shot.Place + shot.Way * free;
-        if (victim != null) ((IMark)victim).Struck(shot.Blow with { Count = Blow.Next() });
+        if (shot.Place == shot.Start && free > 0.2f)
+        {
+            shot.Line?.Draw(null, GameSpace.ToGodot(shot.Start), GameSpace.ToGodot(at));
+            shot.Lingers = 3;
+        }
+        if (shot.Feigned)
+        {
+            if (victim == null) GunSound(shot.Gun, "RICOCHET", at);
+        }
+        else if (victim != null) ((IMark)victim).Struck(shot.Blow with { Count = Blow.Next() });
         else
         {
             var place = GameSpace.ToGodot(at);
@@ -173,6 +217,7 @@ public partial class CityLife
         const float Share = 0.6f;
         float harm = Share * shot.Blow.Amount;
         Burst(shot.Home, "FX_SABLE_CHRGBLAST", GameSpace.ToGodot(at), -shot.Way);
+        if (shot.Feigned) return;
         Knock(at, 0.5f * shot.Blast);
         _city.Shake(GameSpace.ToGodot(at), 0f, shot.Blast, harm);
         foreach (var other in _people.ToArray())

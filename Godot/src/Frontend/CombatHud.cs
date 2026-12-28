@@ -97,7 +97,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or AgentVenom) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or AgentVenom or Beetle) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -177,8 +177,8 @@ public partial class CombatHud : Control
     private HudPanel? GaugeOf(Player.HeroRole role, int level)
     {
         level = Math.Clamp(level, 0, 3);
-        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") :
-            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") : role == Player.HeroRole.Goblin ? Faced("goblin") :
+            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;

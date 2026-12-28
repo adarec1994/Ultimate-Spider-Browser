@@ -12,11 +12,13 @@ public enum JumpType
 public partial class AirControl : RefCounted
 {
     private static readonly Vector3 Up = Vector3.Up;
+    private const float SteeringSpeed = 8f, WallJumpTime = 0.75f, GravityBlend = 0.5f;
     public JumpType Type { get; private set; }
     public float Strength { get; private set; } = 0.4f;
     public float GravityScale { get; private set; }
     private float _ramp, _drag, _since;
     private Vector3 _feedback;
+    private Plane? _jumpWall;
     private bool _launched, _released, _falling;
 
     internal bool OffWall => Type is >= JumpType.OffWall and <= JumpType.WallCrawl;
@@ -27,11 +29,13 @@ public partial class AirControl : RefCounted
     internal bool AllowsWallJump => Settled && Type is not (JumpType.ZipGround or JumpType.ZipAir or JumpType.GlassHouse);
     internal bool AllowsDouble => Settled && Type is not (JumpType.Double or JumpType.DoubleIdle or JumpType.GlassHouse);
 
-    internal void Begin(JumpType type = JumpType.Fall)
+    internal void Begin(JumpType type = JumpType.Fall, Plane? wall = null, float windup = 0f)
     {
         Type = type;
         _feedback = Vector3.Zero;
-        _drag = _since = GravityScale = 0f;
+        _jumpWall = wall;
+        _since = wall.HasValue ? windup : 0f;
+        _drag = GravityScale = 0f;
         _released = _falling = false;
         _launched = !OffWall;
         (Strength, _ramp) = type switch
@@ -50,6 +54,27 @@ public partial class AirControl : RefCounted
         _since = 0f;
     }
 
+    private Vector3 WallJumpUp(Plane wall, Vector3 position, ref Vector3 velocity)
+    {
+        float outward = velocity.Dot(wall.Normal);
+        bool returned = outward < 0f && wall.DistanceTo(position) < 0f;
+        if (returned || velocity.Y < 0f || _since >= WallJumpTime)
+        {
+            _since = MathF.Max(_since, WallJumpTime);
+            _released = true;
+            Strength = 0.4f;
+        }
+        if (returned)
+        {
+            if (outward < -SteeringSpeed) velocity -= wall.Normal * (outward + SteeringSpeed);
+            _jumpWall = null;
+            return Up;
+        }
+        float blend = Mathf.Clamp((_since - WallJumpTime) / GravityBlend, 0f, 1f);
+        if (blend >= 1f) _jumpWall = null;
+        return wall.Normal.Lerp(Up, blend);
+    }
+
     private Vector3 Steer(SpiderMan body, Vector3 flat, Vector3 direction, float dt)
     {
         var tuning = body.Tuning;
@@ -64,7 +89,7 @@ public partial class AirControl : RefCounted
             var impulse = direction.Normalized() * (35f * Strength * dt);
             _feedback = (_feedback * tuning.Get("jets_force_feedback", 0.6f) - impulse)
                 .LimitLength(tuning.Get("jets_force_limit", 2f));
-            flat = (flat + impulse).LimitLength(MathF.Max(8f, flat.Length()));
+            flat = (flat + impulse).LimitLength(MathF.Max(SteeringSpeed, flat.Length()));
             if (body.IsOnWall())
             {
                 var normal = body.GetWallNormal().Slide(Up).Normalized();
@@ -83,9 +108,15 @@ public partial class AirControl : RefCounted
     internal Vector3 Step(SpiderMan body, Vector3 velocity, Vector3 direction, float dt, out Vector3 lag)
     {
         var tuning = body.Tuning;
+        _since += dt;
+        var up = Up;
+        if (_jumpWall is { } wall)
+        {
+            direction.Y = 0f;
+            up = WallJumpUp(wall, body.GlobalPosition, ref velocity);
+        }
         var flat = velocity.Slide(Up);
         float vertical = velocity.Y;
-        _since += dt;
         if (Type is >= JumpType.Run and <= JumpType.WallCrawl and not JumpType.WallRelease || Super || Type == JumpType.OffPole)
         {
             bool held = Super ? body.Controls.Swing != 0
@@ -106,7 +137,7 @@ public partial class AirControl : RefCounted
         GravityScale = _falling
             ? Mathf.MoveToward(GravityScale, tuning.Get("jump_gravity_fall", 3.78f), tuning.Get("jump_gravity_mod_speed", 8.5f) * dt)
             : tuning.Get("jump_gravity_initial", 3f);
-        var pull = Up * (-9.8f * GravityScale * dt);
+        var pull = up * (-9.8f * GravityScale * dt);
         lag = pull * 0.5f;
         return flat + Up * vertical + pull;
     }

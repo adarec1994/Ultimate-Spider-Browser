@@ -10,13 +10,13 @@ public partial class Story
     private float _venoms;
     private bool _calms;
 
-    internal bool Hunts => _city.Role == HeroRole.Agent && (Var("g_enable_hot_pursuit") != 0f || On(Hunt));
+    internal bool Hunts => _city.Role.Stalked && (Var("g_enable_hot_pursuit") != 0f || On(Hunt));
     private bool Beastly => _city.IsVenom || Hunts;
 
     private void Provoked()
     {
         if (_arena == null || !Finished) return;
-        if (_missions.Active || !(_city.Leads ? _city.Role == HeroRole.Venom || _city.Role == HeroRole.Rhino : _city.IsVenom || _city.Role == HeroRole.Agent)) _machine.Unwatch(Blast, Begins);
+        if (_missions.Active || !(_city.Leads ? _city.Role == HeroRole.Venom || _city.Role.Massive || _city.Role == HeroRole.Beetle : _city.IsVenom || _city.Role.Stalked)) _machine.Unwatch(Blast, Begins);
         else if (!_machine.Watches(Blast, Begins) && !_machine.Runs([Begins])) _machine.Perform(_arena, Awaits);
     }
 
@@ -34,7 +34,7 @@ public partial class Story
     private void HuntEnds()
     {
         if (_hunted is not { } who) return;
-        (_hunted, _calms) = (null, who == HeroRole.Agent);
+        (_hunted, _calms) = (null, who.Stalked);
         if (who == HeroRole.Venom) return;
         _facts[RecordOf(who)] = Var(Highest);
         SetVar(Highest, _venoms);
@@ -44,7 +44,7 @@ public partial class Story
     {
         if (!_calms || Var("g_enable_hot_pursuit") != 0f) return;
         _calms = false;
-        if (_city.Role == HeroRole.Agent && Finished) SetVar("g_enable_sh", 1f);
+        if (_city.Role.Stalked && Finished) SetVar("g_enable_sh", 1f);
     }
 
     private void Keeps(SavedGame game)

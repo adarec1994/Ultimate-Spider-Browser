@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../source/nal/NalPose.h"
+#include "shared/nal/NalPose.h"
 
 struct PedPose {
     static constexpr uint32_t Version = 0x500;

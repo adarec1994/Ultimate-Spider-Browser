@@ -42,6 +42,9 @@ internal sealed partial class PoseAim : SkeletonModifier3D
     private AimedClip? _aim;
     private float _across, _up, _time, _share;
     private bool _fading;
+    private Quaternion[] _plain = [], _told = [];
+
+    internal Quaternion[] Aiming => Active && _aim != null ? _told : [];
 
     public PoseAim(AnimationPlayer player, Func<float>? clock = null)
     {
@@ -78,6 +81,8 @@ internal sealed partial class PoseAim : SkeletonModifier3D
             Corner low = Of(aim.LowLeft), high = Of(aim.HighLeft);
             _known[aim] = corners = [low, aim.LowRight == aim.LowLeft ? low : Of(aim.LowRight), high, aim.HighRight == aim.HighLeft ? high : Of(aim.HighRight)];
         }
+        if (_plain.Length != rig.GetBoneCount()) (_plain, _told) = (new Quaternion[rig.GetBoneCount()], new Quaternion[rig.GetBoneCount()]);
+        for (int bone = 0; bone < _plain.Length; ++bone) _plain[bone] = rig.GetBonePoseRotation(bone);
         for (int bone = 0; bone < corners[0].Turns.Length; ++bone)
         {
             float share = Above < 0 || Belongs(rig, bone) ? 1f : Legs;
@@ -95,6 +100,7 @@ internal sealed partial class PoseAim : SkeletonModifier3D
             var now = under >= 0 ? rig.GetBoneGlobalPose(under).Basis.GetRotationQuaternion() : Quaternion.Identity;
             Turn(rig, Above, (now.Inverse() * Further.GetRotationQuaternion() * stands * first).Normalized());
         }
+        for (int bone = 0; bone < _told.Length; ++bone) _told[bone] = _plain[bone].Slerp(rig.GetBonePoseRotation(bone), Influence).Normalized();
         _over = MathF.Min(1f, _over + (float)delta / Settling);
         _share = Mathf.MoveToward(_share, _fading ? 0f : 1f, (float)delta / Settling);
         if (_fading && _share <= 0f) SetDeferred(PropertyName.Active, false);

@@ -5,12 +5,12 @@ using System;
 
 namespace SpiderBrowser.Player;
 
-internal sealed partial class Slug(Vector3 from, Vector3 to, Streak streak) : Node3D
+internal sealed partial class Slug(Vector3 from, Vector3 to, Streak streak, Texture2D? art = null) : Node3D
 {
     private BulletLine _line = null!;
     private float _at;
 
-    public override void _Ready() => AddChild(_line = new BulletLine(streak, null));
+    public override void _Ready() => AddChild(_line = new BulletLine(streak, art));
 
     public override void _Process(double delta)
     {

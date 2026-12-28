@@ -33,7 +33,7 @@ public partial class SpiderMan
     internal IReadOnlySet<uint> Unfelt { get; set; } = new HashSet<uint>();
     internal IReadOnlyDictionary<string, Fall> Limps { get; set; } = new Dictionary<string, Fall>();
     internal Attack? CurrentAttack => Afar != null ? Afar.Blow : Sweeping ?? _assault?.Attack;
-    private protected virtual Attack? Sweeping => null;
+    private protected virtual bool Floats => false;
     public float HitPoints => Health.Points;
     public float MostHitPoints => Health.Most;
     public bool Stricken => _plight != Plight.None;
@@ -451,7 +451,7 @@ public partial class SpiderMan
         JumpBuffer = 0f;
         Controls.Zip = Controls.Pending = Controls.ThrowWeb = false;
         bool grounded = IsOnFloor();
-        var fall = grounded ? Up * -0.7f : Up * (Velocity.Y - 9.8f * 3f * dt);
+        var fall = Floats ? Vector3.Zero : grounded ? Up * -0.7f : Up * (Velocity.Y - 9.8f * 3f * dt);
         switch (_plight)
         {
             case Plight.Reeling:

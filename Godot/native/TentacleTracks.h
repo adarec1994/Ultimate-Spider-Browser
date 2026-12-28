@@ -1,5 +1,5 @@
 #pragma once
-#include "../../source/nal/NalPose.h"
+#include "shared/nal/NalPose.h"
 
 struct TentacleTracks {
     static constexpr int chains = 5, points = 6, vectors = points + 1;

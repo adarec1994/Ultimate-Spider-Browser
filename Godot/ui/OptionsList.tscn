@@ -36,7 +36,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 150
+offset_bottom = 175
 mouse_filter = 2
 theme_override_constants/separation = 0
 
@@ -64,6 +64,11 @@ Caption = "CONTROLS"
 layout_mode = 2
 Option = "tips"
 Caption = "TUTORIALS & INFO"
+
+[node name="Discord" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "discord"
+Caption = "SHOW ON DISCORD"
 
 [node name="Back" parent="Pages/Top" instance=ExtResource("3")]
 layout_mode = 2
@@ -155,6 +160,11 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 visible = false
 
+[node name="Preset" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "preset"
+Caption = "PRESET"
+
 [node name="Renderer" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
 Option = "renderer"
@@ -224,6 +234,11 @@ Caption = "DYNAMIC SKY & SHADOWS"
 layout_mode = 2
 Option = "day_length"
 Caption = "DAY / NIGHT CYCLE"
+
+[node name="CityLight" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "city_light"
+Caption = "CITY LIGHT"
 
 [node name="Shadows" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
@@ -539,6 +554,12 @@ Option = "online:play"
 Plain = true
 Caption = "START PLAYING"
 
+[node name="Roam" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:roam"
+Plain = true
+Caption = "FREE ROAM"
+
 [node name="New" parent="Pages/Online" instance=ExtResource("3")]
 layout_mode = 2
 Option = "online:new"
@@ -562,6 +583,11 @@ layout_mode = 2
 Option = "online:name"
 Plain = true
 Caption = "YOUR NAME"
+
+[node name="Part" parent="Pages/Online" instance=ExtResource("3")]
+layout_mode = 2
+Option = "online:part"
+Caption = "JOIN AS"
 
 [node name="Audience" parent="Pages/Online" instance=ExtResource("3")]
 layout_mode = 2

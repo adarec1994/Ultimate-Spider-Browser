@@ -18,7 +18,9 @@ internal static class HeroData
         if (role == HeroRole.Sable) return SableData.Create(assets);
         if (role == HeroRole.Carnage) return CarnageData.Create(assets);
         if (role == HeroRole.Rhino) return RhinoData.Create(assets);
+        if (role == HeroRole.Goblin) return GoblinData.Create(assets);
         if (role == HeroRole.Wolverine) return WolverineData.Create(assets);
+        if (role == HeroRole.Beetle) return BeetleData.Create(assets);
         bool agent = role == HeroRole.Agent, venom = role.Symbiote || agent;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";

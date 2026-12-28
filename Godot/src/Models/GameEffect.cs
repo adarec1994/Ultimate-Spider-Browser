@@ -186,6 +186,21 @@ internal sealed partial class GameEffect : Node3D
         programs.Add(Paint(AddsUp));
     }
 
+    private static Texture2D Named(ImageTexture made, string name)
+    {
+        made.ResourceName = name;
+        return made;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, Texture2D> Clear = new();
+
+    private static Texture2D Cleared(Texture2D art) => Clear.GetValue(art, static found =>
+    {
+        if (found is not ImageTexture { } picture || picture.GetFormat() != Image.Format.Dxt1) return found;
+        using var image = picture.GetImage();
+        return image == null || image.Decompress() != Error.Ok ? found : Named(ImageTexture.CreateFromImage(image), found.ResourceName);
+    });
+
     private static Shader Paint(int blend)
     {
         if (Shaders.TryGetValue(blend, out var shader)) return shader;
@@ -251,7 +266,8 @@ internal sealed partial class GameEffect : Node3D
                 int head = Follow(table + 4 * i);
                 if (head > end - LayerHeader) throw new InvalidDataException("a layer is cut off");
                 int style = Follow(head + 20), actions = Follow(head + 24);
-                if (style > end - StyleSize || I(style) != 7 || assets.ResolveTexture(entity, name) is not { } art) continue;
+                if (style > end - StyleSize || I(style) != 7 || assets.ResolveTexture(entity, name) is not { } found) continue;
+                var art = Cleared(found);
                 var layer = new Layer
                 {
                     Art = art, Number = i, Most = Math.Clamp(I(head), 1, 512), Start = F(head + 4), Lasts = MathF.Min(F(head + 8), Forever),

@@ -282,6 +282,50 @@ internal sealed partial class PcmShader
         return _vehicles[source] = new Shader { Code = code };
     }
 
+    private static Shader? _missionBeam;
+
+    internal static void MissionBeam(MeshInstance3D beam)
+    {
+        if (RenderingServer.GetCurrentRenderingDriverName() != "vulkan" || beam.GetActiveMaterial(0) is not ShaderMaterial source) return;
+        _missionBeam ??= new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+                uniform sampler2D diffuse : repeat_enable, filter_linear_mipmap;
+                uniform vec4 render_color = vec4(1.0);
+                varying float across;
+                varying flat float distance_to_base;
+
+                void vertex() {
+                    distance_to_base = length(MODELVIEW_MATRIX[3].xyz);
+                    VERTEX.xz *= clamp(distance_to_base / 320.0, 1.0, 5.0);
+                    vec2 offset = CAMERA_POSITION_WORLD.xz - MODEL_MATRIX[3].xz;
+                    vec2 radial = (mat3(MODEL_MATRIX) * vec3(VERTEX.x, 0.0, VERTEX.z)).xz;
+                    across = dot(normalize(radial), vec2(-offset.y, offset.x)) / max(length(offset), 2.0 * length(radial));
+                }
+
+                void fragment() {
+                    float ray = texture(diffuse, UV).r;
+                    float halo = 1.0 - smoothstep(0.0, 1.0, abs(across));
+                    float core = 1.0 - smoothstep(0.0, 0.3, abs(across));
+                    float peak = max(render_color.r, max(render_color.g, render_color.b));
+                    vec3 tint = render_color.rgb / max(peak, 0.001);
+                    float pulse = sqrt(sqrt(render_color.a)) * smoothstep(0.0, 0.15, peak);
+                    float fade = smoothstep(max(1.0, 0.08 * distance_to_base), max(13.0, 0.48 * distance_to_base), -VERTEX.z);
+                    float strength = mix(0.48, 0.96, smoothstep(6.0, 120.0, -VERTEX.z));
+                    ALBEDO = tint * (0.72 + 0.4 * ray) + vec3(0.14 * core * core);
+                    float light = halo * (0.25 + 1.15 * ray) + core * 0.32 + 0.06 * ray;
+                    ALPHA = COLOR.a * pulse * fade * strength * light * smoothstep(0.0, 0.16, UV.y);
+                }
+                """
+        };
+        var material = new ShaderMaterial { ResourceName = "Mission beam", Shader = _missionBeam };
+        material.SetShaderParameter("diffuse", source.GetShaderParameter("diffuse"));
+        beam.SetSurfaceOverrideMaterial(0, material);
+        beam.ExtraCullMargin = 10f;
+    }
+
     private static Shader? _outline;
 
     public static ShaderMaterial Outline(Vector3 color, float width)

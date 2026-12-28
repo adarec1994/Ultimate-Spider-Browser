@@ -20,7 +20,7 @@ public partial class Rhino
     private readonly List<Wave> _waves = [];
     public int Waves => _waves.Count;
 
-    private void Rumble(bool strong)
+    private protected void Rumble(bool strong)
     {
         if (Afar != null) return;
         if (strong)
@@ -32,7 +32,7 @@ public partial class Rhino
         Pads.Shake(strong ? 0.7f : 0.4f, strong ? 1f : 0.6f, strong ? 0.35f : 0.18f);
     }
 
-    private void Quake(Vector3 at, float wide, float harm, string name, bool anew = true)
+    private protected virtual void Quake(Vector3 at, float wide, float harm, string name, bool anew = true)
     {
         Strikes(name, harm, "Enter_Prop_Physics", at + Up * 0.3f, at + Up * 1.1f, wide, anew, 9f);
         City?.Shake(at, 0f, wide * 1.3f, 2f * harm);
@@ -181,9 +181,9 @@ public partial class Rhino
         if (now > _lands + rests && Following == "" && (Pushed != Vector3.Zero || Triggered && !_spent || JumpBuffer > 0f)) Desist();
     }
 
-    private const float Bellows = (1.3f - 0.3f) / 1.1f;
+    private protected virtual float Bellows => (1.3f - 0.3f) / 1.1f;
 
-    private void Hits(Attack attack)
+    private protected virtual void Hits(Attack attack)
     {
         Vector3 ahead = Onward, right = ahead.Cross(Up);
         var life = City?.Life;
@@ -238,7 +238,7 @@ public partial class Rhino
         }
     }
 
-    private void Bellow()
+    private protected virtual void Bellow()
     {
         Rumble(true);
         Strikes("RHINO_BELLOW", 4f, "Enter_Prop_Physics", Middle, Middle + Up * 0.1f, 8f, true, 5f);
@@ -319,7 +319,7 @@ public partial class Rhino
 
     private void Roars()
     {
-        if (Gripping || Heaving || Stricken || Down || !IsOnFloor() || CurrentAttack != null || _rush is Rush.Crashes or Rush.Soars or Rush.Dives) return;
+        if (Gripping || Heaving || Stricken || Down || !IsOnFloor() || CurrentAttack != null || _rush is Rush.Crashes or Rush.Soars or Rush.Dives or Rush.Winds) return;
         Halts();
         _spent = Triggered;
         Begin(RhinoData.Roaring, null, Vector3.Zero);

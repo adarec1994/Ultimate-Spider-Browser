@@ -286,14 +286,19 @@ public partial class SpiderMan : CharacterBody3D
         if (Wall == Vector3.Zero && MathF.Abs(way.Y) < 0.99f) Visual.Basis = Basis.LookingAt(way, Up);
     }
 
+    internal void FaceGate(Vector3 target)
+    {
+        var heading = (target - GlobalPosition).Slide(Up);
+        if (heading.IsZeroApprox()) return;
+        Turned(heading.Normalized());
+        Yaw = MathF.Atan2(-Facing.X, -Facing.Z);
+    }
+
     internal void RaceStart(Vector3 at, Vector3 target)
     {
         Respawn();
         GlobalPosition = at;
-        var heading = (target - at).Slide(Up).Normalized();
-        if (!heading.IsZeroApprox()) Facing = heading;
-        Yaw = MathF.Atan2(-Facing.X, -Facing.Z);
-        Visual.Basis = Basis.LookingAt(Facing, Up);
+        FaceGate(target);
         Animate(0.016f, Vector2.Zero, false);
         ResetPhysicsInterpolation();
     }
@@ -522,13 +527,7 @@ public partial class SpiderMan : CharacterBody3D
         else if (Line == WebLine.Zip)
         {
             string exit = Trick("LaunchDoubleJump");
-            if (WebZip.Grounded)
-            {
-                Air.Begin(JumpType.Run);
-                Velocity = Velocity with { Y = Rise(Tuning.Get("jump_run_height", 6f)) };
-                exit = "IdleZipLineToFly";
-            }
-            else DoubleJump(direction);
+            DoubleJump(direction);
             Release();
             if (Motion.Selected != exit) PlayOnce(exit);
         }
@@ -637,7 +636,7 @@ public partial class SpiderMan : CharacterBody3D
         _wallLaunch = Coyote = 0f;
         _nextFly = "";
         Facing = next.Crawling ? next.Direction : aim;
-        Velocity = Vector3.Zero;
+        if (next.Crawling || next.Grounded) Velocity = Vector3.Zero;
         Anchor = next.Contact;
         (Wall, WallState, _corner) = (Vector3.Zero, "", null);
         Line = WebLine.Zip;
@@ -1072,7 +1071,7 @@ public partial class SpiderMan : CharacterBody3D
         if (Line == WebLine.Swing) SwingStep(direction, dt);
         else
         {
-            if (Line == WebLine.Zip) Velocity = WebZip.Advance(this, direction, dt);
+            if (Line == WebLine.Zip) Velocity = WebZip.Advance(this, direction, dt, out _lag);
             else if (Wall != Vector3.Zero) WallStep(direction, dt);
             else GroundAirStep(direction, walk ? WalkSpeed : RunSpeed, dt);
         }

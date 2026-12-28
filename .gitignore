@@ -1,8 +1,8 @@
-/Archive
+/Archive/source/cmake-build-debug
 /pcmesh-blender-master
 /pcmesh-blender-master
 /extracted
-/source/cmake-build-release
+/Archive/source/cmake-build-release
 /world/glb/zone chunks
 /world/glb/zone chunks
 /Godot/tests
@@ -10,3 +10,6 @@
 /Godot/tests
 /Godot/data_SpiderBrowser_windows_x86_64
 Godot/data_SpiderBrowser_windows_x86_64.zip
+/Godot/tests
+/Godot/blender
+/Godot/benchmarks

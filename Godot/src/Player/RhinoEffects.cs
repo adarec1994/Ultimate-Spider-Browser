@@ -7,21 +7,24 @@ using System.Linq;
 
 namespace SpiderBrowser.Player;
 
-internal sealed partial class RhinoEffects
+internal partial class RhinoEffects
 {
     internal const uint Treads = 300, Gallops = 301, Lands = 302, Pounds = 303, Punches = 304, Dashes = 305, Falls = 306, Walls = 307, Squibs = 308, Rings = 320, Cracks = 340;
     internal const int Bearings = 36, Sizes = 10;
 
-    private readonly record struct Piece(string Name, float Size = 1f, float Ahead = 0f, float Down = 0f, float Lasts = 0f);
+    protected readonly record struct Piece(string Name, float Size = 1f, float Ahead = 0f, float Down = 0f, float Lasts = 0f);
 
-    private static readonly Dictionary<uint, Piece[]> Parts = new()
+    protected virtual Dictionary<uint, Piece[]> Parts => Own;
+
+    private static readonly Dictionary<uint, Piece[]> Own = new()
     {
         [Treads] = [new("FX_RHINO_FTSTEP", Ahead: 0.25f)], [Gallops] = [new("FX_RHINO_CHRGSHOCKWV", Down: 0.35f)], [Lands] = [new("FX_RHINO_FTSTEP", 1.6f, 0.1f)],
         [Pounds] = [new("FX_RHINO_GPOUND", Down: 0.1f), new("FX_CONCRETEHIT_MED")], [Punches] = [new("FX_RHINO_CHRGPUNCH", 1.5f), new("FX_RHINO_GPOUND", Down: 0.1f)], [Dashes] = [new("FX_RHINO_TELEPUNCH", Lasts: 0.22f)],
         [Falls] = [new("FX_RHINO_FALLBACK")], [Walls] = [new("FX_CONCRETEHIT_LG")], [Squibs] = [new("FX_RHINO_FTSTOMP")]
     };
 
-    private const string Wave = "FX_POUND_WAVE", Dent = "FX_DECAL_LAND", Bed = "FX_DECAL_RHINOFALL", Crack = "CREVICE_DECAL";
+    protected const string Dent = "FX_DECAL_LAND";
+    private const string Wave = "FX_POUND_WAVE", Bed = "FX_DECAL_RHINOFALL", Crack = "CREVICE_DECAL";
     private const int Most = 30;
     private readonly GameAssets _assets;
     private readonly Dictionary<string, GameEntry> _found = [];

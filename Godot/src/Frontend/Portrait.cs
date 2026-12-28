@@ -19,7 +19,9 @@ internal sealed partial class Portrait : Node
         [HeroRole.Sable] = new("sable", new("ss_idl", 0f, -30f, new(0f, -0.032f), -0.1f, 2f, 18f, "head"), new("ss_jmpflipkck", 0.26f, -60f, new(0.476f, -0.288f), 0.3f, 6f, 18.4f)),
         [HeroRole.Carnage] = new(CarnageData.Name, new("cng_yank", 0.9f, -34f, new(0f, 0.005f), -0.1f, 1.9f, 18f, "head"), new("cng_slashlt6m", 0.15f, 60f, new(0.1f, -0.2f), 0.3f, 6f, 18.4f, "spine2")),
         [HeroRole.Rhino] = new(RhinoData.Name, new("rhinoidl", 0f, -30f, new(0f, 0.15f), -0.1f, 9f, 18f, "bip01 head"), new("rhinodashpch", 0.48f, -60f, new(0f, -0.35f), 0.3f, 19f, 18.4f, "bip01 spine2")),
-        [HeroRole.Wolverine] = new(WolverineData.Name, new(WolverineData.Idle, 0f, -30f, new(0f, -0.03f), -0.1f, 2f, 18f, "head"), new("w_tableslash", 0.33f, 70f, new(0f, -0.25f), 0.3f, 6f, 18.4f, "spine2"))
+        [HeroRole.Wolverine] = new(WolverineData.Name, new(WolverineData.Idle, 0f, -30f, new(0f, -0.03f), -0.1f, 2f, 18f, "head"), new("w_tableslash", 0.33f, 70f, new(0f, -0.25f), 0.3f, 6f, 18.4f, "spine2")),
+        [HeroRole.Goblin] = new(GoblinData.Name, new("gg_taunt_1", 0.2f, -30f, new(0f, 0.1f), -0.1f, 4.6f, 18f, "head"), new("gg_pch_rt", 0.5f, -60f, new(0f, -0.4f), 0.3f, 10f, 18.4f, "spine1")),
+        [HeroRole.Beetle] = new(BeetleData.Name, new("btl_idl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("btl_flycharge", 0.2f, 50f, new(0f, -0.58f), 0.3f, 7.5f, 18.4f, "spine1"))
     };
 
     private sealed class Album

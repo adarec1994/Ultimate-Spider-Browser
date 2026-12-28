@@ -191,7 +191,7 @@ internal sealed class Missions
     public void Clear()
     {
         End(false);
-        (_next, _leave, Locked) = (null, false, false);
+        (_next, _leave, Locked) = (null, false, true);
         (_clock, _seconds, _clockPart, _realPart) = ((int)_story.Var("game_clock_timer"), (int)_story.Var("real_world_timer"), 0f, 0f);
         _recent.Clear();
     }
@@ -247,7 +247,7 @@ internal sealed class Missions
         var best = _candidates;
         best.Clear();
         int rank = int.MaxValue;
-        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role == Player.HeroRole.Rhino || role == Player.HeroRole.Wolverine);
+        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role.Massive || role == Player.HeroRole.Wolverine || role == Player.HeroRole.Beetle);
         if (_main != null) Collect(_main, best, grounded, ref rank);
         if (_turn >= _near.Count) Survey();
         if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, grounded, ref rank);

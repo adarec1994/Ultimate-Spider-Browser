@@ -1,5 +1,5 @@
 #pragma once
-#include "../../source/nal/NalPose.h"
+#include "shared/nal/NalPose.h"
 
 struct ExtraBones {
     template <class Clip>

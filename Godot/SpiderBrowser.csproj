@@ -8,8 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="src/Models/CityPatches.bin" LogicalName="CityPatches.bin" />
-    <NalSources Include="native/NalBridge.cpp;native/*.h;../source/nal/*.h;../source/core/Helpers.h" />
-    <WorldSources Include="native/WorldBridge.cpp;../source/world/*.cpp;../source/core/Helpers.h" />
+    <NalSources Include="native/NalBridge.cpp;native/*.h;native/shared/nal/*.h;native/shared/core/Helpers.h" />
+    <WorldSources Include="native/WorldBridge.cpp;native/shared/world/*.cpp;native/shared/core/Helpers.h" />
   </ItemGroup>
   <Target Name="BuildNalBridge" BeforeTargets="CoreCompile"
           Inputs="@(NalSources);$(MSBuildProjectFullPath)" Outputs="$(TargetDir)SpiderNal.dll">

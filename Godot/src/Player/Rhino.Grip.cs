@@ -11,7 +11,7 @@ public partial class Rhino
     private enum Hold { None, Reaches, Holds, Smashes, Hurls, Grinds, Rests }
 
     private const float Stretch = 7f, Closely = 4.1f, Nearby = 2.3f, Snatches = 0.245f, Steady = 0.85f, Slammed = 0.65f, Flung = 0.62f, Trodden = 0.573f, Dangles = 0.55f;
-    private const string Choices = "\"Q\" SMASH     \"E\" STOMP     \"F\" THROW";
+    private protected virtual string Choices => "\"Q\" SMASH     \"E\" STOMP     \"F\" THROW";
     private Hold _hold;
     private IPrey? _prey, _sought;
     private float _time, _held;
@@ -60,7 +60,7 @@ public partial class Rhino
     protected override void PressGrab()
     {
         if (_hold == Hold.Holds) Hurl();
-        else if (!Gripping && !Heaving && !Stricken && !Down && Allows("grab") && IsOnFloor() && _rush is not (Rush.Crashes or Rush.Soars or Rush.Dives)) Reaches();
+        else if (!Gripping && !Heaving && !Stricken && !Down && Allows("grab") && IsOnFloor() && _rush is not (Rush.Crashes or Rush.Soars or Rush.Dives or Rush.Winds)) Reaches();
     }
 
     private void Reaches()
@@ -206,7 +206,7 @@ public partial class Rhino
         if (prey.Active && !prey.Fed) ((IMark)prey).Struck(new Blow(harm, Harm.Directed, speed, "Enter_Prop_Physics", ByHero: true) { Count = Combat.Blow.Next(), Push = GameSpace.ToGodot(speed) });
     }
 
-    private Vector3 Palm => Tip("BIP01 R PROPHAND") ?? Middle;
+    private protected virtual Vector3 Palm => Tip("BIP01 R PROPHAND") ?? Middle;
 
     private Transform3D HeldAt(float dt)
     {

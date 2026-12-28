@@ -15,16 +15,17 @@ internal static class RhinoData
     internal const string Name = "RHINO", Idle = "rhinoidl";
     internal const string Charging = "Rhino_Charge", Skidding = "Rhino_Skid", Crashing = "Rhino_Crash", Leaping = "Rhino_Leap", Soaring = "Rhino_Soar", Touching = "Rhino_Touch", Diving = "Rhino_Dive", Slamming = "Rhino_Slam", Reeling = "Rhino_Reel",
         Grabbing = "Rhino_Grab", Holding = "Rhino_Hold", Smashing = "Rhino_Smash", Hurling = "Rhino_Hurl", Grinding = "Rhino_Grind", Hoisting = "Rhino_Hoist", Lifted = "Rhino_Lifted", TossingHigh = "Rhino_Toss_High", Tossing = "Rhino_Toss", TossingBack = "Rhino_Toss_Back", TossingLeft = "Rhino_Toss_Left", TossingRight = "Rhino_Toss_Right";
-    private const string Owner = "RHINO_PHASE2", Elder = "VENOM", Prefix = "rhino_";
-    private const string Foot = "Idle_Walk_Run", Landing = "JUMP_LAND", Aloft = "RHINO_ALOFT", Hurt = "RHINO_HURT";
-    private const uint Soft = 0x40, Hard = 0x20, Slow = 0x80, Drawn = 0x1F0;
-    private const float End = 99f;
-    private const string LeftHand = "BIP01 L HAND", RightHand = "BIP01 R HAND", RightFoot = "BIP01 R FOOT", Head = "BIP01 HEAD", Root = "FAKEROOT";
+    private const string Owner = "RHINO_PHASE2", Elder = "VENOM";
+    internal const string Foot = "Idle_Walk_Run", Landing = "JUMP_LAND", Aloft = "RHINO_ALOFT", Hurt = "RHINO_HURT";
+    internal const uint Soft = 0x40, Hard = 0x20, Slow = 0x80;
+    private const uint Drawn = 0x1F0;
+    internal const float End = 99f;
+    internal const string LeftHand = "BIP01 L HAND", RightHand = "BIP01 R HAND", RightFoot = "BIP01 R FOOT", Head = "BIP01 HEAD", Root = "FAKEROOT";
 
-    private readonly record struct Part(string Clip, float From = 0f, float To = End, float Speed = 1f);
+    internal readonly record struct Part(string Clip, float From = 0f, float To = End, float Speed = 1f);
 
-    private readonly record struct Piece(string State, string Kind, Part[] Parts, bool Round = false, bool Sway = false, uint Blend = Soft, float[]? Beats = null, (float At, string Type, string Actor, string Args)[]? Marks = null, bool Bare = false, bool Mute = false, float Reach = 1f, float Since = 0f, ClipHeight.Rule High = Keeps);
-    private const ClipHeight.Rule Keeps = ClipHeight.Rule.Keeps, Treads = ClipHeight.Rule.Treads, Rests = ClipHeight.Rule.Rests;
+    internal readonly record struct Piece(string State, string Kind, Part[] Parts, bool Round = false, bool Sway = false, uint Blend = Soft, float[]? Beats = null, (float At, string Type, string Actor, string Args)[]? Marks = null, bool Bare = false, bool Mute = false, float Reach = 1f, float Since = 0f, ClipHeight.Rule High = Keeps);
+    internal const ClipHeight.Rule Keeps = ClipHeight.Rule.Keeps, Treads = ClipHeight.Rule.Treads, Rests = ClipHeight.Rule.Rests;
 
     private static readonly Piece[] Pieces =
     [
@@ -56,13 +57,14 @@ internal static class RhinoData
         new(Tossing, Foot, [new("rhinothrowcarfd")], High: Treads), new(TossingBack, Foot, [new("rhinothrowcarbk")], High: Treads), new(TossingLeft, Foot, [new("rhinothrowcarlt")], High: Treads), new(TossingRight, Foot, [new("rhinothrowcarrt")], High: Treads)
     ];
 
-    private readonly record struct Strike(string Kind, uint Button, string[] After, float Near, float Far, float Damage, string Reaction, float Apart, float Radius, float Flings = 0f, Approach Approach = Approach.Step, bool Alone = true);
+    internal readonly record struct Strike(string Kind, uint Button, string[] After, float Near, float Far, float Damage, string Reaction, float Apart, float Radius, float Flings = 0f, Approach Approach = Approach.Step, bool Alone = true);
 
-    private const uint AnyWay = 0x7FA00000, Punch = 1, Kick = 2, Shot = 0x400;
+    private const uint AnyWay = 0x7FA00000;
+    internal const uint Punch = 1, Kick = 2, Shot = 0x400;
     internal const uint Blasts = 0x20000;
     internal const string Backhand = "Rhino_Backhand", BackhandLeft = "Rhino_Backhand_Left", Pound = "Rhino_Pound", Dash = "Rhino_Dash", Headbutt = "Rhino_Headbutt", Stomp = "Rhino_Stomp", Uppercut = "Rhino_Uppercut",
         Shockwave = "Rhino_Shockwave", Roar = "Rhino_Roar", Bash = "Rhino_Bash", Ram = "Rhino_Ram";
-    private static readonly string[] Ends = [Pound, Dash, Stomp, Uppercut, Shockwave, Roar], Fresh = [Foot, Landing, .. Ends], Any = [.. Fresh, Backhand, BackhandLeft, Headbutt];
+    internal static readonly string[] Ends = [Pound, Dash, Stomp, Uppercut, Shockwave, Roar], Fresh = [Foot, Landing, .. Ends], Any = [.. Fresh, Backhand, BackhandLeft, Headbutt];
     internal const float Strong = 300f;
     private const float Reach = 5.6f;
 
@@ -78,24 +80,29 @@ internal static class RhinoData
         new(Shockwave, Shot, Any, 0f, 45f, 20f, "Enter_Prop_Physics", 0f, 1.6f, 10f, Approach.Aim)
     ];
 
-    private static Attack Untimed(string kind, float damage, float radius, float flings) =>
+    internal static Attack Untimed(string kind, float damage, float radius, float flings) =>
         new(GameAssets.Hash(kind), kind, "Enter_Prop_Physics", "Dodge", damage, Style.Heavy, Approach.None, 0f, radius, 4f, false, new Cue(0u, 0u, MoveTree.Nobody, 0f, 1000f, 0f, 1000f, 0, [])) { Flings = flings };
 
     internal static readonly Attack Roaring = Untimed(Roar, 10f, 1.5f, 6f), Bashing = Untimed(Bash, 25f, 2f, 18f), Ramming = Untimed(Ram, 25f, 2.4f, 12f), Waving = Untimed(Shockwave, 20f, 1.6f, 10f);
 
-    internal static Rhino Create(GameAssets assets)
+    internal sealed record Cast(HeroRole Role, string Model, string Owner, string Idle, Piece[] Pieces, Strike[] Strikes, float Points, Dictionary<string, float> Rests, Func<GameAssets, byte[], SoundTable> Voice, Func<GameAssets, GameEntry, RhinoEffects> Effects, Action<Tuning>? Tunes = null);
+
+    internal static Rhino Create(GameAssets assets) =>
+        Create(assets, new Cast(HeroRole.Rhino, Name, Owner, Idle, Pieces, Strikes, Strong, new() { ["Fidget1"] = 0.12f, ["idle"] = 0.88f }, Voice, (files, pack) => new RhinoEffects(files, pack)));
+
+    internal static Rhino Create(GameAssets assets, Cast cast)
     {
         var names = assets.Mount.HashNames;
         GameEntry Pack(string name) => assets.TryGet($"game://packs/pc/{name}.PCPACK", out var pack) ? pack : throw new InvalidDataException("Missing " + name);
         GameEntry Resource(GameEntry pack, uint type, string name) => pack.Children.FirstOrDefault(e => e.Type == type && e.Hash == GameAssets.Hash(name)) ?? throw new InvalidDataException($"Missing {name} (type {type}).");
-        GameEntry home = Pack(HeroRole.Rhino.Pack), elder = Pack(Elder);
+        GameEntry home = Pack(cast.Role.Pack), elder = Pack(Elder);
 
-        var body = GD.Load<PackedScene>(HeroRole.Rhino.Scene).Instantiate<Rhino>();
+        var body = GD.Load<PackedScene>(cast.Role.Scene).Instantiate<Rhino>();
         try
         {
-            var model = Resource(home, 21, Name);
+            var model = Resource(home, 21, cast.Model);
             var visual = body.GetNode<Node3D>("Visual");
-            if (assets.Build(model, out _, out var library) is not Skeleton3D rig || library == null || !library.HasAnimation(Idle)) throw new InvalidDataException("The Rhino has no clips.");
+            if (assets.Build(model, out _, out var library) is not Skeleton3D rig || library == null || !library.HasAnimation(cast.Idle)) throw new InvalidDataException($"{cast.Role.Title} has no clips.");
             rig.GetNodeOrNull("Geometry/Films")?.Free();
             visual.AddChild(rig);
             var clips = library.GetAnimationList().Where(n => n != "RESET").ToDictionary(n => GameAssets.Hash(n.ToString()), n => n.ToString());
@@ -108,37 +115,38 @@ internal static class RhinoData
             var states = new Map();
             var signals = new Dictionary<string, ClipSignal[]>();
             var (kinds, flags, ways) = (new Dictionary<string, uint>(), new Dictionary<string, uint>(), new Dictionary<string, uint>());
-            var height = new ClipHeight(rig, RootPath.Of(library.GetAnimation(Idle))?.Floor(0f) ?? visual.Position.Y);
-            foreach (var piece in Pieces)
+            var height = new ClipHeight(rig, RootPath.Of(library.GetAnimation(cast.Idle))?.Floor(0f) ?? visual.Position.Y);
+            foreach (var piece in cast.Pieces)
             {
                 var parts = Array.ConvertAll(piece.Parts, p => ClipWork.Cut(library.GetAnimation(p.Clip), p.From, p.To, piece.Round && piece.Parts.Length == 1, p.Speed));
                 var clip = parts.Length == 1 ? parts[0] : ClipWork.Join(piece.Round, parts);
                 height.Level(clip, piece.High);
                 if (piece.Sway) clip = ClipWork.Sway(clip, 0f, (float)clip.Length);
                 if (piece.Reach != 1f) RootPath.Reach(clip, piece.Reach, piece.Since);
-                string made = Prefix + piece.State;
+                string made = $"{cast.Role.Name.ToLowerInvariant()}_{piece.State}";
                 moves.AddAnimation(made, clip);
                 ClipMarks.Keep(clip, signals[made] = [.. Marks(piece, parts, heard).OrderBy(m => m.Time)]);
                 (states[piece.State], kinds[piece.State], flags[piece.State], ways[piece.State]) = (made, GameAssets.Hash(piece.Kind), piece.Blend, 0u);
             }
-            foreach (var strike in Strikes)
+            foreach (var strike in cast.Strikes)
                 if (strike.Approach is Approach.Step or Approach.Aim) ways[strike.Kind] = Drawn;
 
             visual.GetNode<AnimationPlayer>("AnimationPlayer").AddAnimationLibrary("", moves);
             var motion = visual.GetNode<HeroMotion>("AnimationTree");
             (motion.ClipSignals, motion.Flags) = (signals, flags);
             (body.States, body.Kinds, body.Ways) = (states, kinds, ways);
-            body.Repertoire = Table();
+            body.Repertoire = Table(cast.Strikes);
             foreach (var move in body.Repertoire) body.Moves.TryAdd(move.Category, move);
-            body.IdleWeights = new Dictionary<string, float> { ["Fidget1"] = 0.12f, ["idle"] = 0.88f };
+            body.IdleWeights = cast.Rests;
             body.Tuning = Learned(Resource(elder, 56, Elder).ReadBytes(1 << 20), names);
+            cast.Tunes?.Invoke(body.Tuning);
 
-            byte[] entity = Resource(home, 4, Owner).ReadBytes(16 << 20);
-            body.Health.Refill(Strong);
-            body.Impacts = new(Resource(home, 4, Owner), entity);
-            var sounds = Voice(assets, entity);
+            byte[] entity = Resource(home, 4, cast.Owner).ReadBytes(16 << 20);
+            body.Health.Refill(cast.Points);
+            body.Impacts = new(Resource(home, 4, cast.Owner), entity);
+            var sounds = cast.Voice(assets, entity);
             body.AddChild(new HeroSounds { Name = "Foley", Table = sounds });
-            body.Effects = new RhinoEffects(assets, home);
+            body.Effects = cast.Effects(assets, home);
             sounds.Preload(signals.Values.SelectMany(c => c).Where(e => e.Is("SOUND_GROUP")).Select(e => e.Arg(0)).Where(n => n != ""));
             GD.Print($"[Player] {model.Name}, {moves.GetAnimationList().Count} clips, {states.Count} animation states.");
             return body;
@@ -168,10 +176,10 @@ internal static class RhinoData
 
     private static bool Hits(ClipSignal signal) => signal.Is("ATTACK") || signal.Is("ATTACK_BEGIN") || signal.Is("ATTACK_END") || signal.Is("GRAB_START") || signal.Is("GRAB_END") || signal.Is("FX_SMALL") || signal.Is("ANIM_ACTION");
 
-    private static List<Attack> Table()
+    private static List<Attack> Table(Strike[] strikes)
     {
         var table = new List<Attack>();
-        foreach (var strike in Strikes)
+        foreach (var strike in strikes)
         {
             Link[] after = Array.ConvertAll(strike.After, kind => new Link(GameAssets.Hash(kind), kind is not (Foot or Landing), -1f, 4f));
             var blow = new Attack(GameAssets.Hash(strike.Kind), strike.Kind, strike.Reaction, "Dodge", strike.Damage, Style.Heavy, strike.Approach, strike.Apart, strike.Radius, 4.5f, false, new Cue(AnyWay, strike.Button, 3, strike.Near, strike.Far, 0f, 4f, 0, after)) { Flings = strike.Flings };

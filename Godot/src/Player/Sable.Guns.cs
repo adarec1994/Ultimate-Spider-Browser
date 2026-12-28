@@ -35,6 +35,7 @@ public partial class Sable
     private BoneAttachment3D?[] _guns = [];
     private MoveSet? _moves;
     private PoseAim? _sight;
+    private protected override PoseAim? Sight => _sight;
     private GameAssets? _assets;
     private GameEntry? _home;
     private GameEffect? _gathers;
@@ -86,6 +87,7 @@ public partial class Sable
         _act = Act.Away;
         Scatter();
         Reveal();
+        TellHeld(0f);
         _sight?.Follow(null, 0f, 0f);
     }
 
@@ -150,6 +152,7 @@ public partial class Sable
         }
         if (next is { } then) Take(then);
         Reveal();
+        TellHeld(dt);
         Point(direction, dt);
     }
 
@@ -197,6 +200,7 @@ public partial class Sable
             way = gap.Normalized();
         }
         City?.Life?.HeroFires(_arms[gun], _home!, _guns[gun], from, way, new Blow(harm, Harm.Shot, way, reaction, "", 0.3f, true) { Binds = 1f }, blast, _mark);
+        TellShot(gun, from, way, blast);
         if (blast > 0f && !IsOnFloor() && Line == WebLine.None) Velocity -= way * 5f;
         Pads.Shake(blast > 0f ? 0.8f : 0.2f, blast > 0f ? 0.8f : 0f, blast > 0f ? 0.25f : 0.08f);
     }
@@ -204,10 +208,12 @@ public partial class Sable
     private void Gather()
     {
         Scatter();
-        Sounds?.Play("blaster_gathers", 0.7f);
+        if (Afar == null) Sounds?.Play("blaster_gathers", 0.7f);
+        Tell(TellsCharge, Middle);
         if (_guns.ElementAtOrDefault(Blaster) is not { } gun || _home?.Children.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash("FX_SABLE_CHRGUP")) is not { } entry ||
             GameEffect.Create(_assets!, entry, quiet: true) is not { } glow) return;
         glow.Kept = true;
+        glow.ProcessMode = ProcessModeEnum.Pausable;
         gun.AddChild(glow);
         glow.Position = GameSpace.ToGodot(_arms[Blaster].Start);
         _gathers = glow;
@@ -215,7 +221,9 @@ public partial class Sable
 
     private void Scatter()
     {
-        if (_gathers is { } glow && IsInstanceValid(glow)) glow.QueueFree();
+        if (_gathers is not { } glow) return;
         _gathers = null;
+        if (IsInstanceValid(glow)) glow.QueueFree();
+        Tell(TellsScatter, Middle);
     }
 }

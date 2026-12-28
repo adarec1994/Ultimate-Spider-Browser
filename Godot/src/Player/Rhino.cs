@@ -8,13 +8,16 @@ namespace SpiderBrowser.Player;
 
 public partial class Rhino : Venom
 {
-    private enum Rush { None, Charges, Skids, Crashes, Soars, Lands, Dives, Slams }
+    private protected enum Rush { None, Charges, Skids, Crashes, Soars, Lands, Dives, Slams, Winds }
 
     private const float Fastest = 23.4f, Gains = 17f, Setoff = 9f, Skidded = 13f, Burdened = 0.75f, Quickens = 26f, Brakes = 34f;
     private const float Soft = 1.5f, Mends = 4f, Mending = 8f;
-    private Rush _rush;
-    private float _speed, _since, _blocked, _swept, _shoves, _top, _mended, _clock, _nudge;
-    private bool _spent, _stood;
+    private protected Rush _rush;
+    private protected float _speed, _since;
+    private protected float _top;
+    private float _blocked, _swept, _shoves, _mended, _clock, _nudge;
+    private protected bool _spent;
+    private bool _stood;
     private int _beat;
 
     internal RhinoEffects? Effects { get; set; }
@@ -35,13 +38,13 @@ public partial class Rhino : Venom
     private protected override string? Otherwise(string category) => RhinoData.Reeling;
     private const float Heavy = 9f;
 
-    private Vector3 Onward => Facing.Slide(Up) is var ahead && ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward.Rotated(Up, Yaw);
-    private Vector3 Gaze => Vector3.Forward.Rotated(Up, Yaw);
-    private Vector3 Foot => GlobalPosition + Up * 0.05f;
-    private bool Triggered => Controls.Swing != 0;
+    private protected Vector3 Onward => Facing.Slide(Up) is var ahead && ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward.Rotated(Up, Yaw);
+    private protected Vector3 Gaze => Vector3.Forward.Rotated(Up, Yaw);
+    private protected Vector3 Foot => GlobalPosition + Up * 0.05f;
+    private protected bool Triggered => Controls.Swing != 0;
     private Hit? Ground(Vector3 at) => Ray(at + Up * 1.2f, at + Vector3.Down * 2.5f, BoxWorld.Solid);
 
-    private void Flash(uint what, Vector3 at) => City?.Life?.Flash(Impacts, what, at);
+    private protected void Flash(uint what, Vector3 at) => City?.Life?.Flash(Impacts, what, at);
 
     internal override void Shows(uint what, Vector3 at)
     {
@@ -58,14 +61,14 @@ public partial class Rhino : Venom
 
     private protected override string Poses(string state) => state == "idle" && HoldsSomeone ? RhinoData.Holding : state;
 
-    private void Enters(Rush rush, string state, bool stays = false)
+    private protected void Enters(Rush rush, string state, bool stays = false)
     {
         (_rush, _since) = (rush, 0f);
         PlayOnce(state);
         if (stays) ActionTime = float.PositiveInfinity;
     }
 
-    private void Halts()
+    private protected void Halts()
     {
         if (_rush == Rush.None) return;
         _rush = Rush.None;
@@ -82,14 +85,16 @@ public partial class Rhino : Venom
         {
             Halts();
             _spent = true;
-            Begin(RhinoData.Waving, null, direction);
+            Unleashes(direction);
             return;
         }
         if (_rush == Rush.None && Triggered && !_spent && IsOnFloor() && Allows("super_jump")) Charges(MathF.Max(Velocity.Slide(Up).Length(), Setoff));
         else if (_rush == Rush.Charges && !Triggered) Skids();
     }
 
-    private void Swings(Vector3 want, float most) =>
+    private protected virtual void Unleashes(Vector3 direction) => Begin(RhinoData.Waving, null, direction);
+
+    private protected void Swings(Vector3 want, float most) =>
         Facing = Onward.Rotated(Up, Math.Clamp(Onward.SignedAngleTo(want, Up), -most, most)).Normalized();
 
     private protected override (IMark? Mark, int Zone) Seeks(CityLife life, Vector3 way, bool web) =>
@@ -132,7 +137,7 @@ public partial class Rhino : Venom
             case Rush.Soars:
                 Plunges();
                 return;
-            case Rush.Dives or Rush.Crashes: return;
+            case Rush.Dives or Rush.Crashes or Rush.Winds: return;
             case Rush.Skids or Rush.Lands or Rush.Slams:
                 if (_since < Regains) return;
                 Halts();
@@ -154,7 +159,7 @@ public partial class Rhino : Venom
             Soars();
             return;
         }
-        if (Gripping && !HoldsSomeone || _rush != Rush.None && (_since < Regains || _rush is Rush.Soars or Rush.Dives or Rush.Crashes))
+        if (Gripping && !HoldsSomeone || _rush != Rush.None && (_since < Regains || _rush is Rush.Soars or Rush.Dives or Rush.Crashes or Rush.Winds))
         {
             JumpBuffer = 0f;
             return;
@@ -178,7 +183,7 @@ public partial class Rhino : Venom
         if (GD.Randf() < 0.5f) Sounds?.Say("attack_leap", "2", "1");
     }
 
-    private void Plunges()
+    private protected void Plunges()
     {
         Enters(Rush.Dives, RhinoData.Diving, true);
         _top = GlobalPosition.Y;
@@ -187,7 +192,7 @@ public partial class Rhino : Venom
         if (GD.Randf() < 0.4f) Sounds?.Say("attack_smash", "2", "1");
     }
 
-    private float Dropped => Math.Clamp((_top - GlobalPosition.Y) / 25f, 0f, 1f);
+    private protected float Dropped => Math.Clamp((_top - GlobalPosition.Y) / 25f, 0f, 1f);
 
     protected override void Land(float impact, Vector2 move)
     {
@@ -221,7 +226,7 @@ public partial class Rhino : Venom
         if (drop > 90f) base.HardLanding(drop - 30f);
     }
 
-    private Vector3 Reached(float ahead) => Ground(GlobalPosition + Onward * ahead) is { } ground ? ground.Position : GlobalPosition + Onward * ahead;
+    private protected Vector3 Reached(float ahead) => Ground(GlobalPosition + Onward * ahead) is { } ground ? ground.Position : GlobalPosition + Onward * ahead;
 
     protected override void GroundAirStep(Vector3 direction, float speed, float dt)
     {
@@ -266,7 +271,7 @@ public partial class Rhino : Venom
         Velocity = heading * Mathf.MoveToward(now, target, (target > now ? Quickens : Brakes) * dt) - Up * 0.7f;
     }
 
-    private void Slides(float dt)
+    private protected virtual void Slides(float dt)
     {
         var step = Vector3.Zero;
         if (ActionTime > 0f && !float.IsInfinity(ActionTime) && Motion.Selected == Action)
@@ -326,7 +331,7 @@ public partial class Rhino : Venom
         Forgets();
     }
 
-    private void Forgets()
+    private protected virtual void Forgets()
     {
         LetsGo();
         _rush = Rush.None;
@@ -382,13 +387,13 @@ public partial class Rhino : Venom
         }
     }
 
-    private const string Moveset = "\"C\" CHARGE     \"Q\" FISTS     \"E\" HORN     \"F\" GRAB     \"V\" SHOCKWAVE     \"G\" ROAR";
-    private static bool s_shown;
+    private protected virtual string Moveset => "\"C\" CHARGE     \"Q\" FISTS     \"E\" HORN     \"F\" GRAB     \"V\" SHOCKWAVE     \"G\" ROAR";
+    private static readonly System.Collections.Generic.HashSet<System.Type> s_shown = [];
 
     private void Tells()
     {
-        if (s_shown || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
-        s_shown = true;
+        if (s_shown.Contains(GetType()) || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
+        s_shown.Add(GetType());
         hud.Say(Moveset, 8f);
     }
 

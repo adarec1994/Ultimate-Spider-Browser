@@ -24,8 +24,8 @@ public partial class WebZip : RefCounted
     public bool Grounded { get; private set; }
     public bool JumpQueued { get; set; }
     public string State { get; private set; } = "";
-    private Vector3 _rootOffset = Up * 0.81f, _start, _carry, _goal;
-    private float _shotTime;
+    private Vector3 _rootOffset = Up * 0.81f, _start, _goal;
+    private float _shotTime, _castGravity;
 
     internal static Vector3 ActorAim(SpiderMan body) =>
         body.Facing.Slide(body.Wall != Vector3.Zero ? body.Wall : Up).Normalized();
@@ -183,7 +183,6 @@ public partial class WebZip : RefCounted
         }
         var delta = Contact - _start;
         var flat = delta.Slide(Up);
-        var incoming = Grounded ? Vector3.Zero : body.Velocity.Slide(Up).LimitLength(30f);
         if (Crawling)
         {
             float span = delta.Length() / MathF.Max(1f, tuning.Get("web_zip_speed", 30f));
@@ -200,9 +199,7 @@ public partial class WebZip : RefCounted
         }
         else
         {
-            Momentum = incoming.LimitLength(10f);
-            _carry = incoming.LimitLength(flat.Length() / MathF.Max(ReleaseTime, 0.01f));
-            _carry.Y = Math.Clamp(body.Velocity.Y, 0f, 10f);
+            _castGravity = 9.8f * (body.Air.GravityScale > 0f ? body.Air.GravityScale : tuning.Get("physics_gravity_normal", 3.75f));
             LaunchVelocity(body);
         }
         return true;
@@ -213,6 +210,7 @@ public partial class WebZip : RefCounted
         if (Grounded || Crawling) return Launch;
         var tuning = body.Tuning;
         var delta = Contact - (body.GlobalPosition + _rootOffset);
+        Momentum = body.Velocity.Slide(Up).LimitLength(10f);
         float gravity = 9.8f * tuning.Get("physics_gravity_normal", 3.75f);
         float apex = MathF.Max(delta.Y + tuning.Get("web_zip_arc_height", 4f), 0.5f);
         float rise = MathF.Sqrt(2f * gravity * apex);
@@ -224,12 +222,19 @@ public partial class WebZip : RefCounted
     public bool CanRecast(Vector3 velocity) =>
         !Crawling && Travel > 0f && -velocity.Y > 0.2f * velocity.Slide(Up).Length();
 
-    internal Vector3 Advance(SpiderMan body, Vector3 steering, float dt)
+    internal Vector3 Advance(SpiderMan body, Vector3 steering, float dt, out Vector3 lag)
     {
+        lag = Vector3.Zero;
         Elapsed += dt;
         float before = Travel;
         if (Elapsed <= ReleaseTime + 0.000001f)
-            return _carry * Math.Clamp(1f - (Elapsed - dt * 0.5f) / MathF.Max(ReleaseTime, 0.001f), 0f, 1f);
+        {
+            if (Grounded || Crawling) return Vector3.Zero;
+            var velocity = body.Velocity;
+            float drop = _castGravity * dt;
+            lag = Vector3.Down * (drop * 0.5f);
+            return velocity.Slide(Up).LimitLength(30f) + Up * (velocity.Y - drop);
+        }
         if (before == 0f) FlightVelocity = LaunchVelocity(body);
         Travel = Math.Clamp(Elapsed - ReleaseTime, 0f, Duration);
         if (Travel <= before) return Vector3.Zero;

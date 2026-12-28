@@ -29,7 +29,15 @@ internal static class SurfaceMaps
         }
         """;
 
-    private const string Relief = """
+    private static readonly string ApplyNormal = RenderingServer.GetCurrentRenderingDriverName() == "vulkan"
+        ? """
+            vec3 mapped = NORMAL * sqrt(most) - near * (tangent * slope.x + bitangent * slope.y);
+            float length_squared = dot(mapped, mapped);
+            if (length_squared > 0.0 && !isinf(length_squared)) NORMAL = mapped * inversesqrt(length_squared);
+            """
+        : "NORMAL = normalize(NORMAL - near * inversesqrt(most) * (tangent * slope.x + bitangent * slope.y));";
+
+    private static readonly string Relief = $$"""
             surface = vec2(1.0, 0.0);
             surface_flat = NORMAL;
             if (usm_pbr && has_texture && !glow && distant_slot < 0) {
@@ -43,8 +51,9 @@ internal static class SurfaceMaps
                     float light = brightness(texel.rgb);
                     vec2 slope = slope_at(UV, SURFACE_SLICE) * 3.0 * (1.0 - glass);
                     surface = vec2(mix(mix(0.85, 0.45, light), 0.12, glass), near);
-                    if (max(moves.x, moves.y) > 0.000001 && most > 0.0)
-                        NORMAL = normalize(NORMAL - near * inversesqrt(most) * (tangent * slope.x + bitangent * slope.y));
+                    if (max(moves.x, moves.y) > 0.000001 && most > 0.0) {
+                        {{ApplyNormal}}
+                    }
                 }
             }
         """;

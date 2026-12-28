@@ -1,4 +1,4 @@
-#include "../../source/nal/NalPose.h"
+#include "shared/nal/NalPose.h"
 #include "ClipGaps.h"
 #include "ExtraBones.h"
 #include "EyeTrack.h"

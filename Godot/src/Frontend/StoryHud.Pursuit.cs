@@ -48,11 +48,11 @@ public partial class StoryHud
     {
         const string Name = "MG_HOTPURSUIT_INDICATOR", Frame = "mg_hp_indicator_frame";
         var role = _city.Role;
-        if (role != HeroRole.Carnage && role != HeroRole.Rhino) return Panel(Name);
+        if (role != HeroRole.Carnage && !role.Massive) return Panel(Name);
         string own = $"{role.Name}/{Name}";
         if (_panels.TryGetValue(own, out var panel)) return panel;
         _panels[own] = panel = HudPanel.Load(_assets, Name);
-        panel?.Refit(Frame, role == HeroRole.Rhino ? CarnageMark.Steeled(panel.Picture(Frame)) : CarnageMark.Stained(panel.Picture(Frame)));
+        panel?.Refit(Frame, role == HeroRole.Rhino ? CarnageMark.Steeled(panel.Picture(Frame)) : role == HeroRole.Goblin ? CarnageMark.Greened(panel.Picture(Frame)) : CarnageMark.Stained(panel.Picture(Frame)));
         return panel;
     }
 
