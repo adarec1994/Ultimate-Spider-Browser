@@ -254,7 +254,7 @@ public partial class MainMenu
     private void DrawUnlockables()
     {
         if (HallPanel("unlock_menu") is not { } panel) return;
-        panel.Draw(this, Transform2D.Identity, 0, 0f, shown: name => !name.Contains("_icon_0") && name is not ("u_mm_main_icon" or "u_mm_main_window_detail_03"));
+        panel.Draw(this, Transform2D.Identity, 0, 0f, wide: Wide, shown: name => !name.Contains("_icon_0") && name is not ("u_mm_main_icon" or "u_mm_main_window_detail_03"));
         Column(panel, "u_mm_", i => Picture($"u_mm_big_icon_{i + 1:00}"), Slots);
         panel.Fill(this, "u_mm_main_icon", Picture($"u_mm_big_icon_{_selection + 1:00}"));
         panel.Fill(this, "u_mm_main_window_detail_03", Picture($"u_mm_full_icon_{_selection + 1:00}"));
@@ -287,7 +287,7 @@ public partial class MainMenu
         if (HallPanel(hall.Panel) is not { } panel) return;
         bool open = Open(_selection), covers = hall.Title == 311;
         string main = hall.Prefix + "main_icon", window = hall.Prefix switch { "u_char_" or "u_cost_" => hall.Prefix + "main_window", _ => hall.Prefix + "main_window_detail_01" }, blank = Blanks[(_selection + 1) % 3];
-        panel.Draw(this, Transform2D.Identity, 0, 0f, shown: name => !name.Contains("_icon_0") && !name.Contains("_icon_1") && !name.Contains("_icon_2") && !name.Contains("_icon_3") &&
+        panel.Draw(this, Transform2D.Identity, 0, 0f, wide: Wide, shown: name => !name.Contains("_icon_0") && !name.Contains("_icon_1") && !name.Contains("_icon_2") && !name.Contains("_icon_3") &&
             !name.Contains("_icon_4") && !name.Contains("_icon_5") && !name.Contains("_icon_6") && !name.Contains("_icon_7") && !name.EndsWith("_placeholder") && !name.Equals(main, StringComparison.OrdinalIgnoreCase) &&
             !name.Equals("u_cov_main_cover", StringComparison.OrdinalIgnoreCase) && !(name.Equals(window, StringComparison.OrdinalIgnoreCase) && (!open || _shown != null)));
         Column(panel, hall.Prefix, i => Open(i) ? panel.Picture(string.Format(hall.Icon, i + 1)) : null, Slots);
@@ -304,7 +304,7 @@ public partial class MainMenu
     private void DrawArt()
     {
         if (HallPanel("unlock_conartb") is not { } panel) return;
-        panel.Draw(this, Transform2D.Identity, 0, 0f, shown: name => name is not ("u_conartb_main_window_detail_03" or "u_conartb_title_box_03"));
+        panel.Draw(this, Transform2D.Identity, 0, 0f, wide: Wide, shown: name => name is not ("u_conartb_main_window_detail_03" or "u_conartb_title_box_03"));
         panel.Fill(this, "u_conartb_main_window_detail_03", Picture(Sheet(_art)));
         panel.Draw(this, Transform2D.Identity, 0, 0f, shown: name => name is "u_conarb_title_box_01" or "u_conartb_title_box_02");
         panel.Fill(this, "u_conartb_title_box_03", Picture($"u_i_conarta_big_{_selection + 1:00}"));

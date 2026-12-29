@@ -204,6 +204,7 @@ internal sealed partial class PcmShader
         varying float shown;
         varying float house;
         varying vec3 spot;
+        AIR
         SURFACE_UNIFORMS
         EDGES
         SPOT
@@ -320,6 +321,10 @@ internal sealed partial class PcmShader
             } else if (layer == 2 && night) {
                 result.rgb *= mix(usm_horizon, vec3(1.0), 0.5);
             }
+            if (!glow && !indoors && kind != 7) {
+                if (usm_wet > 0.0 || usm_snow.a > 0.0) result.rgb = weathered(result.rgb, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (mat3(INV_VIEW_MATRIX) * normalize(NORMAL)).y, 1.0);
+                result.rgb *= mix(usm_gloom, vec3(1.0), night ? 0.7 * glass : 0.0);
+            }
             clouded = 0.0;
             if (usm_cloud_light.w > 0.0) {
                 vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -338,6 +343,11 @@ internal sealed partial class PcmShader
             float bright = glow ? usm_highlight : night && !indoors ? mix(1.0, usm_highlight, glass) : 1.0;
             EMISSION = mix(base * fill * bright, fog, haze);
             ALBEDO = base * (1.0 - fill) * (1.0 - haze);
+            float mist = indoors ? 0.0 : misted(d) * (1.0 - clear_air);
+            if (mist > 0.0) {
+                EMISSION = mix(EMISSION, OUTPUT_IS_SRGB ? MISTY : pow(MISTY, vec3(2.2)), mist);
+                ALBEDO *= 1.0 - mist;
+            }
             OUTPUT_ALPHA
         }
 

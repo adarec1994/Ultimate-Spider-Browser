@@ -32,7 +32,7 @@ internal sealed partial class FigureLight : Node
             bool fresh = _wait == 0;
             if (--_wait <= 0)
             {
-                (_wait, _wanted) = (6 + (int)(GetInstanceId() >> 24) % 4, lamps.Veil(at));
+                (_wait, _wanted) = (6 + (int)(GetInstanceId() >> 24) % 4, lamps.Veil(at) * (Air.Shade < 1f && !lamps.Roofed(at) ? Air.Shade : 1f));
                 for (int i = 0; i < parts; ++i)
                     if (bones.GetChild(i) is GeometryInstance3D { Layers: var layers } part && (layers & (Scenes.ScenePage.World | PaintedLight.Casts)) == Scenes.ScenePage.World) part.Layers = layers | PaintedLight.Casts;
             }

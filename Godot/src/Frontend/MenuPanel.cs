@@ -226,16 +226,21 @@ internal sealed class PanelLayout
         };
     }
 
-    internal void Paint(Control canvas)
+    private static bool Spans(Rect2 bounds) => bounds.Position.X <= 4f && bounds.End.X >= 636f;
+
+    internal void Paint(Control canvas, float wide = 640f)
     {
+        int behind = Array.FindLastIndex(_order, i => _active.ContainsKey(i) && Spans(_sprites[i].Parts[0].Bounds)), at = 0;
         foreach (int i in _order)
         {
+            float grown = at++ <= behind ? wide / 640f : 1f;
             if (!_active.TryGetValue(i, out var pose) || pose.Alpha <= 0) continue;
             var sprite = _sprites[i];
             foreach (var q in sprite.Parts)
             {
                 var bounds = new Rect2(pose.Center + (q.Bounds.Position - sprite.Center) * pose.Scale,
                     q.Bounds.Size * pose.Scale);
+                if (grown != 1f) bounds = new Rect2(new Vector2(320f + (bounds.Position.X - 320f) * grown, bounds.Position.Y), new Vector2(bounds.Size.X * grown, bounds.Size.Y));
                 Color color = q.Tint;
                 color.A *= pose.Alpha;
                 if (q.Texture != null) canvas.DrawTextureRectRegion(q.Texture, bounds, q.Source, color);

@@ -13,11 +13,12 @@ internal sealed class GraphicsOptions
     private const string Compatibility = "gl_compatibility", ForwardPlus = "forward_plus";
 
     private static readonly int[] Limits = [0, 30, 60, 120, 144, 240], Scales = [50, 75, 100, 125, 150, 200], Atlases = [0, 2048, 4096, 8192, 16384], Days = [0, 12, 24, 48, 96];
-    private const string Preset = "preset";
+    private const string Preset = "preset", Skies = "weather";
     private const int Vanilla = 0, Modern = 1, Custom = 2;
     private static readonly Dictionary<string, (string[] Names, int Usual)> Settings = new()
     {
         [Preset] = (["VANILLA", "MODERN", "CUSTOM"], Vanilla),
+        [Skies] = (["OFF", "RANDOM", "RAIN", "STORM", "FOG", "SNOW"], 0),
         ["renderer"] = (OS.HasFeature("windows") ? ["COMPATIBILITY", "FORWARD+ DX12", "FORWARD+ VULKAN"] : ["COMPATIBILITY", "FORWARD+"], 0),
         ["render_distance"] = (["1X (ORIGINAL)", "2X", "4X", "8X"], -1),
         ["model_culling"] = (["OFF", "ON"], 1),
@@ -78,6 +79,7 @@ internal sealed class GraphicsOptions
                     "renderer" => RunningRenderer,
                     "render_scale" => Array.IndexOf(Scales, 100),
                     "hdr" => HdrThere ? 1 : 0,
+                    Skies => _chosen[Skies],
                     "vsync" or "frame_limit" => 0,
                     _ => names.Length - 1
                 };
@@ -139,6 +141,10 @@ internal sealed class GraphicsOptions
         Preset => _chosen[Preset] switch
         {
             Vanilla => "THE LOOK OF THE ORIGINAL GAME", Modern => "MOVING SKY, BETTER LIGHT AND A LONGER VIEW", _ => "YOUR OWN SETTINGS"
+        },
+        Skies => _chosen[Skies] switch
+        {
+            0 => "THE WEATHER OF THE ORIGINAL GAME", 1 => "RAIN, STORM, FOG AND SNOW COME AND GO", _ => "ALWAYS THIS WEATHER"
         },
         "render_distance" when ScaleWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "model_culling" when CullingWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
@@ -251,6 +257,7 @@ internal sealed class GraphicsOptions
         (_city.OcclusionCulling, _city.AnimationCulling) = (_chosen["occlusion_culling"] == 1, _chosen["animation_culling"] == 1);
         _city.ScreenReflections = _chosen["reflections"] == 1;
         _city.DynamicSky = _chosen["dynamic_sky"] == 1;
+        _city.WeatherChoice = _chosen[Skies];
         _city.PaintedCity = _chosen["city_light"] == 0;
         _city.DayLength = Days[_chosen["day_length"]];
         Surround(_city, shade > 0, _chosen["bloom"] == 1, hdr);

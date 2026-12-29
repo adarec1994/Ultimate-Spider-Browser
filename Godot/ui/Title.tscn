@@ -46,7 +46,7 @@ tracks/2/keys = {
 tracks/3/type = "value"
 tracks/3/imported = false
 tracks/3/enabled = true
-tracks/3/path = NodePath("MainmenuBoxHiliteB:position")
+tracks/3/path = NodePath("Bar/MainmenuBoxHiliteB:position")
 tracks/3/interp = 1
 tracks/3/loop_wrap = false
 tracks/3/keys = {
@@ -58,7 +58,7 @@ tracks/3/keys = {
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
-tracks/4/path = NodePath("MainmenuBoxHiliteB:scale")
+tracks/4/path = NodePath("Bar/MainmenuBoxHiliteB:scale")
 tracks/4/interp = 1
 tracks/4/loop_wrap = false
 tracks/4/keys = {
@@ -70,7 +70,7 @@ tracks/4/keys = {
 tracks/5/type = "value"
 tracks/5/imported = false
 tracks/5/enabled = true
-tracks/5/path = NodePath("MainmenuBoxHiliteB:modulate")
+tracks/5/path = NodePath("Bar/MainmenuBoxHiliteB:modulate")
 tracks/5/interp = 1
 tracks/5/loop_wrap = false
 tracks/5/keys = {
@@ -82,7 +82,7 @@ tracks/5/keys = {
 tracks/6/type = "value"
 tracks/6/imported = false
 tracks/6/enabled = true
-tracks/6/path = NodePath("MainmenuBoxHiliteA:position")
+tracks/6/path = NodePath("Bar/MainmenuBoxHiliteA:position")
 tracks/6/interp = 1
 tracks/6/loop_wrap = false
 tracks/6/keys = {
@@ -94,7 +94,7 @@ tracks/6/keys = {
 tracks/7/type = "value"
 tracks/7/imported = false
 tracks/7/enabled = true
-tracks/7/path = NodePath("MainmenuBoxHiliteA:scale")
+tracks/7/path = NodePath("Bar/MainmenuBoxHiliteA:scale")
 tracks/7/interp = 1
 tracks/7/loop_wrap = false
 tracks/7/keys = {
@@ -106,7 +106,7 @@ tracks/7/keys = {
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("MainmenuBoxHiliteA:modulate")
+tracks/8/path = NodePath("Bar/MainmenuBoxHiliteA:modulate")
 tracks/8/interp = 1
 tracks/8/loop_wrap = false
 tracks/8/keys = {
@@ -143,7 +143,13 @@ Art = "mm_logo_main"
 Part = Rect2(0.002, 0.002, 0.6992, 0.6152)
 pivot_offset = Vector2(179, 157.5)
 
-[node name="MainmenuBoxHiliteA" type="ColorRect" parent="."]
+[node name="Bar" type="Control" parent="."]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+
+[node name="MainmenuBoxHiliteA" type="ColorRect" parent="Bar"]
 layout_mode = 0
 offset_left = -12
 offset_top = 375
@@ -153,7 +159,7 @@ mouse_filter = 2
 color = Color(0, 0, 0, 1)
 pivot_offset = Vector2(332, 20)
 
-[node name="MainmenuBoxHiliteB" type="ColorRect" parent="."]
+[node name="MainmenuBoxHiliteB" type="ColorRect" parent="Bar"]
 layout_mode = 0
 offset_left = -10
 offset_top = 377

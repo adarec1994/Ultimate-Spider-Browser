@@ -9,6 +9,17 @@ public partial class PauseMenu : Page
     private Label[] _rows = [];
     private int _count;
     private bool _barred;
+    private float _aside;
+
+    internal override void Widen(float wide)
+    {
+        base.Widen(wide);
+        _aside = (wide - Usual) / 2f;
+        GetNode<Control>("Left").Position = Vector2.Left * _aside;
+        foreach (string name in new[] { "Right", "Rows" }) GetNode<Control>(name).Position = Vector2.Right * _aside;
+        var mark = GetNode<Control>("Highlight");
+        mark.Position = new Vector2(_aside, mark.Position.Y);
+    }
 
     public override void _Ready() => _rows = Lines(GetNode("Rows"));
 
@@ -35,7 +46,7 @@ public partial class PauseMenu : Page
             picture.SetMeta(Other, true);
             picture.Texture = own;
         }
-        Put("SplashBack04", head);
+        Put("Left/SplashBack04", head);
         Put("SplashIcon", figure);
     }
 
@@ -45,9 +56,9 @@ public partial class PauseMenu : Page
     {
         (_count, _barred) = (choices.Length, barred);
         Say(GetNode<Label>("Header"), header);
-        GetNode<Control>("SplashBack04").Visible = !venom && guest == null;
-        GetNode<Control>("SplashBackVenom").Visible = venom;
-        var stand = GetNode<TextureRect>("SplashBackGwen");
+        GetNode<Control>("Left/SplashBack04").Visible = !venom && guest == null;
+        GetNode<Control>("Left/SplashBackVenom").Visible = venom;
+        var stand = GetNode<TextureRect>("Left/SplashBackGwen");
         stand.Visible = guest != null;
         if (guest != null) stand.Texture = guest;
         bool last = barred && picked == choices.Length;
@@ -59,7 +70,7 @@ public partial class PauseMenu : Page
             Say(_rows[i], choices[i], closed[i] ? MainMenu.Shut : lit ? MainMenu.Lit : MainMenu.Idle, lit ? 1.2f : 1f);
         }
         GetNode<Control>("Highlight").Visible = !last;
-        GetNode<Control>("Highlight").Position = new Vector2(0, 24f * picked);
+        GetNode<Control>("Highlight").Position = new Vector2(_aside, 24f * picked);
         Say(GetNode<Label>("Resume"), bar, last ? MainMenu.Lit : MainMenu.Plain, last ? 1.2f : 1f);
     }
 

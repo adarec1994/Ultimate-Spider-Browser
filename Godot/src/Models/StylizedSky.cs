@@ -53,6 +53,7 @@ internal sealed class StylizedSky
     private float _change = 1f, _hour, _fromHour, _fromShine;
     private bool _rain;
 
+    internal float Veiled { get; set; }
     internal Vector3 ToLight { get; private set; }
     internal float ShadowOpacity { get; private set; }
     internal Vector3 Horizon => Of(_look.Horizon);
@@ -133,7 +134,7 @@ internal sealed class StylizedSky
             if (_change < 0.5f) (moon, body) = (IsMoon(_fromHour), BodyAt(_fromHour, IsMoon(_fromHour)));
             shine = _change < 0.5f ? _fromShine * (1f - 2f * _change) : shine * (2f * _change - 1f);
         }
-        ShadowOpacity = _look.ShadowOpacity * shine;
+        ShadowOpacity = _look.ShadowOpacity * shine * (1f - 0.75f * Veiled);
         Paint(body, moon, shine);
     }
 
@@ -146,10 +147,10 @@ internal sealed class StylizedSky
         _paint.SetShaderParameter(ShineSlot, shine);
         _paint.SetShaderParameter(MoonSlot, moon ? 1f : 0f);
         RenderingServer.GlobalShaderParameterSet(Drift, new Vector2((float)(_clock * 5.5 % 262144.0), (float)(_clock * 2.3 % 262144.0)));
-        RenderingServer.GlobalShaderParameterSet(Light, new Vector4(ToLight.X, ToLight.Y, ToLight.Z, _look.CloudShadows * shine));
+        RenderingServer.GlobalShaderParameterSet(Light, new Vector4(ToLight.X, ToLight.Y, ToLight.Z, _look.CloudShadows * shine * (1f - Veiled)));
         var even = _look.Lit.Lerp(_look.Shade, 0.5f);
-        RenderingServer.GlobalShaderParameterSet(Lit, Of(even.Lerp(_look.Lit, shine)));
-        RenderingServer.GlobalShaderParameterSet(Shade, Of(even.Lerp(_look.Shade, shine)));
+        RenderingServer.GlobalShaderParameterSet(Lit, Of(even.Lerp(_look.Lit, shine * (1f - 0.7f * Veiled))));
+        RenderingServer.GlobalShaderParameterSet(Shade, Of(even.Lerp(_look.Shade, shine * (1f - 0.7f * Veiled))));
         if (_painted == _look) return;
         _painted = _look;
         _paint.SetShaderParameter(ZenithSlot, Of(_look.Zenith));

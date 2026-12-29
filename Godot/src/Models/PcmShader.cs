@@ -45,6 +45,10 @@ internal sealed partial class PcmShader
         uniform bool ink_shines;
         uniform bool lit;
         FIGURE_LIGHT
+        AIR
+        const float dusted = 0.0;
+        varying float level;
+        varying vec3 inner;
         varying vec3 shade;
         varying vec2 rounded;
         uniform sampler2D other : hint_default_black, repeat_enable, filter_linear_mipmap;
@@ -72,6 +76,8 @@ internal sealed partial class PcmShader
 
         void vertex() {
             across = UV2;
+            level = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
+            inner = VERTEX + 31.0;
             if (extra == 3) spot = spot_of(normalize(mat3(MODEL_MATRIX) * NORMAL), CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
             UV += fract(uv_speed * TIME);
             if (layer == 4) {
@@ -158,6 +164,10 @@ internal sealed partial class PcmShader
                 if (layer == 4)
                     haze = (1.0 - usm_painted) * (1.0 - smoothstep(0.0, 0.13, -normalize(mat3(INV_VIEW_MATRIX) * VIEW).y));
                 result.rgb = mix(result.rgb, horizon, haze);
+            }
+            if (layer != 4) {
+                if (dusted > 0.0) result.rgb = weathered(result.rgb, inner, level, dusted) * usm_gloom;
+                result.rgb = mix(result.rgb, MISTY, misted(length(VERTEX)) * (1.0 - clear_air));
             }
             ALBEDO = OUTPUT_IS_SRGB ? result.rgb : pow(max(result.rgb, vec3(0.0)), vec3(2.2));
             OUTPUT_ALPHA
@@ -264,6 +274,7 @@ internal sealed partial class PcmShader
         string code = (city ? CitySource.Replace("SURFACE_UNIFORMS", SurfaceMaps.Uniforms)
                 .Replace("SURFACE_FRAGMENT", SurfaceMaps.Fragment).Replace("SURFACE_LIGHT", SurfaceMaps.Light).Replace("SURFACE_SLICE", SurfaceMaps.Single)
                 .Replace(SurfaceMaps.Unlit, SurfaceMaps.TakesOcclusion ? "" : SurfaceMaps.Unlit) : Source.Replace("FIGURE_LIGHT", figure ? Figured : Plain))
+                .Replace("AIR", Air.Uniforms).Replace("MISTY", blend is 3 or 4 or 6 or 7 or 8 ? "vec3(0.0)" : "usm_mist.rgb")
                 .Replace("EDGES", Edges).Replace("SPOT", Spot)
                 .Replace("CULL_MODE", cullBack ? "cull_back" : "cull_disabled").Replace("BLENDING", mode).Replace("COVERAGE", coverage).Replace("OUTPUT_ALPHA", alpha);
         return _programs[key] = new Shader { Code = city && blend != 0 ? WithFade(code) : code };
@@ -274,7 +285,7 @@ internal sealed partial class PcmShader
     internal static Shader Vehicle(Shader source)
     {
         if (_vehicles.TryGetValue(source, out var shader)) return shader;
-        string code = source.Code.Replace("void vertex() {", """
+        string code = source.Code.Replace("const float dusted = 0.0;", "const float dusted = 0.72;").Replace("void vertex() {", """
             instance uniform vec3 vehicle_paint = vec3(1.0);
             void vertex() {
                 if (UV2.x > 0.5) COLOR.rgb = floor(COLOR.rgb * vehicle_paint * 255.0) / 255.0;
@@ -337,12 +348,16 @@ internal sealed partial class PcmShader
                 render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
                 uniform vec3 ink;
                 uniform float width = 1.0;
+                global uniform vec4 usm_mist;
                 void vertex() {
                     float far = clamp(distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz), 0.5, 14.0);
                     float line = far <= 0.5 ? 0.4 : far * (0.9 - 0.8 * far / 14.0);
                     VERTEX += NORMAL * 0.0025 * line * width;
                 }
-                void fragment() { ALBEDO = ink; }
+                void fragment() {
+                    vec3 line = mix(ink, usm_mist.rgb, 1.0 - exp(-usm_mist.a * max(length(VERTEX) - 8.0, 0.0)));
+                    ALBEDO = line;
+                }
                 """
         };
         var material = new ShaderMaterial { ResourceName = "Outline", Shader = _outline };

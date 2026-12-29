@@ -12,6 +12,8 @@ public partial class MainMenu
     private float Zoom => Math.Max(0.001f, Math.Min(Size.X / PageSize.X, Size.Y / PageSize.Y));
     private Vector2 Origin => (Size - PageSize * Zoom) / 2;
 
+    private float Wide => MathF.Max(PageSize.X, Size.X / Zoom);
+
     private Control _stage = null!, _overlay = null!;
     private ColorRect _shade = null!, _firstBar = null!, _secondBar = null!;
     private TextureRect _frozen = null!;
@@ -52,9 +54,10 @@ public partial class MainMenu
     {
         var (origin, page) = (Origin, PageSize * Zoom);
         (_stage.Position, _stage.Scale) = (origin, Vector2.One * Zoom);
-        bool sides = origin.X > origin.Y;
-        (_firstBar.Position, _firstBar.Size) = (Vector2.Zero, sides ? new Vector2(origin.X, Size.Y) : new Vector2(Size.X, origin.Y));
-        (_secondBar.Position, _secondBar.Size) = (sides ? new Vector2(origin.X + page.X, 0) : new Vector2(0, origin.Y + page.Y), _firstBar.Size);
+        _backdrop.Widen(Wide);
+        foreach (var each in _pages) each.Widen(Wide);
+        (_firstBar.Position, _firstBar.Size) = (Vector2.Zero, new Vector2(Size.X, origin.Y));
+        (_secondBar.Position, _secondBar.Size) = (new Vector2(0, origin.Y + page.Y), _firstBar.Size);
         QueueRedraw();
     }
 

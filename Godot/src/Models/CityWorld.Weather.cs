@@ -14,13 +14,28 @@ public partial class CityWorld
 
     public enum RainMode { FollowSky, On, Off }
     private CityRain? _rain;
+    private readonly CityWeather _weather = new();
+    private WeatherSounds? _weatherSounds;
+    private MeshInstance3D? _overcast;
+    private ShaderMaterial? _clouds;
+    private Texture2D? _bolt;
+    private Vector2 _roll;
+    private Vector3 _flashWay = Vector3.Up;
+    private Weather? _toldWeather;
+    private bool _airy;
+
+    public int WeatherChoice { get; set; }
+    public string WeatherNow => _weather.Now.ToString();
+    internal CityWeather Weathers => _weather;
+    private bool Soaks => _weather.Rain > 0f && !_fromAbove;
     private bool IsRaining => (Rain == RainMode.On || (Rain == RainMode.FollowSky && Sky == SkyType.Rainy && (DynamicSky || Engine.IsEditorHint()))) && Tale is not { Raining: true };
 
     public override void _PhysicsProcess(double delta)
     {
         if (!Loaded || _cityAssets == null) return;
         if (_playing) AdvanceAid((float)delta);
-        if (!IsRaining)
+        bool pours = IsRaining, falls = !_fromAbove && (_weather.Rain > 0f || _weather.Snow > 0f || _weather.Wet > 0f);
+        if (!pours && !falls)
         {
             if (_rain != null) _rain.Visible = false;
             return;
@@ -39,7 +54,87 @@ public partial class CityWorld
             _rain = new CityRain(root, _cityAssets);
         }
         _rain.Follow(Tale?.Eye ?? camera.GlobalPosition, BuildCollision ? GetWorld3D().DirectSpaceState : null);
-        _rain.Visible = true;
+        _rain.Set(pours ? 1f : _weather.Rain, _weather.Snow, _weather.Wet, _weather.Wind, _weather.Light * (1f + 0.5f * _weather.Flash), _weather.Gloom);
+    }
+
+    private void StepWeather(float dt)
+    {
+        if (Engine.IsEditorHint() || !_playing) return;
+        if (_toldWeather != null && !Visiting) _toldWeather = null;
+        bool cut = Tale is { MayLookDown: false }, may = Story is not { MustAbort: true } && !cut;
+        _weather.Strikes ??= Strike;
+        _weather.Step(dt, WeatherChoice, Visiting ? _toldWeather ?? Weather.Clear : null, may, cut, Sky);
+        if (_weatherSounds == null && _weather.Shows && _runtime != null)
+        {
+            var root = new Node3D { Name = "WeatherAudio" };
+            AddChild(root);
+            root.AddChild(_weatherSounds = new WeatherSounds(_runtime.Mount));
+            _layers.Add(root);
+        }
+        if (_audioStarted) _weatherSounds?.Step(_weather, _within, cut, _effectsGain, dt);
+        ShowWeather(dt);
+    }
+
+    private void ShowWeather(float dt)
+    {
+        if (!_weather.Shows)
+        {
+            if (!_airy) return;
+            _airy = false;
+            Air.Clear();
+            if (_overcast != null) _overcast.Visible = false;
+            return;
+        }
+        _airy = true;
+        bool painted = PaintedCity && _movingSky == null;
+        var mist = _weather.Mist;
+        bool open = !_fromAbove && !_within;
+        if (!open) mist.W = 0f;
+        var light = painted ? _weather.Light : _weather.Light.Lerp(Vector3.One, 0.6f);
+        var white = new Vector3(0.93f, 0.95f, 1f) * (painted ? light * 0.95f : light);
+        Air.Show(mist, open ? _weather.Gloom : Vector3.One, new Vector4(white.X, white.Y, white.Z, open ? 0.74f * _weather.Cover : 0f), open ? _weather.Wet : 0f, open ? _weather.Flash * _weather.Storm : 0f);
+        if (_overcast == null)
+        {
+            _clouds = new ShaderMaterial { ResourceName = "Overcast", Shader = GD.Load<Shader>("res://src/World/Overcast.gdshader"), RenderPriority = -120 };
+            _clouds.SetShaderParameter("clouds", Picture("NAT_CLOUDS_RAINY") ?? new Variant());
+            _overcast = new MeshInstance3D
+            {
+                Name = "Overcast", Mesh = new BoxMesh { Size = Vector3.One * 20f, Material = _clouds }, Layers = Scenes.ScenePage.Sky,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, IgnoreOcclusionCulling = true, ExtraCullMargin = 16384,
+                CustomAabb = new Aabb(Vector3.One * -16384f, Vector3.One * 32768f)
+            };
+            _domes[0].GetParent<Node3D>().AddChild(_overcast);
+        }
+        _overcast.Visible = _weather.Veil > 0f && !_fromAbove;
+        _roll += (new Vector2(0.0035f, 0.0014f) + _weather.Wind * 0.0014f) * dt;
+        _roll = new Vector2(Mathf.PosMod(_roll.X, 100f), Mathf.PosMod(_roll.Y, 100f));
+        _clouds!.SetShaderParameter("high", _weather.High);
+        _clouds.SetShaderParameter("low", _weather.Low);
+        _clouds.SetShaderParameter("there", _weather.Veil);
+        _clouds.SetShaderParameter("roll", _roll);
+        _clouds.SetShaderParameter("flash", new Vector4(_flashWay.X, _flashWay.Y, _flashWay.Z, _weather.Flash * _weather.Storm));
+    }
+
+    private void Strike()
+    {
+        const float near = 200f, high = 150f;
+        if (_within || _fromAbove || (GetViewport()?.GetCamera3D() ?? _hero?.Camera) is not { } camera || _cityAssets is not { } assets) return;
+        var eye = camera.GlobalPosition;
+        var ahead = (-camera.GlobalBasis.Z).Slide(Vector3.Up);
+        ahead = (ahead.IsZeroApprox() ? Vector3.Forward : ahead.Normalized()).Rotated(Vector3.Up, _weather.Roll(-0.5f, 0.5f));
+        var foot = new Vector3(eye.X, 0f, eye.Z) + ahead * near + new Vector3(_weather.Roll(-70f, 70f), 0f, _weather.Roll(-70f, 70f));
+        var from = foot + new Vector3(_weather.Roll(-30f, 30f), MathF.Max(eye.Y, 0f) + high, _weather.Roll(-30f, 30f));
+        _flashWay = (from - eye).Normalized();
+        _bolt ??= assets.Resources.FirstOrDefault(e => e.Type == 6 && e.Hash == GameAssets.Hash("fx_bolt_core")) is { } entry ? assets.Texture(entry) : null;
+        var bolt = new Lightning(from, foot, _bolt, _weather);
+        AddChild(bolt);
+        _weatherSounds?.Clap(0.1f * (5 + _weather.Roll(16)), 1f);
+    }
+
+    private void ForgetWeather()
+    {
+        (_rain, _weatherSounds, _overcast, _clouds, _bolt, _airy) = (null, null, null, null, null, false);
+        if (!Engine.IsEditorHint()) Air.Clear();
     }
 
     internal void RainAt(Vector3 eye)
@@ -52,6 +147,9 @@ public partial class CityWorld
         _fromAbove = on;
         _cityAssets?.Materials.Clear(on);
         foreach (var level in new[] { _sea, _ground }) level?.SetShaderParameter("clear_air", on ? 1f : 0f);
+        if (!_airy) return;
+        ShowWeather(0f);
+        if (on && _rain != null) _rain.Visible = false;
     }
 
     private void BuildSkies(WorldIndex world, GameAssets assets)
@@ -89,6 +187,7 @@ public partial class CityWorld
             if (!Engine.IsEditorHint()) RenderingServer.SetDefaultClearColor(materials.Void);
             _textureFrame = -1;
         }
+        StepWeather((float)delta);
         UpdateSky(delta);
         int frame = (int)(_clock * 30);
         if (frame != _textureFrame)

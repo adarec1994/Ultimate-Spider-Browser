@@ -20,6 +20,8 @@ uniform float coming = 1.0;
 uniform vec3 mirrored;
 uniform bool debug_volume;
 global uniform float usm_painted;
+global uniform vec4 usm_mist;
+global uniform vec3 usm_gloom;
 varying vec3 world;
 varying vec4 tone;
 varying vec2 gloss;
@@ -129,6 +131,8 @@ void fragment() {
         water = mix(water, horizon, smoothstep(420.0, 2350.0, d) * (1.0 - clear_air));
         if ((1.0 - pow(1.0 - up, 32.0) + wave.a) * mask.a <= 0.0) discard;
     }
+    water *= usm_gloom;
+    water = mix(water, usm_mist.rgb, (1.0 - exp(-usm_mist.a * max(d - 8.0, 0.0))) * (1.0 - clear_air));
     ALBEDO = OUTPUT_IS_SRGB ? water : pow(max(water, vec3(0.0)), vec3(2.2));
     ALPHA = coming;
 }

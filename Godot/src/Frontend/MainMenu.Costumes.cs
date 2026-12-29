@@ -135,7 +135,7 @@ public partial class MainMenu
             panel.Clear();
             for (int i = 0; i < 16; i++)
                 if (i is not (1 or 2 or 9)) panel.Show(i);
-            panel.Paint(this);
+            panel.Paint(this, Wide);
         }
         else
         {

@@ -13,5 +13,7 @@ public partial class Backdrop : Page
         }
     }
 
+    internal override void Widen(float wide) => Stretch(this, wide);
+
     public override void Open() { }
 }

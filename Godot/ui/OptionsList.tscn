@@ -155,7 +155,7 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 450
+offset_bottom = 475
 mouse_filter = 2
 theme_override_constants/separation = 0
 visible = false
@@ -164,6 +164,11 @@ visible = false
 layout_mode = 2
 Option = "preset"
 Caption = "PRESET"
+
+[node name="Weather" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "weather"
+Caption = "WEATHER"
 
 [node name="Renderer" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2

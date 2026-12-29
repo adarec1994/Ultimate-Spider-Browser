@@ -250,15 +250,18 @@ internal sealed partial class HudPanel
         return new Key(time, from.At.Lerp(to.At, t), from.Scale.Lerp(to.Scale, t), Mathf.Lerp(from.Alpha, to.Alpha, t));
     }
 
-    public void Draw(CanvasItem canvas, Transform2D frame, int clip, float time, string gauge = "", float full = 1f, Func<string, bool>? shown = null, Func<string, Vector2>? moved = null)
+    public void Draw(CanvasItem canvas, Transform2D frame, int clip, float time, string gauge = "", float full = 1f, Func<string, bool>? shown = null, Func<string, Vector2>? moved = null, float wide = 640f)
     {
+        int behind = wide == 640f ? -1 : _parts.FindLastIndex(p => p.Bounds.Position.X <= 4f && p.Bounds.End.X >= 636f), at = 0;
+        var grown = frame * new Transform2D(new Vector2(wide / 640f, 0f), Vector2.Down, new Vector2(320f - wide / 2f, 0f));
         foreach (var part in _parts)
         {
+            bool stretched = at++ <= behind;
             if (shown?.Invoke(part.Name) == false) continue;
             var key = part.Tracks.TryGetValue(clip, out var track) ? Sample(track, time) : new Key(0f, part.Rest, Vector2.One, 1f);
             if (key.Alpha <= 0f) continue;
             bool shape = part.Bounds == default;
-            var pose = frame * new Transform2D(new Vector2(key.Scale.X, 0f), new Vector2(0f, key.Scale.Y), key.At + (moved?.Invoke(part.Name) ?? Vector2.Zero));
+            var pose = (stretched ? grown : frame) * new Transform2D(new Vector2(key.Scale.X, 0f), new Vector2(0f, key.Scale.Y), key.At + (moved?.Invoke(part.Name) ?? Vector2.Zero));
             if (!shape) pose *= new Transform2D(0f, -part.Rest);
             if (gauge != "" && part.Name.Equals(gauge, StringComparison.OrdinalIgnoreCase))
             {

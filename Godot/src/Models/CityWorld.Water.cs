@@ -31,6 +31,8 @@ public partial class CityWorld
         uniform float clear_air;
         global uniform vec3 usm_horizon;
         global uniform float usm_painted;
+        global uniform vec4 usm_mist;
+        global uniform vec3 usm_gloom;
         global uniform int usm_sky;
         global uniform vec3 usm_turn_far;
         varying vec3 world;
@@ -50,6 +52,7 @@ public partial class CityWorld
             float wet = usm_painted > 0.5 ? texelFetch(coast, clamp(ivec2(at * vec2(cells)), ivec2(0), cells - 1), 0).a : textureLod(coast, at, 0.0).a;
             if (wet > 0.0) discard;
             vec3 tone = usm_painted > 0.5 ? tones[usm_sky] : mix(tones[0] * usm_turn_far, usm_horizon, smoothstep(90.0, 2400.0, distance(CAMERA_POSITION_WORLD, world)) * (1.0 - clear_air));
+            tone = mix(tone * usm_gloom, usm_mist.rgb, (1.0 - exp(-usm_mist.a * max(distance(CAMERA_POSITION_WORLD, world) - 8.0, 0.0))) * (1.0 - clear_air));
             ALBEDO = OUTPUT_IS_SRGB ? tone : pow(tone, vec3(2.2));
         }
         """;

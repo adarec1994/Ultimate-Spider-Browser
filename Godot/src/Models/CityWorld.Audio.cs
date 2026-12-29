@@ -97,9 +97,9 @@ public partial class CityWorld
     private void UpdateCityAudio(double delta)
     {
         if (!_audioStarted || !Loaded) return;
-        if (GetViewport().GetCamera3D() is { } camera) _ambience?.Step(GameSpace.ToGodot(camera.GlobalPosition), _fromAbove, _effectsGain, (float)delta);
-        _rainGain = Mathf.MoveToward(_rainGain, IsRaining ? 1f : 0f, (float)delta);
-        SetGain(_rainBed, _effectsGain * _rainGain);
+        if (GetViewport().GetCamera3D() is { } camera) _ambience?.Step(GameSpace.ToGodot(camera.GlobalPosition), _fromAbove, _effectsGain * (1f - 0.4f * _weather.Cover) * (1f - 0.3f * _weather.Fog), (float)delta);
+        _rainGain = Mathf.MoveToward(_rainGain, IsRaining ? 1f : Soaks ? 1.7f * _weather.Rain : 0f, (float)delta);
+        SetGain(_rainBed, _effectsGain * _rainGain * (_within ? 0.4f : 1f));
         bool racing = Tokens is { Racing: true, Finished: false } && _raceMusic != null;
         Turn(_raceMusic, racing);
         Turn(_cityMusic, !racing && Tale == null);

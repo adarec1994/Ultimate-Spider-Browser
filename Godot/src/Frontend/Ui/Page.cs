@@ -19,6 +19,19 @@ public partial class Page : Control
         player.Advance(0);
     }
 
+    internal const float Usual = 640f;
+
+    protected static void Stretch(Control? part, float wide)
+    {
+        if (part == null) return;
+        (part.Scale, part.Position) = (new Vector2(wide / Usual, 1f), new Vector2((Usual - wide) / 2f, 0f));
+    }
+
+    internal virtual void Widen(float wide)
+    {
+        foreach (string name in new[] { "Back", "Front", "Bar" }) Stretch(GetNodeOrNull<Control>(name), wide);
+    }
+
     public virtual void Open() => Restart(Player("Open"), "open");
 
     public virtual float Length => (float)(Player("Open")?.GetAnimation("open").Length ?? 0);

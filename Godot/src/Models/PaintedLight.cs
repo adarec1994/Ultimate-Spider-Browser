@@ -30,6 +30,7 @@ internal static class PaintedLight
         if (_there) return;
         _there = true;
         string[] known = Engine.IsEditorHint() ? [.. RenderingServer.GlobalShaderParameterGetList().Select(n => n.ToString())] : [];
+        Air.Ready(known);
         void Add(StringName name, RenderingServer.GlobalShaderParameterType type, Variant value)
         {
             if (!known.Contains(name.ToString()) && !ProjectSettings.HasSetting($"shader_globals/{name}")) RenderingServer.GlobalShaderParameterAdd(name, type, value);

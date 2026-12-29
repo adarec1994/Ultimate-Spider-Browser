@@ -143,7 +143,7 @@ public partial class CityWorld : Node3D
         _coast = null;
         ForgetSky();
         PaintedLight.Turn(0);
-        _rain = null;
+        ForgetWeather();
         _runtime = null;
         _cityAssets?.Materials.ReleaseFrames();
         _cityAssets = null;
@@ -224,7 +224,7 @@ public partial class CityWorld : Node3D
                 _coast = null;
                 _audioStarted = false;
                 ForgetSky();
-                _rain = null;
+                ForgetWeather();
                 _sea = null;
                 _cityAssets?.Materials.ReleaseFrames();
                 _cityAssets = null;

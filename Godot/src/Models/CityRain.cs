@@ -1,4 +1,5 @@
 using Godot;
+using SpiderBrowser.Archive;
 using System;
 using System.Linq;
 
@@ -6,11 +7,33 @@ namespace SpiderBrowser.Models;
 
 internal sealed class CityRain
 {
-	private const int Side = 19, Drops = 3;
-	private const float Cell = 2.25f, NoFloor = -10000f;
+	private const int Side = 19, Drops = 6, Flakes = 11, Width = Side * Side;
+	private const float Cell = 2.25f, NoFloor = -10000f, Pools = 0.2f;
+	private static readonly StringName AmountSlot = "amount", WindSlot = "wind", LightSlot = "light";
+
+	private sealed class Field(MultiMeshInstance3D node, MultiMesh instances, ShaderMaterial material, int each)
+	{
+		public readonly MultiMesh Instances = instances;
+		public readonly int Each = each;
+		private float _amount = -1f;
+
+		public void Set(float amount, Vector2 wind, Vector3 light)
+		{
+			node.Visible = amount > 0f;
+			if (amount <= 0f) return;
+			if (amount != _amount) material.SetShaderParameter(AmountSlot, _amount = amount);
+			material.SetShaderParameter(WindSlot, wind);
+			material.SetShaderParameter(LightSlot, light);
+		}
+	}
+
 	private readonly Node3D _root;
-	private readonly MultiMesh? _drops;
-	private readonly MultiMesh? _splashes;
+	private readonly GameAssets _assets;
+	private readonly Shader _shader = GD.Load<Shader>("res://src/World/Rain.gdshader");
+	private readonly GameEntry[] _entries;
+	private readonly byte[] _data;
+	private readonly Field? _drops, _splashes, _puddles;
+	private Field? _flakes;
 	private Vector2I? _center;
 
 	public bool Visible
@@ -19,63 +42,84 @@ internal sealed class CityRain
 		set => _root.Visible = value;
 	}
 
+	private Texture2D? Picture(string name) => _entries.FirstOrDefault(e => e.Type == 6 && e.Hash == GameAssets.Hash(name)) is { } entry ? _assets.Texture(entry) : null;
+
 	internal CityRain(Node3D root, GameAssets assets)
 	{
-		_root = root;
-		var entries = assets.Resources.Where(e => e.Type is 4 or 6 &&
-			(e.Hash == GameAssets.Hash("fx_rainfall") || e.Hash == GameAssets.Hash("fx_rainsplash"))).ToArray();
-		Texture2D? Texture(string name)
-		{
-			var entry = entries.FirstOrDefault(e => e.Type == 6 && e.Hash == GameAssets.Hash(name));
-			return entry == null ? null : assets.Texture(entry);
-		}
-
-		var fx = entries.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash("fx_rainfall"));
-		byte[] data = fx?.ReadPrefix(1840) ?? [];
-		float Sample(int at, float fallback)
-		{
-			if (data.Length < 1840 || BitConverter.ToInt32(data, 372) != 2) return fallback;
-			float v = Mathf.Abs(BitConverter.ToSingle(data, at));
-			return float.IsFinite(v) && v > 0 && v <= 100 ? v : fallback;
-		}
-		var shader = GD.Load<Shader>("res://src/World/Rain.gdshader");
-		MultiMesh Field(string name, Texture2D? image, int count, bool splash)
-		{
-			var material = new ShaderMaterial { Shader = shader, ResourceName = name, RenderPriority = 10 };
-			if (image != null) material.SetShaderParameter("sprite", image);
-			material.SetShaderParameter("splash", splash);
-			material.SetShaderParameter("speed", new Vector2(Sample(1828, 20), Sample(1796, 30)));
-			material.SetShaderParameter("min_size", new Vector2(Sample(1088, 0.01f), Sample(1092, 2)));
-			material.SetShaderParameter("max_size", new Vector2(Sample(1200, 0.03f), Sample(1204, 5)));
-			var instances = new MultiMesh
-			{
-				TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-				Mesh = new QuadMesh { Material = material }, InstanceCount = Side * Side * count
-			};
-			root.AddChild(new MultiMeshInstance3D
-			{
-				Name = name, Multimesh = instances, IgnoreOcclusionCulling = true,
-				CustomAabb = new Aabb(new Vector3(-6000, -6000, -6000), Vector3.One * 12000),
-				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-			});
-			return instances;
-		}
-
-		var streak = Texture("fx_rainfall");
-		if (streak == null)
-		{
-			GD.PushWarning("[NYC] Missing FX_RAINFALL in the mounted packs. Rain effects are unavailable.");
-			return;
-		}
-		_drops = Field("Rainfall", streak, Drops, false);
-		if (Texture("fx_rainsplash") is { } spray) _splashes = Field("Splashes", spray, 1, true);
+		(_root, _assets) = (root, assets);
+		string[] pools = ["fx_rainpuddle01", "fx_rainpuddle02", "fx_rainpuddle03", "fx_rainpuddle04"];
+		var wanted = pools.Concat(["fx_rainfall", "fx_rainsplash"]).Select(GameAssets.Hash).ToHashSet();
+		_entries = [.. assets.Resources.Where(e => e.Type is 4 or 6 && wanted.Contains(e.Hash))];
+		_data = _entries.FirstOrDefault(e => e.Type == 4 && e.Hash == GameAssets.Hash("fx_rainfall"))?.ReadPrefix(1840) ?? [];
+		if (Picture("fx_rainfall") is { } streak) _drops = Lay("Rainfall", 0, Drops, 10, streak);
+		else GD.PushWarning("[NYC] Missing FX_RAINFALL in the mounted packs. Rain effects are unavailable.");
+		if (Picture("fx_rainsplash") is { } spray) _splashes = Lay("Splashes", 1, 1, 9, spray);
+		if (Array.ConvertAll(pools, Picture) is var pictures && Array.TrueForAll(pictures, p => p != null)) _puddles = Lay("Puddles", 3, 1, 1, pictures);
 	}
+
+	private float Sample(int at, float fallback)
+	{
+		if (_data.Length < 1840 || BitConverter.ToInt32(_data, 372) != 2) return fallback;
+		float v = Mathf.Abs(BitConverter.ToSingle(_data, at));
+		return float.IsFinite(v) && v > 0 && v <= 100 ? v : fallback;
+	}
+
+	private Field Lay(string name, int kind, int each, int priority, params Texture2D?[] pictures)
+	{
+		var material = new ShaderMaterial { Shader = _shader, ResourceName = name, RenderPriority = priority };
+		string[] slots = ["sprite", "second", "third", "fourth"];
+		for (int i = 0; i < pictures.Length; ++i)
+			if (pictures[i] is { } picture) material.SetShaderParameter(slots[i], picture);
+		material.SetShaderParameter("kind", kind);
+		material.SetShaderParameter("speed", new Vector2(Sample(1828, 20), Sample(1796, 30)));
+		material.SetShaderParameter("min_size", new Vector2(Sample(1088, 0.01f), Sample(1092, 2)));
+		material.SetShaderParameter("max_size", new Vector2(Sample(1200, 0.03f), Sample(1204, 5)));
+		var instances = new MultiMesh
+		{
+			TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+			Mesh = new QuadMesh { Material = material }, InstanceCount = Width * each
+		};
+		for (int i = 0; i < instances.InstanceCount; ++i) instances.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(0f, NoFloor, 0f)));
+		var node = new MultiMeshInstance3D
+		{
+			Name = name, Multimesh = instances, IgnoreOcclusionCulling = true, Visible = false,
+			CustomAabb = new Aabb(new Vector3(-6000, -6000, -6000), Vector3.One * 12000),
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		_root.AddChild(node);
+		return new Field(node, instances, material, each);
+	}
+
+	internal void Set(float rain, float snow, float wet, Vector2 wind, Vector3 light, Vector3 gloom)
+	{
+		if (snow > 0f && _flakes == null)
+		{
+			_flakes = Lay("Snowfall", 2, Flakes, 10);
+			_center = null;
+		}
+		_drops?.Set(rain, wind, light);
+		_splashes?.Set(rain, wind, light);
+		_flakes?.Set(snow, wind, light.Max(Vector3.One * 0.5f));
+		_puddles?.Set(wet, wind, light * gloom);
+		_root.Visible = rain > 0f || snow > 0f || wet > 0f;
+	}
+
+	private static float Chance(int x, int z) => Mathf.PosMod(MathF.Sin(x * 12.9898f + z * 78.233f) * 43758.547f, 1f);
 
 	internal void Follow(Vector3 eye, PhysicsDirectSpaceState3D? space)
 	{
 		var center = new Vector2I(Mathf.FloorToInt(eye.X / Cell), Mathf.FloorToInt(eye.Z / Cell));
-		if (_drops == null || _center == center) return;
+		if (_center == center) return;
 		using var query = new PhysicsRayQueryParameters3D { HitBackFaces = true };
+		(float Height, float Up)? Floor(float x, float z)
+		{
+			if (space == null) return null;
+			query.From = new Vector3(x, 900, z);
+			query.To = new Vector3(x, -100, z);
+			using var hit = space.IntersectRay(query);
+			return hit.Count != 0 && hit["collider"].AsGodotObject() is StaticBody3D ? (hit["position"].AsVector3().Y, hit["normal"].AsVector3().Y) : null;
+		}
+
 		int radius = Side / 2;
 		for (int z = center.Y - radius; z <= center.Y + radius; ++z)
 		for (int x = center.X - radius; x <= center.X + radius; ++x)
@@ -83,25 +127,23 @@ internal sealed class CityRain
 			if (_center is { } old && Math.Abs(x - old.X) <= radius && Math.Abs(z - old.Y) <= radius) continue;
 			int slot = Mathf.PosMod(x, Side) + Side * Mathf.PosMod(z, Side);
 			float px = (x + 0.5f) * Cell, pz = (z + 0.5f) * Cell;
-			float floor = NoFloor;
-			bool splash = false;
-			if (space != null)
-			{
-				query.From = new Vector3(px, 900, pz);
-				query.To = new Vector3(px, -100, pz);
-				using var hit = space.IntersectRay(query);
-				if (hit.Count != 0 && hit["collider"].AsGodotObject() is StaticBody3D)
-				{
-					floor = hit["position"].AsVector3().Y;
-					splash = hit["normal"].AsVector3().Y > 0.8f;
-				}
-			}
-			var origin = new Vector3(px, floor, pz);
-			for (int i = 0; i < Drops; ++i)
-				_drops.SetInstanceTransform(slot * Drops + i, new Transform3D(Basis.Identity, origin));
-			if (!splash) origin.Y = NoFloor;
-			_splashes?.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
+			var floor = Floor(px, pz);
+			var origin = new Vector3(px, floor?.Height ?? NoFloor, pz);
+			foreach (var field in new[] { _drops, _flakes })
+				for (int i = 0; i < field?.Each; ++i) field.Instances.SetInstanceTransform(slot * field.Each + i, new Transform3D(Basis.Identity, origin));
+			bool pool = floor is { Up: > 0.98f } && _puddles != null && Chance(x, z) < Pools && Even(px, pz, origin.Y);
+			_puddles?.Instances.SetInstanceTransform(slot, new Transform3D(Basis.Identity, pool ? origin : new Vector3(px, NoFloor, pz)));
+			if (floor is not { Up: > 0.8f }) origin.Y = NoFloor;
+			_splashes?.Instances.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
 		}
 		_center = center;
+
+		bool Even(float x, float z, float height)
+		{
+			const float reach = 1.3f;
+			foreach (var (dx, dz) in new[] { (reach, reach), (-reach, -reach), (reach, -reach), (-reach, reach) })
+				if (Floor(x + dx, z + dz) is not { } there || MathF.Abs(there.Height - height) > 0.02f) return false;
+			return true;
+		}
 	}
 }
