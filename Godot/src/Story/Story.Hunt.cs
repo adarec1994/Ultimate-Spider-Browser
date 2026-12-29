@@ -16,7 +16,7 @@ public partial class Story
     private void Provoked()
     {
         if (_arena == null || !Finished) return;
-        if (_missions.Active || !(_city.Leads ? _city.Role == HeroRole.Venom || _city.Role.Massive || _city.Role == HeroRole.Beetle || _city.Role == HeroRole.Electro || _city.Role == HeroRole.Boomerang : _city.IsVenom || _city.Role.Stalked)) _machine.Unwatch(Blast, Begins);
+        if (_missions.Active || !(_city.IsVenom || _city.Role.Stalked)) _machine.Unwatch(Blast, Begins);
         else if (!_machine.Watches(Blast, Begins) && !_machine.Runs([Begins])) _machine.Perform(_arena, Awaits);
     }
 

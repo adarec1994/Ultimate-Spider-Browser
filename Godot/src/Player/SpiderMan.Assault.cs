@@ -325,8 +325,7 @@ public partial class SpiderMan
             if (share > 0.75f && move.Hung.Y.Lerp(Up, share).Slide(move.Hung.Z) is var up && !up.IsZeroApprox())
             {
                 up = up.Normalized();
-                var right = up.Cross(move.Hung.Z);
-                move.Hung = new Basis(right.Dot(move.Hung.X) < 0f ? -right : right, up, move.Hung.Z);
+                move.Hung = new Basis(up.Cross(move.Hung.Z), up, move.Hung.Z);
             }
             tilt = GameSpace.ToGodot(new Transform3D(move.Hung, Vector3.Zero)).Basis.Orthonormalized();
         }

@@ -66,7 +66,7 @@ public partial class CityWorld
         (Story.Roams, FreeRoam, RoamSlot) = (roams, roams, slot);
         Story.SetPlaying(false);
         Tokens?.Quiet();
-        if (stays && !Role.Joins)
+        if (stays)
         {
             Story.Begin(saved, true);
             if (playing) Story.SetPlaying(true);
@@ -94,7 +94,7 @@ public partial class CityWorld
             if (spare == null && !venom) GD.Print($"[Story] There is no {pack} to dress as.");
             costume = spare ?? HeroCostume.Default(venom);
         }
-        var role = venom ? costume == HeroCostume.Default(true) && (!LeadsMission || _fiend.Massive) ? _fiend : HeroRole.Venom : costume == HeroCostume.Default(false) ? _webhead : HeroRole.Spider;
+        var role = venom ? costume == HeroCostume.Default(true) && (!Cast || !LeadsMission || _fiend.Massive) ? _fiend : HeroRole.Venom : costume == HeroCostume.Default(false) ? _webhead : HeroRole.Spider;
         if (role == HeroRole.Venom) _venomSuit = costume;
         else if (role == HeroRole.Spider) _spiderSuit = costume;
         HeroPack = pack;

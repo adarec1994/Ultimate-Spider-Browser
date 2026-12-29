@@ -13,7 +13,7 @@ public partial class HeroSounds : Node
         private (AudioStreamPlayer Output, long Id)? _voice;
         public bool Speaks => _voice is var (output, id) && IsInstanceValid(output) && output.Playing && Mixer(output).IsStreamPlaying(id);
 
-        public bool Begin() => (_voice = home.Emit(group, 1f)) != null;
+        public bool Begin() => IsInstanceValid(home) && home.IsInsideTree() && (_voice = home.Emit(group, 1f)) != null;
 
         public void Stop()
         {

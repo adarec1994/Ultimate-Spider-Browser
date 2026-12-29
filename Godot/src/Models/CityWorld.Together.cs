@@ -16,6 +16,8 @@ public partial class CityWorld
     internal int Seat { get; set; }
     internal byte[] Taken { get; set; } = [];
     internal HeroRole? Lent { get; set; }
+    internal bool Cast { get; set; }
+    internal bool Casts => Story is { Finished: false, Roams: false };
     private readonly SortedDictionary<int, Ally> _allies = [];
     private readonly HashSet<int> _refused = [];
     internal IEnumerable<Ally> Allies => _allies.Values.Where(a => a.Alive);
@@ -30,7 +32,7 @@ public partial class CityWorld
     public string PartnerName => string.Join(" ", Allies.Select(a => $"{a.Role.Name}:{a.Suit.Pack}"));
     internal string OwnTitle { get; set; } = "";
 
-    private bool Open(HeroRole role) => Visiting ? role == Lent || role.Joins && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !(Hosts && role.Joins);
+    private bool Open(HeroRole role) => !Cast || (Visiting ? role == Lent || role.Joins && Array.IndexOf(Taken, (byte)Array.IndexOf(HeroRole.All, role)) < 0 : !Hosts || role == HeroRole.Spider || role == HeroRole.Venom);
 
     internal bool BeVisitor(HeroRole role)
     {
@@ -53,7 +55,7 @@ public partial class CityWorld
         if (!Loaded || !_playing || _hero is not { Visible: true, Rig: not null } hero) return pose;
         var rig = hero.Rig;
         var stance = hero.Visual.GlobalTransform;
-        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining || Tale is { Raining: true }, (byte)((int)Sky | CatsTold << 2 | (Story is { MustAbort: true } || WeatherAsked <= 0 ? 0 : (int)_weather.Now) << 4));
+        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining || Tale is { Raining: true }, (byte)((int)Sky | CatsTold << 2 | (Story is { MustAbort: true } || WeatherAsked <= 0 ? 0 : (int)_weather.Now) << 4 | (Casts ? 128 : 0)));
         (pose.Role, pose.Suit) = ((byte)Math.Max(0, Array.IndexOf(HeroRole.All, Role)), GameAssets.Hash(Worn(Role).Pack));
         (pose.Place, pose.Turn) = (stance.Origin, stance.Basis.GetRotationQuaternion());
         (pose.Posture, pose.Points, pose.Most, pose.Unhurt) = (hero.Does(), hero.HitPoints, hero.MostHitPoints, hero.Unhurt);
@@ -139,7 +141,7 @@ public partial class CityWorld
 
     internal void MatchSky(byte sky, bool rains)
     {
-        var weather = (Weather)(sky >> 4);
+        var weather = (Weather)(sky >> 4 & 7);
         int cats = sky >> 2 & 3;
         sky &= 3;
         if (!Enum.IsDefined((SkyType)sky) || !Enum.IsDefined(weather)) return;

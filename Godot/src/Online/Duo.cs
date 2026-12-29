@@ -239,8 +239,10 @@ internal sealed class Duo : IDisposable
         }
         (city.Seat, city.OwnTitle) = (Party.You, Party.PlayerName);
         city.Taken = [.. Party.Members.Where(m => m.Number != Party.You).Select(m => m.Plays)];
-        if (Hosting && city.Role.Joins) city.ChooseHero(HeroRole.Spider);
-        if (city.LeadsMission && city.Role == HeroRole.Carnage) city.ChooseHero(HeroRole.Venom);
+        if (!Visiting) city.Cast = city.Casts;
+        else if (PeerOf(0) is { Latest: { Here: true } host }) city.Cast = (host.Sky & 128) != 0;
+        if (Hosting && city.Cast && city.Role.Joins) city.ChooseHero(HeroRole.Spider);
+        if (city.Cast && city.LeadsMission && city.Role == HeroRole.Carnage) city.ChooseHero(HeroRole.Venom);
         if (Visiting) KeepPart(city);
         Send(city, inside, playing);
         bool together = false;
@@ -277,6 +279,11 @@ internal sealed class Duo : IDisposable
 
     private void KeepPart(CityWorld city)
     {
+        if (!city.Cast)
+        {
+            (city.Lent, _wished) = (null, 0);
+            return;
+        }
         var lent = Suits(city);
         if (lent != null || city.Lent != null)
         {
@@ -289,6 +296,11 @@ internal sealed class Duo : IDisposable
                 return;
             }
             if (Now - _swapped > Patience) _swapped = Now;
+            return;
+        }
+        if (!city.Role.Joins)
+        {
+            if (Now - _swapped > Patience && !city.ChooseHero(Part)) _swapped = Now;
             return;
         }
         byte plays = PartOf(city.Role), given = Given;
