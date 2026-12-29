@@ -8,7 +8,7 @@ namespace SpiderBrowser.Models;
 internal sealed class CityRain
 {
 	private const int Side = 19, Drops = 6, Flakes = 11, Width = Side * Side;
-	private const float Cell = 2.25f, NoFloor = -10000f, Pools = 0.2f;
+	private const float Cell = 2.25f, NoFloor = -10000f;
 	private static readonly StringName AmountSlot = "amount", WindSlot = "wind", LightSlot = "light";
 
 	private sealed class Field(MultiMeshInstance3D node, MultiMesh instances, ShaderMaterial material, int each)
@@ -16,6 +16,12 @@ internal sealed class CityRain
 		public readonly MultiMesh Instances = instances;
 		public readonly int Each = each;
 		private float _amount = -1f;
+
+		public void Leave()
+		{
+			node.Name = "Gone";
+			node.QueueFree();
+		}
 
 		public void Set(float amount, Vector2 wind, Vector3 light)
 		{
@@ -32,7 +38,10 @@ internal sealed class CityRain
 	private readonly Shader _shader = GD.Load<Shader>("res://src/World/Rain.gdshader");
 	private readonly GameEntry[] _entries;
 	private readonly byte[] _data;
-	private readonly Field? _drops, _splashes, _puddles;
+	private readonly Field? _drops, _splashes;
+	private readonly Texture2D?[] _pictures;
+	private Field? _puddles;
+	private CityPuddles? _pools;
 	private Field? _flakes;
 	private Vector2I? _center;
 
@@ -54,7 +63,7 @@ internal sealed class CityRain
 		if (Picture("fx_rainfall") is { } streak) _drops = Lay("Rainfall", 0, Drops, 10, streak);
 		else GD.PushWarning("[NYC] Missing FX_RAINFALL in the mounted packs. Rain effects are unavailable.");
 		if (Picture("fx_rainsplash") is { } spray) _splashes = Lay("Splashes", 1, 1, 9, spray);
-		if (Array.ConvertAll(pools, Picture) is var pictures && Array.TrueForAll(pictures, p => p != null)) _puddles = Lay("Puddles", 3, 1, 1, pictures);
+		_pictures = Array.ConvertAll(pools, Picture);
 	}
 
 	private float Sample(int at, float fallback)
@@ -64,30 +73,43 @@ internal sealed class CityRain
 		return float.IsFinite(v) && v > 0 && v <= 100 ? v : fallback;
 	}
 
-	private Field Lay(string name, int kind, int each, int priority, params Texture2D?[] pictures)
+	private Field Lay(string name, int kind, int each, int priority, params Texture2D?[] pictures) => Lay(name, kind, each, priority, Width, 20f, pictures);
+
+	private Field Lay(string name, int kind, int each, int priority, int cells, float reach, Texture2D?[] pictures)
 	{
 		var material = new ShaderMaterial { Shader = _shader, ResourceName = name, RenderPriority = priority };
 		string[] slots = ["sprite", "second", "third", "fourth"];
 		for (int i = 0; i < pictures.Length; ++i)
 			if (pictures[i] is { } picture) material.SetShaderParameter(slots[i], picture);
 		material.SetShaderParameter("kind", kind);
+		material.SetShaderParameter("reach", reach);
 		material.SetShaderParameter("speed", new Vector2(Sample(1828, 20), Sample(1796, 30)));
 		material.SetShaderParameter("min_size", new Vector2(Sample(1088, 0.01f), Sample(1092, 2)));
 		material.SetShaderParameter("max_size", new Vector2(Sample(1200, 0.03f), Sample(1204, 5)));
 		var instances = new MultiMesh
 		{
 			TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-			Mesh = new QuadMesh { Material = material }, InstanceCount = Width * each
+			Mesh = new QuadMesh { Material = material }, InstanceCount = cells * each
 		};
 		for (int i = 0; i < instances.InstanceCount; ++i) instances.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(0f, NoFloor, 0f)));
 		var node = new MultiMeshInstance3D
 		{
-			Name = name, Multimesh = instances, IgnoreOcclusionCulling = true, Visible = false,
+			Name = name, Multimesh = instances, IgnoreOcclusionCulling = true, Visible = false, SortingOffset = kind == 3 ? 100000f : 0f, SortingUseAabbCenter = false,
 			CustomAabb = new Aabb(new Vector3(-6000, -6000, -6000), Vector3.One * 12000),
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		};
 		_root.AddChild(node);
 		return new Field(node, instances, material, each);
+	}
+
+	internal void Reach(float scale)
+	{
+		float reach = CityPuddles.ReachOf(scale);
+		if (_pools?.Reach == reach || !Array.TrueForAll(_pictures, p => p != null)) return;
+		_puddles?.Leave();
+		int side = CityPuddles.SideOf(reach);
+		_puddles = Lay("Puddles", 3, 1, PcmShader.Overlay, side * side, reach, _pictures);
+		_pools = new CityPuddles(_puddles.Instances, reach, side);
 	}
 
 	internal void Set(float rain, float snow, float wet, Vector2 wind, Vector3 light, Vector3 gloom)
@@ -104,10 +126,9 @@ internal sealed class CityRain
 		_root.Visible = rain > 0f || snow > 0f || wet > 0f;
 	}
 
-	private static float Chance(int x, int z) => Mathf.PosMod(MathF.Sin(x * 12.9898f + z * 78.233f) * 43758.547f, 1f);
-
-	internal void Follow(Vector3 eye, PhysicsDirectSpaceState3D? space)
+	internal void Follow(Vector3 eye, PhysicsDirectSpaceState3D? space, bool pools = true)
 	{
+		if (pools) _pools?.Follow(eye, space);
 		var center = new Vector2I(Mathf.FloorToInt(eye.X / Cell), Mathf.FloorToInt(eye.Z / Cell));
 		if (_center == center) return;
 		using var query = new PhysicsRayQueryParameters3D { HitBackFaces = true };
@@ -131,19 +152,9 @@ internal sealed class CityRain
 			var origin = new Vector3(px, floor?.Height ?? NoFloor, pz);
 			foreach (var field in new[] { _drops, _flakes })
 				for (int i = 0; i < field?.Each; ++i) field.Instances.SetInstanceTransform(slot * field.Each + i, new Transform3D(Basis.Identity, origin));
-			bool pool = floor is { Up: > 0.98f } && _puddles != null && Chance(x, z) < Pools && Even(px, pz, origin.Y);
-			_puddles?.Instances.SetInstanceTransform(slot, new Transform3D(Basis.Identity, pool ? origin : new Vector3(px, NoFloor, pz)));
 			if (floor is not { Up: > 0.8f }) origin.Y = NoFloor;
 			_splashes?.Instances.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
 		}
 		_center = center;
-
-		bool Even(float x, float z, float height)
-		{
-			const float reach = 1.3f;
-			foreach (var (dx, dz) in new[] { (reach, reach), (-reach, -reach), (reach, -reach), (-reach, reach) })
-				if (Floor(x + dx, z + dz) is not { } there || MathF.Abs(there.Height - height) > 0.02f) return false;
-			return true;
-		}
 	}
 }

@@ -143,6 +143,8 @@ public partial class CityWorld : Node3D
         _coast = null;
         ForgetSky();
         PaintedLight.Turn(0);
+        CityGlow.Tell(0f);
+        _glow = null;
         ForgetWeather();
         _runtime = null;
         _cityAssets?.Materials.ReleaseFrames();
@@ -407,6 +409,11 @@ public partial class CityWorld : Node3D
         byte[][] first = [.. scenes.Zip(world.FirstLooks).Where(s => s.Second).Select(s => s.First)];
         using var streets = !Engine.IsEditorHint() && (Traffic || Pedestrians) ? CityLife.PrepareStreets(assets, world, first, Look) : null;
         var lamps = new SignalLamps(assets, first);
+        if (!Engine.IsEditorHint())
+        {
+            AddChild(_glow = new CityGlow { Name = "Lights", Visible = false });
+            _layers.Add(_glow);
+        }
         Node3D[] roots = [Layer("Entities"), Layer("Conglomerates"), Layer("Props")];
         var things = new Node3D { Name = "Things" };
         inside.AddChild(things);
@@ -438,6 +445,7 @@ public partial class CityWorld : Node3D
             for (int i = 0; i < lods.Count; ++i)
             {
                 var (batch, begin, end, size) = lods[i];
+                if (i == 0 && !room) _glow?.Hang(model, batch, poses, look);
                 if (solid != null && collision == null && i == 0)
                 {
                     if (missing.Count > 0 || _damage?.HasModel(model) == true) collision = batch.PropShape(model);
@@ -499,6 +507,7 @@ public partial class CityWorld : Node3D
         }
         yield return 0.98f;
         BuildLife(assets, world, streets, lamps);
+        if (_glow != null) HangLights(lamps);
         BuildStory(assets);
         yield return 0.99f;
         assets.Materials.FinishCity(_street, _upper);

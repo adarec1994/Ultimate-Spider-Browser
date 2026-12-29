@@ -13,12 +13,15 @@ internal sealed class GraphicsOptions
     private const string Compatibility = "gl_compatibility", ForwardPlus = "forward_plus";
 
     private static readonly int[] Limits = [0, 30, 60, 120, 144, 240], Scales = [50, 75, 100, 125, 150, 200], Atlases = [0, 2048, 4096, 8192, 16384], Days = [0, 12, 24, 48, 96];
-    private const string Preset = "preset", Skies = "weather";
+    private const string Preset = "preset", Skies = "weather", Hour = "time_of_day", Soaked = "realistic_rain", Glowing = "realistic_lights";
     private const int Vanilla = 0, Modern = 1, Custom = 2;
     private static readonly Dictionary<string, (string[] Names, int Usual)> Settings = new()
     {
         [Preset] = (["VANILLA", "MODERN", "CUSTOM"], Vanilla),
         [Skies] = (["OFF", "RANDOM", "RAIN", "STORM", "FOG", "SNOW"], 0),
+        [Soaked] = (["OFF", "ON"], 0),
+        [Glowing] = (["OFF", "ON"], 0),
+        [Hour] = (["AUTOMATIC", "DAY", "SUNSET", "NIGHT", "OVERCAST"], 0),
         ["renderer"] = (OS.HasFeature("windows") ? ["COMPATIBILITY", "FORWARD+ DX12", "FORWARD+ VULKAN"] : ["COMPATIBILITY", "FORWARD+"], 0),
         ["render_distance"] = (["1X (ORIGINAL)", "2X", "4X", "8X"], -1),
         ["model_culling"] = (["OFF", "ON"], 1),
@@ -47,7 +50,8 @@ internal sealed class GraphicsOptions
         ["render_distance"] = (0, 2), ["model_culling"] = (1, 1), ["occlusion_culling"] = (1, 1), ["distance_fading"] = (1, 1),
         ["animation_culling"] = (1, 1), ["render_scale"] = (2, 2), ["anti_aliasing"] = (0, 2), ["msaa"] = (0, 2),
         ["ambient_occlusion"] = (0, 2), ["reflections"] = (0, 1), ["pbr"] = (0, 1), ["dynamic_sky"] = (0, 1), ["day_length"] = (2, 2),
-        ["city_light"] = (0, 1), ["shadows"] = (2, 3), ["bloom"] = (0, 1), ["texture_filter"] = (0, 4)
+        ["city_light"] = (0, 1), ["shadows"] = (2, 3), ["bloom"] = (0, 1), ["texture_filter"] = (0, 4),
+        [Skies] = (0, 0), [Soaked] = (0, 1), [Glowing] = (0, 1), [Hour] = (0, 0)
     };
 
     private readonly Dictionary<string, int> _chosen = [], _own = [];
@@ -79,7 +83,7 @@ internal sealed class GraphicsOptions
                     "renderer" => RunningRenderer,
                     "render_scale" => Array.IndexOf(Scales, 100),
                     "hdr" => HdrThere ? 1 : 0,
-                    Skies => _chosen[Skies],
+                    Skies or Hour => _chosen[key],
                     "vsync" or "frame_limit" => 0,
                     _ => names.Length - 1
                 };
@@ -128,7 +132,7 @@ internal sealed class GraphicsOptions
 
     internal bool Open(string key) => key switch
     {
-        "anti_aliasing" => Advanced, "hdr" => HdrThere, "day_length" => _chosen["dynamic_sky"] == 1, "city_light" => _chosen["dynamic_sky"] == 0, _ => true
+        "anti_aliasing" => Advanced, "hdr" => HdrThere, "day_length" => _chosen["dynamic_sky"] == 1 && _chosen[Hour] == 0, "city_light" => _chosen["dynamic_sky"] == 0, _ => true
     };
 
     internal string Hint(string key, bool playing) => key switch
@@ -146,6 +150,9 @@ internal sealed class GraphicsOptions
         {
             0 => "THE WEATHER OF THE ORIGINAL GAME", 1 => "RAIN, STORM, FOG AND SNOW COME AND GO", _ => "ALWAYS THIS WEATHER"
         },
+        Soaked => _chosen[Soaked] == 0 ? "RAIN WITH THE GAME'S OWN PUDDLES" : "WET STREETS THAT REFLECT THE CITY",
+        Glowing => _chosen[Glowing] == 0 ? "THE NIGHT LIGHTS OF THE ORIGINAL GAME" : "LAMPS, WINDOWS, SIGNS AND CARS REALLY GLOW AT NIGHT",
+        Hour => _chosen[Hour] == 0 ? "THE GAME CHOOSES THE TIME OF DAY" : "IT STAYS THIS TIME, EXCEPT IN STORY MISSIONS",
         "render_distance" when ScaleWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "model_culling" when CullingWaits => "CHANGES WHEN A GAME IS LOADED OR STARTED",
         "model_culling" => "SMALL THINGS ARE DRAWN AS FAR AS THE ORIGINAL SAYS",
@@ -156,6 +163,7 @@ internal sealed class GraphicsOptions
         "dynamic_sky" => "MOVING CLOUDS, SUN AND SHADOWS",
         "city_light" when !Open(key) => "THE DYNAMIC SKY BRINGS ITS OWN SUN",
         "city_light" => "THE ORIGINAL'S OWN LIGHT, OR A REAL SUN",
+        "day_length" when _chosen[Hour] != 0 => "THE TIME OF DAY IS FIXED",
         "day_length" when !Open(key) => "NEEDS DYNAMIC SKY & SHADOWS",
         "day_length" => "MISSIONS KEEP THEIR OWN TIME AND WEATHER",
         "reflections" => "SCREEN SPACE REFLECTIONS ON THE WATER",
@@ -258,6 +266,9 @@ internal sealed class GraphicsOptions
         _city.ScreenReflections = _chosen["reflections"] == 1;
         _city.DynamicSky = _chosen["dynamic_sky"] == 1;
         _city.WeatherChoice = _chosen[Skies];
+        _city.RealisticRain = _chosen[Soaked] == 1;
+        _city.RealisticLights = _chosen[Glowing] == 1;
+        _city.ChosenHour = _chosen[Hour] == 0 ? null : (CityWorld.SkyType)(_chosen[Hour] - 1);
         _city.PaintedCity = _chosen["city_light"] == 0;
         _city.DayLength = Days[_chosen["day_length"]];
         Surround(_city, shade > 0, _chosen["bloom"] == 1, hdr);

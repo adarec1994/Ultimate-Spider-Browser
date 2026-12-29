@@ -22,6 +22,7 @@ internal sealed class SignalLamps
     public int Count => _poles.Count;
     public (Vector3 Position, int Axis) Overhead(int pole) =>
         (_poles[pole].Pose * GameSpace.ToGodot(Bulb), _poles[pole].Axis);
+    public Vector3 Facing(int pole) => -_poles[pole].Pose.Basis.Z.Normalized();
     public int Materials => _bulbs.Count;
 
     public SignalLamps(GameAssets assets, IEnumerable<byte[]> scenes)

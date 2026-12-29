@@ -23,6 +23,7 @@ internal sealed partial class ChatBox : CanvasLayer
     private int _shown = -1, _firstNew, _seen;
     private float _open, _since = float.PositiveInfinity, _away;
     private bool _writes, _hovers, _moves, _wrote, _playing;
+    private int _spells;
     private Vector2 _pressed, _mouse;
     private Vector2? _held, _spot;
 
@@ -122,6 +123,7 @@ internal sealed partial class ChatBox : CanvasLayer
         if (GetParent() is { } parent && GetIndex() != parent.GetChildCount() - 1) parent.MoveChild(this, -1);
         if (!fits) return;
         _line.PlaceholderText = _writes ? "" : alone ? "NOBODY ELSE IS HERE YET" : playing && Binds.Free(Key.Enter) ? $"PRESS ENTER OR {Binds.Name(Act.Chat)} TO CHAT" : $"PRESS {Binds.Name(Act.Chat)} TO CHAT";
+        if (_spells > 0 && CheatWord.Stale) Resume();
         Fill(delta);
         Place();
         Hover(delta);
@@ -239,7 +241,21 @@ internal sealed partial class ChatBox : CanvasLayer
                 else if (key.Keycode is not (Key.Tab or Key.Up or Key.Down) && !enter) return false;
                 return true;
             }
-            if (!key.Pressed || key.Echo || key.AltPressed || key.CtrlPressed || !(enter && Binds.Free(key.Keycode)) && Binds.Keys(key) is not InputEventKey { PhysicalKeycode: Key.T } || MayBegin?.Invoke(enter) != true) return false;
+            if (!key.Pressed || key.Echo) return false;
+            bool spelled = CheatWord.Hear(key), asks = Binds.Keys(key) is InputEventKey { PhysicalKeycode: Key.T };
+            if (spelled && CheatWord.Done)
+            {
+                _spells = 0;
+                return asks;
+            }
+            if (_spells > 0) return !spelled && Resume() && (asks || enter);
+            if (key.AltPressed || key.CtrlPressed || !(enter && Binds.Free(key.Keycode)) && !asks) return false;
+            if (asks && spelled && CheatWord.Far > 1)
+            {
+                _spells = CheatWord.Far;
+                return true;
+            }
+            if (MayBegin?.Invoke(enter) != true) return false;
             _panel.Visible = true;
             _line.GrabFocus();
             return true;
@@ -261,6 +277,18 @@ internal sealed partial class ChatBox : CanvasLayer
         if (button.DoubleClick && !onLine) Keep(null);
         else (_pressed, _held, _moves, _wrote) = (_mouse, _mouse - _whole.Position, false, _writes);
         if (onLine && !_writes && MayBegin?.Invoke(false) == true) _line.GrabFocus();
+        return true;
+    }
+
+    private bool Resume()
+    {
+        string rest = CheatWord.Since(_spells);
+        _spells = 0;
+        if (_writes || MayBegin?.Invoke(false) != true) return false;
+        _panel.Visible = true;
+        _line.GrabFocus();
+        _line.Text += rest;
+        _line.CaretColumn = _line.Text.Length;
         return true;
     }
 
@@ -292,7 +320,7 @@ internal sealed partial class ChatBox : CanvasLayer
     private void Close()
     {
         End(false);
-        (_held, _moves, _open, _hovers) = (null, false, 0f, false);
+        (_held, _moves, _open, _hovers, _spells) = (null, false, 0f, false, 0);
     }
 
     public override void _ExitTree() => Close();

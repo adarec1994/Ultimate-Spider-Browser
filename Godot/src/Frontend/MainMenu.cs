@@ -637,6 +637,34 @@ public partial class MainMenu : Control
         if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Hud?.Growing != true && _city?.Story?.MayPause != false) PauseCity();
     }
 
+    private float _wheel;
+
+    private int Notches(InputEventMouseButton wheel)
+    {
+        if (!wheel.Pressed) return 0;
+        float by = (wheel.Factor > 0f ? wheel.Factor : 1f) * (wheel.ButtonIndex == MouseButton.WheelUp ? -1f : 1f);
+        _wheel = MathF.Sign(by) == MathF.Sign(_wheel) || _wheel == 0f ? _wheel + by : by;
+        int whole = (int)(_wheel + 0.001f * MathF.Sign(_wheel));
+        _wheel -= whole;
+        return whole;
+    }
+
+    private void Turns(InputEventMouseButton wheel, Vector2 point)
+    {
+        if (wheel.ButtonIndex is MouseButton.WheelLeft or MouseButton.WheelRight || Notches(wheel) is not (not 0 and var by)) return;
+        if (_ask == Ask.None && _screen == Screen.Options && Options.Wheel(by))
+        {
+            if (HitTest(point) is >= 0 and var under) Select(under);
+            else
+            {
+                int least = Options.First, most = Options.Last;
+                if (_selection < least || _selection > most) Select(Math.Clamp(_selection, least, most));
+            }
+            return;
+        }
+        Move(Math.Sign(by));
+    }
+
     private void Read(InputEvent e)
     {
         if (ChatBox.Writes) return;
@@ -682,6 +710,10 @@ public partial class MainMenu : Control
             else if (e.IsActionPressed("ui_left") || Shoulder(e) < 0) _city?.Tokens?.Browse(-1);
             else if (e.IsActionPressed("ui_right") || Shoulder(e) > 0) _city?.Tokens?.Browse(1);
             else if (e.IsActionPressed("ui_up") || e.IsActionPressed("ui_down")) _city?.Tokens?.SwitchPage();
+            else if (e is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+            {
+                if (Notches(wheel) is not 0 and var by) _city?.Tokens?.Browse(by);
+            }
             else if (e.IsActionPressed("ui_accept") && _city?.Tokens?.Track() == true) PlayCity(false);
             else return;
         }
@@ -692,6 +724,12 @@ public partial class MainMenu : Control
             Vector2 point = ((InputEventMouse)e).Position;
             int hit = HitTest(point);
             bool click = e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left };
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight } wheel)
+            {
+                Turns(wheel, point);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_ask != Ask.None)
             {
                 if (hit >= 0 && !Telling && _askSecond != (hit == 1)) Move(1);
@@ -699,11 +737,15 @@ public partial class MainMenu : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (_screen == Screen.Options && (click || e is InputEventMouseMotion { ButtonMask: var held } && (held & MouseButtonMask.Left) != 0) && Options.Drag(point) is { } dragged)
+            {
+                Select(dragged);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_screen == Screen.Characters && SuitHit(point) is >= 0 and var suit) TryOutfit(suit);
             if (_screen == Screen.Characters && click && FurtherHit(point) is >= 0 and var further) (hit, click) = (further, false);
             if (hit >= 0 && (click || _screen != Screen.Gallery)) Select(hit);
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Move(-1);
-            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Move(1);
             if (click && (_choices.Length == 0 || hit == _selection))
             {
                 if (_screen == Screen.Options && (Binding(OptionKey, out _, out _) ? Options.Rows[hit].Arrow(point) : Options.Rows[hit].Side(point)) is not 0 and var side) Adjust(side);

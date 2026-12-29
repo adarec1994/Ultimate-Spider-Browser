@@ -91,6 +91,7 @@ internal sealed partial class PropDamage
             (Told, Rammed) = (null, null);
             _prop.Health = Most;
             _owner._fallen.Remove(_prop.Pose.Origin);
+            ++_owner.Losses;
         }
     }
 
@@ -144,6 +145,7 @@ internal sealed partial class PropDamage
     public void BeginAttack() => _hit.Clear();
 
     private readonly List<Vector3> _fallen = [];
+    internal int Losses { get; private set; }
     public bool Fallen(Vector3 foot) => _fallen.Exists(p => p.DistanceSquaredTo(foot) < 1f);
 
     public PropDamage(Node3D root, GameAssets assets,
@@ -450,6 +452,7 @@ internal sealed partial class PropDamage
                 SpawnRemains(prop, ward.Node.GlobalTransform);
                 Show(ward.Node, false);
                 _fallen.Add(prop.Pose.Origin);
+                ++Losses;
             }
             BreakSound(prop, point);
             return;
@@ -465,6 +468,7 @@ internal sealed partial class PropDamage
         prop.Views.Clear();
         prop.Bodies.Clear();
         _fallen.Add(prop.Pose.Origin);
+        ++Losses;
         var pose = _root.GlobalTransform * prop.Pose;
         SpawnRemains(prop, pose);
         if (prop.Name.Contains("HYDRANT", StringComparison.OrdinalIgnoreCase) && prop.Mesh != null)

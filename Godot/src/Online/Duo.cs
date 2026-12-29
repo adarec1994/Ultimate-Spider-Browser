@@ -26,6 +26,7 @@ internal sealed class Duo : IDisposable
         public double Arrived = double.NegativeInfinity, Behind;
         public Pose? Latest;
         public bool Invited;
+        public int? Cats;
         public bool Here => Latest is { Here: true };
 
         public void Take(Pose pose)
@@ -366,6 +367,12 @@ internal sealed class Duo : IDisposable
         var last = poses[^1];
         if (!city.Host(peer.Number, peer.Name, last.Role, last.Suit) || !inside || city.AllyOf(peer.Number) is not { } ally) return;
         if (Visiting && peer.Number == 0) Follow(city, last);
+        if (Hosting)
+        {
+            int cats = last.Sky >> 2 & 3;
+            if (peer.Cats is { } before) city.CallCats(before ^ cats);
+            peer.Cats = cats;
+        }
         double at = Now - peer.Behind - Late;
         int next = poses.FindIndex(p => p.Sent >= at);
         var (from, to) = next switch { -1 => (last, last), 0 => (poses[0], poses[0]), _ => (poses[next - 1], poses[next]) };

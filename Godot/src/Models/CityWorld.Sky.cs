@@ -24,7 +24,24 @@ public partial class CityWorld
     internal bool DynamicSky { get; set; }
     internal float DayLength { get; set; }
 
-    private bool Flows => DynamicSky && DayLength > 0f && !Engine.IsEditorHint();
+    internal SkyType? ChosenHour { get; set; }
+    private bool _holding;
+    private SkyType? HeldHour => _catSkyCalled && !Visiting ? SkyType.Night : ChosenHour;
+    private bool Holds => HeldHour != null && !Visiting && Story is not { MustAbort: true };
+
+    private void HoldHour()
+    {
+        bool holds = Holds;
+        if (holds)
+        {
+            if (!_holding && (_told == null || DynamicSky && DayLength > 0f)) _told = Sky;
+            Sky = HeldHour!.Value;
+        }
+        else if (_holding && _told is { } own) Sky = own;
+        _holding = holds;
+    }
+
+    private bool Flows => HeldHour == null && DynamicSky && DayLength > 0f && !Engine.IsEditorHint();
     private bool Engaged => Story is { } story && (story.Missions.Active || story.Missions.Loading || !story.MayLookDown);
 
     private static float HourOf(SkyType sky) => sky switch { SkyType.Sunset => 18.3f, SkyType.Night => 22.5f, SkyType.Rainy => 12f, _ => 11f };
@@ -33,7 +50,7 @@ public partial class CityWorld
     internal void SetTimeOfDay(SkyType sky, bool openCity = false)
     {
         _told = sky;
-        if (Flows && openCity) return;
+        if (Flows && openCity || Holds) return;
         (_asked, _askedFor, _byHand) = (sky, 0, false);
         Sky = sky;
         Rain = RainMode.FollowSky;
@@ -105,7 +122,7 @@ public partial class CityWorld
         float hour = _hour;
         if (!Flows || _asked != null)
             hour = (Flows ? _hour : HourOf(Sky)) + (Sky switch { SkyType.Sunset => 0.3f, SkyType.Rainy => 0f, _ => 1.4f }) * (float)Math.Sin(_swing * Math.Tau / Swing);
-        bool cut = Story is { MayLookDown: false }, fresh = _movingSky == null;
+        bool cut = _catJump > 0f || Story is { MayLookDown: false }, fresh = _movingSky == null;
         if (_movingSky == null)
         {
             _movingSky = new StylizedSky(_domes[0].GetParent<Node3D>(), hour, Sky == SkyType.Rainy);

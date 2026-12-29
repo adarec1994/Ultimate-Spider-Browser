@@ -6,7 +6,7 @@ namespace SpiderBrowser.Models;
 
 internal static class Air
 {
-    private static readonly StringName Mist = "usm_mist", Gloom = "usm_gloom", Snow = "usm_snow", Wet = "usm_wet";
+    private static readonly StringName Mist = "usm_mist", Gloom = "usm_gloom", Snow = "usm_snow", Wet = "usm_wet", Glow = "usm_glow";
     private static (Vector4 Mist, Vector3 Gloom, Vector4 Snow, float Wet) _shown = (Vector4.Zero, Vector3.One, Vector4.Zero, 0f);
 
     internal static float Shade { get; private set; } = 1f;
@@ -29,7 +29,7 @@ internal static class Air
             return mix(mix(drift_hash(i), drift_hash(i + vec2(1.0, 0.0)), f.x), mix(drift_hash(i + vec2(0.0, 1.0)), drift_hash(i + vec2(1.0)), f.x), f.y);
         }
         vec3 weathered(vec3 color, vec3 at, float level, float most) {
-            if (usm_wet > 0.0) color *= 1.0 - 0.24 * usm_wet * smoothstep(0.6, 0.9, level) * most;
+            if (usm_wet != 0.0) color *= 1.0 - abs(usm_wet) * smoothstep(0.6, 0.9, level) * most * mix(0.20, usm_wet > 0.0 ? 0.40 : 0.20, smoothstep(0.40, 0.56, drift(at.xz * 0.33) * 0.62 + drift(at.xz * 1.25 + 9.0) * 0.38));
             if (usm_snow.a <= 0.0 || level < 0.35) return color;
             float lies = drift(at.xz * 0.42) * 0.62 + drift(at.xz * 1.7 + at.y) * 0.38;
             float amount = usm_snow.a * most * smoothstep(0.35, 0.8, level);
@@ -49,6 +49,7 @@ internal static class Air
         Add(Gloom, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.One);
         Add(Snow, RenderingServer.GlobalShaderParameterType.Vec4, Vector4.Zero);
         Add(Wet, RenderingServer.GlobalShaderParameterType.Float, 0f);
+        Add(Glow, RenderingServer.GlobalShaderParameterType.Float, 0f);
     }
 
     internal static void Show(Vector4 mist, Vector3 gloom, Vector4 snow, float wet, float flash)

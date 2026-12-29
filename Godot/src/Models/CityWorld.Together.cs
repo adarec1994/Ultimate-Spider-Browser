@@ -53,7 +53,7 @@ public partial class CityWorld
         if (!Loaded || !_playing || _hero is not { Visible: true, Rig: not null } hero) return pose;
         var rig = hero.Rig;
         var stance = hero.Visual.GlobalTransform;
-        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining || Tale is { Raining: true }, (byte)((int)Sky | (Story is { MustAbort: true } || WeatherChoice <= 0 ? 0 : (int)_weather.Now) << 4));
+        (pose.Here, pose.Rains, pose.Sky) = (true, IsRaining || Tale is { Raining: true }, (byte)((int)Sky | CatsTold << 2 | (Story is { MustAbort: true } || WeatherAsked <= 0 ? 0 : (int)_weather.Now) << 4));
         (pose.Role, pose.Suit) = ((byte)Math.Max(0, Array.IndexOf(HeroRole.All, Role)), GameAssets.Hash(Worn(Role).Pack));
         (pose.Place, pose.Turn) = (stance.Origin, stance.Basis.GetRotationQuaternion());
         (pose.Posture, pose.Points, pose.Most, pose.Unhurt) = (hero.Does(), hero.HitPoints, hero.MostHitPoints, hero.Unhurt);
@@ -140,9 +140,11 @@ public partial class CityWorld
     internal void MatchSky(byte sky, bool rains)
     {
         var weather = (Weather)(sky >> 4);
-        sky &= 15;
+        int cats = sky >> 2 & 3;
+        sky &= 3;
         if (!Enum.IsDefined((SkyType)sky) || !Enum.IsDefined(weather)) return;
         _toldWeather = weather;
+        if (Visiting) (_catCalled, _catSkyCalled) = ((cats & 1) != 0, (cats & 2) != 0);
         if ((SkyType)sky != Sky) SetTimeOfDay((SkyType)sky);
         if (rains != IsRaining) Rain = rains ? RainMode.On : RainMode.Off;
     }

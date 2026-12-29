@@ -55,6 +55,8 @@ internal sealed class StylizedSky
 
     internal float Veiled { get; set; }
     internal Vector3 ToLight { get; private set; }
+    internal Vector3 Sun { get; private set; } = Vector3.Up;
+    internal float SunShine { get; private set; }
     internal float ShadowOpacity { get; private set; }
     internal Vector3 Horizon => Of(_look.Horizon);
     internal Vector3 Water => Of(_look.Horizon.Lerp(_look.Middle, 0.55f));
@@ -135,6 +137,7 @@ internal sealed class StylizedSky
             shine = _change < 0.5f ? _fromShine * (1f - 2f * _change) : shine * (2f * _change - 1f);
         }
         ShadowOpacity = _look.ShadowOpacity * shine * (1f - 0.75f * Veiled);
+        (Sun, SunShine) = (body, moon ? 0f : shine * (1f - _look.Overcast));
         Paint(body, moon, shine);
     }
 

@@ -56,6 +56,7 @@ public partial class CityWorld
     {
         if (_shown.GetValueOrDefault(district) == variant || !_homes.Keys.Any(l => l.Variant == variant && l.District.Equals(district, StringComparison.OrdinalIgnoreCase))) return;
         _shown[district] = variant;
+        ++_turnovers;
         if (!Visiting) Out?.Add(Online.News.Look, to =>
         {
             to.Write(district);

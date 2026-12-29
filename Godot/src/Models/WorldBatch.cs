@@ -185,6 +185,12 @@ internal sealed class WorldBatch(int detail)
             yield return (_materials.Resolve(source), surface);
     }
 
+    internal IEnumerable<Surface> Shining()
+    {
+        foreach (var ((source, _, _), surface) in _surfaces)
+            if ((source.Room & CityGlow.Cone) != 0 && !source.Name.Contains("_grnd") && !source.Name.Contains("_zbias")) yield return surface;
+    }
+
     internal float From { get; set; }
     internal void Keep(byte[]? faces) => (_kept, _face) = (faces, 0);
     private byte[]? _kept;

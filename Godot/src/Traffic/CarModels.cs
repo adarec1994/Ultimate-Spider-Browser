@@ -42,6 +42,7 @@ internal sealed class CarModel
     public float WheelBase { get; }
     public float WheelRadius { get; }
     public Aabb Bounds { get; }
+    public (Vector3 Front, Vector3 Back, float Side) Lights { get; }
     public Transform3D[] Seats { get; }
     public Transform3D[] Doors { get; }
     public Transform3D[] Nooks { get; } = [];
@@ -140,6 +141,8 @@ internal sealed class CarModel
         WheelRadius = Wheels[0].Mesh.GetAabb().Size.Y * 0.5f;
         Lamps = Merge(_parts.Values.Where(p => p.Name is "BODY" or "TAXI_LIGHTCONES"), Colors.White, true);
         Bounds = Body(default).GetAabb();
+        float height = Bounds.Position.Y + Bounds.Size.Y * 0.40f;
+        Lights = (new(0f, height, Bounds.Position.Z), new(0f, height, Bounds.End.Z), Bounds.Size.X * 0.36f);
     }
 
     private static ArrayMesh Wheel(Part part)

@@ -11,6 +11,7 @@ uniform vec2 min_size;
 uniform vec2 max_size;
 uniform float amount = 1.0;
 uniform vec2 wind;
+uniform float reach = 20.0;
 uniform vec3 light = vec3(1.0);
 varying float strength;
 varying flat float which;
@@ -53,7 +54,7 @@ void vertex() {
         float grown = smoothstep(0.0, 0.5, amount - 0.5 * noise1(seed + 12.7));
         float turn = phase * TAU, wide = mix(0.9, 2.3, size) * mix(0.6, 1.0, grown);
         vec2 flat_at = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * VERTEX.xy * wide;
-        extent = vec3(flat_at.x, 0.028, flat_at.y);
+        extent = vec3(flat_at.x, 0.022 + 0.0016 * distance(eye, base), flat_at.y);
         which = floor(noise1(seed + 9.9) * 3.999);
         strength = grown * 0.55;
     } else {
@@ -69,7 +70,7 @@ void vertex() {
         extent.y = max(center.y + extent.y, base.y) - center.y;
     }
     float d = distance(eye, center);
-    strength *= (kind == 3 ? 1.0 : smoothstep(1.3, 3.0, d)) * (1.0 - smoothstep(kind == 3 ? 15.0 : 13.0, 20.0, d));
+    strength *= (kind == 3 ? 1.0 : smoothstep(1.3, 3.0, d)) * (kind == 3 ? 1.0 - smoothstep(reach * 0.75, reach, d) : 1.0 - smoothstep(13.0, 20.0, d));
     POSITION = strength <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * (VIEW_MATRIX * vec4(center + extent, 1.0));
 }
 

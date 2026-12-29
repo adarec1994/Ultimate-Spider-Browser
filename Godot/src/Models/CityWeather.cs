@@ -97,6 +97,8 @@ internal sealed class CityWeather
         _drawn = Veil > 0f || Cover > 0f || Wet > 0f;
     }
 
+    internal void Be(Weather now) => Now = now;
+
     internal void Settle(CityWorld.SkyType sky)
     {
         for (int i = 1; i < Kinds; ++i) _share[i] = i == (int)Now ? 1f : 0f;

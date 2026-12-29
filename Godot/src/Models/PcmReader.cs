@@ -452,7 +452,7 @@ internal sealed partial class PcmReader
             };
             if (Indoors || kind == 1) kind += 8;
             if (Rides || model.StartsWith("VCL_", StringComparison.OrdinalIgnoreCase)) kind += 16;
-            kind += edges + (shiny ? 128 : 0);
+            kind += edges + (shiny ? 128 : 0) + CityGlow.Marks(model, name, pass.Blend);
         }
         Vector3[]? tints = null;
         bool far = shader == "uslod" && size >= 92;

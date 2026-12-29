@@ -21,6 +21,11 @@ internal sealed partial class CarView : AnimatableBody3D
     private readonly CollisionShape3D _shape = new();
     private readonly Node3D _chassis = new() { Name = "Chassis" };
     private readonly LampHolder[] _shine;
+    internal static readonly List<CarView> Driving = [];
+    internal bool Shines => Visible && _lamps.Visible;
+    internal (Vector3 Front, Vector3 Back, float Side) Lights => _model.Lights;
+    public override void _EnterTree() => Driving.Add(this);
+    public override void _ExitTree() => Driving.Remove(this);
     private GameEffect? _fire;
     private readonly List<GameEffect> _beacons = [];
     private CarStyle _style;
