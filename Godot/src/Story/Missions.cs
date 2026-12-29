@@ -247,7 +247,7 @@ internal sealed class Missions
         var best = _candidates;
         best.Clear();
         int rank = int.MaxValue;
-        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role.Massive || role == Player.HeroRole.Wolverine || role == Player.HeroRole.Beetle);
+        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role.Massive || role == Player.HeroRole.Wolverine || role == Player.HeroRole.Beetle || role == Player.HeroRole.Electro || role == Player.HeroRole.Boomerang);
         if (_main != null) Collect(_main, best, grounded, ref rank);
         if (_turn >= _near.Count) Survey();
         if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, grounded, ref rank);

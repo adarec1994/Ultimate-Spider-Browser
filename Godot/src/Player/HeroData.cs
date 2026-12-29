@@ -21,6 +21,8 @@ internal static class HeroData
         if (role == HeroRole.Goblin) return GoblinData.Create(assets);
         if (role == HeroRole.Wolverine) return WolverineData.Create(assets);
         if (role == HeroRole.Beetle) return BeetleData.Create(assets);
+        if (role == HeroRole.Electro) return ElectroData.Create(assets);
+        if (role == HeroRole.Boomerang) return BoomerangData.Create(assets);
         bool agent = role == HeroRole.Agent, venom = role.Symbiote || agent;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";
@@ -66,6 +68,11 @@ internal static class HeroData
             var flags = new Dictionary<string, uint>();
             var kinds = new Dictionary<string, uint>();
             var states = ReadStates(data, assets.Mount.HashNames, clips, ReadAttacks(tuning), attacks, transitions, idleWeights, flags, kinds);
+            if (role == HeroRole.Venom)
+            {
+                states["FallZipJump"] = states["ZipJumpPull"];
+                transitions["FallZipJump"] = transitions["ZipJumpPull"];
+            }
             if (!venom)
                 foreach (string clip in SpiderMan.CarCombatClips)
                     if (library.HasAnimation(clip)) states[clip] = clip;

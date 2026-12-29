@@ -671,7 +671,7 @@ public partial class SpiderMan : CharacterBody3D
         else
         {
             Velocity = zip.Crawling ? Vector3.Zero : zip.FlightVelocity;
-            if (zip.Grounded && Action != "IdleZipLineToFly") PlayOnce("IdleZipLineToFly");
+            if (zip.Pull && Action != "IdleZipLineToFly") PlayOnce("IdleZipLineToFly");
         }
     }
 
@@ -827,7 +827,7 @@ public partial class SpiderMan : CharacterBody3D
         }
         if (MathF.Abs(Facing.Y) > 0.01f) Facing = Vector3.Forward.Rotated(Up, Yaw);
         if (!floor && ActionTime > 0f && (Action.StartsWith("StdJumpLand") || Action == "DiveToRoll")) ActionTime = 0f;
-        if (ActionTime <= 0.000001f && Action == "ZipJumpPull" && Line == WebLine.Zip) PlayOnce("IdleZipLineToFly");
+        if (ActionTime <= 0.000001f && Line == WebLine.Zip && WebZip.Pull && Action == WebZip.State) PlayOnce("IdleZipLineToFly");
         if (ActionTime > 0.000001f) state = Action;
         else if (_hang != "") state = _hang;
         else if (Line == WebLine.Swing && Swing.Reeling) state = "SwingReelUp";
@@ -836,7 +836,7 @@ public partial class SpiderMan : CharacterBody3D
             state = "Swing_Cycle_A";
             blend = SwingMotion.Pose(SwingMotion.Sample(SwingMotion.Angle(), dt, Motion.Selected != state));
         }
-        else if (Line == WebLine.Zip) state = WebZip.Grounded ? "IdleZipLineToFly" : "JumpToFly";
+        else if (Line == WebLine.Zip) state = WebZip.FlightState;
         else if (!floor) state = FallPose();
         else if (horizontal.Length() > 0.45f && move.Length() >= RestStick) state = walk ? "Walk" : "RUN";
         else state = IdlePose(dt);

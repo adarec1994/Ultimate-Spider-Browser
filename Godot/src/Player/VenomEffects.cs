@@ -287,7 +287,7 @@ public partial class VenomEffects : Node3D, IHeroWeb
         }
         if (!_line) return;
         bool attached = body.WebZip.StrandActive;
-        if (attached && !_attached && body.WebZip.State == "FallZipJump") body.Sounds?.Play("zip", 1f);
+        if (attached && !_attached && !body.WebZip.Pull && !body.WebZip.Crawling) body.Sounds?.Play("zip", 1f);
         _attached = attached;
         Extension = !_single ? Mathf.MoveToward(Extension, attached ? 1f : 0f, 15f * dt) : attached && !body.WebZip.Crawling ? body.WebZip.Cast : 0f;
         var tip = _rig.ToLocal(body.Anchor);

@@ -11,6 +11,7 @@ public partial class WebControls : RefCounted
     public int Reel { get; private set; }
     public bool LatchPress { get; set; }
     public bool Pending { get; set; }
+    internal bool WaitingForSwing => _rightPull >= 0f;
     public bool Zip { get; set; }
     public bool ThrowWeb { get; set; }
     private const float Patience = 0.1f;

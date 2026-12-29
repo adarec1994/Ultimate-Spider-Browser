@@ -152,6 +152,9 @@ public partial class WebZip : RefCounted
         return first.Slerp(last, Travel / Duration).Orthonormalized();
     }
 
+    internal bool Pull { get; private set; }
+    internal string FlightState => Grounded ? "IdleZipLineToFly" : Pull ? "JumpFly" : "JumpToFly";
+
     internal float Cast => Math.Clamp((Elapsed - _shotTime) / MathF.Max(ReleaseTime - _shotTime, 0.01f), 0f, 1f);
 
     internal bool StrandActive =>
@@ -172,6 +175,7 @@ public partial class WebZip : RefCounted
         Grounded = (body.IsOnFloor() || takeoff) && !Crawling;
         if (!(Crawling ? AlongWall(body, aim) : Search(body, aim, tuning.Get("web_zip_max_length", 40f)))) return false;
         State = Crawling ? "CrawlToZip" : Grounded ? "ZipJumpPull" : "FallZipJump";
+        Pull = Grounded || body.Transitions.TryGetValue(State, out var next) && Array.IndexOf(next, "IdleZipLineToFly") >= 0;
         float[] times = body.Motion.ActionTimes(State);
         _shotTime = times.Length > 0 ? times[0] : 0.1f;
         ReleaseTime = times.Length > 1 ? times[^1] : Crawling ? 0.6f : 0.4f;

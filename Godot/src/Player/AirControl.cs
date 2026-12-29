@@ -21,6 +21,7 @@ public partial class AirControl : RefCounted
     private Plane? _jumpWall;
     private bool _launched, _released, _falling;
 
+    internal Vector3? WallUp => _since < WallJumpTime ? _jumpWall?.Normal : null;
     internal bool OffWall => Type is >= JumpType.OffWall and <= JumpType.WallCrawl;
     private bool Super => Type is >= JumpType.SuperRun and <= JumpType.InstantSuperWall;
     internal bool Stops => Type is JumpType.Run or JumpType.Double or JumpType.DoubleIdle or JumpType.OffPole || OffWall && Type != JumpType.WallRelease;

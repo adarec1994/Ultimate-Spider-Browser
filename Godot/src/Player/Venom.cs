@@ -8,6 +8,7 @@ public partial class Venom : SpiderMan
 {
     private bool _preparing, _superFlight, _fromWall;
     private Vector3 _launchDirection, _launchWall;
+    private (Vector3 Wall, Vector3 Direction)? _wallPress;
     private JumpType _launchType;
     private float _jumpTimer, _windup;
 
@@ -24,6 +25,7 @@ public partial class Venom : SpiderMan
     public override void ClearInput()
     {
         base.ClearInput();
+        _wallPress = null;
         if (!_preparing) return;
         _preparing = false;
         ActionTime = 0f;
@@ -89,27 +91,30 @@ public partial class Venom : SpiderMan
             JumpType.SuperWall => "jump_super_jump_wall",
             _ => "jump_instant_super_jump_wall"
         };
-        float height = Tuning.Get(type + "_height", 45f);
         bool wall = _fromWall && !WallCorner.Along(_launchWall, Up);
         bool crawling = wall && _launchType is JumpType.SuperWall or JumpType.InstantSuperWall;
-        float rise = wall ? Rise(height) : Rise(height, Tuning.Get("physics_gravity_normal", 3.75f));
         _preparing = false;
         _superFlight = true;
         Air.Begin(_launchType, crawling ? new Plane(_launchWall, GlobalPosition) : null, _windup);
         if (wall && _launchType == JumpType.SuperWallIdle)
         {
-            float clearance = Tuning.Get("jump_super_jump_wall_height", 2.8f);
-            Velocity = Up * rise + _launchWall.Slide(Up).Normalized() * (clearance * rise / (2f * height));
+            float outward = Tuning.Get(type + "_distance", 60f);
+            float upward = Tuning.Get(type + "_height", 20f) * (1f + MathF.Min(0f, Facing.Y));
+            Velocity = _launchWall.Slide(Up).Normalized() * outward + Up * upward;
         }
         else
         {
+            float height = Tuning.Get(type + "_height", 45f);
+            float rise = wall ? Rise(height) : Rise(height, Tuning.Get("physics_gravity_normal", 3.75f));
             float speed = Tuning.Get(type + "_distance", 120f) * rise / (4f * height);
             var along = crawling && _launchDirection.Y > 0f ? _launchDirection.Lerp(Up, _launchDirection.Y) : _launchDirection;
             Velocity = (_fromWall ? _launchWall : Up) * rise + along * speed;
         }
         Coyote = 0f;
         if (!_fromWall) return;
-        if (_launchWall.Slide(Up) is var off && off.LengthSquared() > 0.01f) Facing = off.Normalized();
+        if (crawling && Motion.Has("BigJumpFlyTransition"))
+            Facing = (new Quaternion(_launchWall, Up) * _launchDirection).Slide(Up).Normalized();
+        else if (_launchWall.Slide(Up) is var off && off.LengthSquared() > 0.01f) Facing = off.Normalized();
         else Facing = Facing.Slide(Up).Normalized();
         LeaveWall();
         WallCooldown = 0.38f;
@@ -118,9 +123,11 @@ public partial class Venom : SpiderMan
 
     protected override void WebInput(Vector3 direction, Vector3 forward, float dt)
     {
+        var jumpDirection = _wallPress is { } press && press.Wall.IsEqualApprox(Wall) ? press.Direction : direction;
+        _wallPress = Controls.WaitingForSwing && Wall != Vector3.Zero ? (Wall, jumpDirection) : null;
         if (Controls.Zip)
         {
-            Zip(direction);
+            Zip(Air.WallUp is { } normal ? new Quaternion(normal, Up) * direction : direction);
             if (Line == WebLine.Zip) _preparing = _superFlight = false;
         }
         if (_preparing)
@@ -138,7 +145,7 @@ public partial class Venom : SpiderMan
                 else Takeoff();
             }
         }
-        else if (Controls.Pending && !Controls.Zip) PrepareLeap(direction);
+        else if (Controls.Pending && !Controls.Zip) PrepareLeap(jumpDirection);
         Controls.Zip = Controls.ThrowWeb = Controls.Pending = false;
     }
 
@@ -198,6 +205,24 @@ public partial class Venom : SpiderMan
         Motion.Snap(Action);
     }
 
+    private bool WallFlight(float dt)
+    {
+        if (!_superFlight || IsOnFloor() || Air.Type is not (JumpType.SuperWall or JumpType.InstantSuperWall)
+            || WallCorner.Along(_launchWall, Up) || !Motion.Has("BigJumpFlyTransition")) return false;
+        if (Action == "InstantSuperWallJumpLaunch" && ActionTime <= 0.00001f && !Air.WallUp.HasValue)
+            PlayOnce("BigJumpFlyTransition");
+        var frame = Basis.LookingAt(_launchDirection, _launchWall);
+        if (Action == "BigJumpFlyTransition" && ActionTime > 0.00001f)
+        {
+            float weight = Mathf.SmoothStep(0f, 1f, 1f - ActionTime / Motion.Duration(Action));
+            frame = frame.Slerp(Basis.LookingAt(Facing, Up), weight);
+        }
+        else if (Action != "InstantSuperWallJumpLaunch") return false;
+        Visual.Transform = new Transform3D(frame, RootOffset);
+        Motion.Step(ActionTime > 0.00001f ? Action : "CrawlBigJumpFly", dt);
+        return true;
+    }
+
     protected override void Animate(float dt, Vector2 move, bool walk)
     {
         if (_preparing && Wall != Vector3.Zero)
@@ -207,6 +232,7 @@ public partial class Venom : SpiderMan
             return;
         }
         bool still = move.IsZeroApprox(), done = ActionTime <= 0.00001f;
+        if (WallFlight(dt)) return;
         if (_superFlight && Action == "SuperJumpLaunch" && done) PlayOnce("BigJumpToFly");
         if (IsOnFloor() && Line == WebLine.None && Wall == Vector3.Zero && !_preparing)
             switch (Action)
@@ -228,7 +254,7 @@ public partial class Venom : SpiderMan
 
     protected override string FallPose()
     {
-        if (_superFlight) return _fromWall && Velocity.Y > 0f ? "CrawlBigJumpFly" : "BigJumpFly";
+        if (_superFlight) return _fromWall && Velocity.Y > 0f && !Motion.Has("BigJumpFlyTransition") ? "CrawlBigJumpFly" : "BigJumpFly";
         return Velocity.Y > 0f ? "JumpToFly" : "JumpFly";
     }
 }

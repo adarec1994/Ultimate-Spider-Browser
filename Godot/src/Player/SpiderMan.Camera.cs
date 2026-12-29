@@ -53,7 +53,7 @@ public partial class SpiderMan
             if (Line == WebLine.Swing) return Gait.Swing;
             if (Line == WebLine.Zip) return Gait.Zip;
             if (Mounted || IsOnFloor() && !Leaping) return Gait.Foot;
-            if (Air.Type is JumpType.SuperWall or JumpType.InstantSuperWall) return Gait.Bound;
+            if (Air.WallUp.HasValue) return Gait.Bound;
             return Velocity.Y < -10f ? Gait.Falling : Gait.Jump;
         }
     }
@@ -115,10 +115,10 @@ public partial class SpiderMan
             _stick = Vector2.Zero;
             return _course = Vector3.Zero;
         }
-        var up = Wall != Vector3.Zero ? Wall : Up;
+        var up = Wall != Vector3.Zero ? Wall : Air.WallUp ?? Up;
         var ahead = Vector3.Forward.Rotated(Up, _yaw);
         var aside = ahead.Cross(Up);
-        if (Wall != Vector3.Zero)
+        if (up != Up)
         {
             if (MathF.Abs(up.Y) < 0.1f) (ahead, aside) = (Up.Slide(up).Normalized(), Up.Slide(up).Normalized().Cross(up));
             (ahead, aside) = (ahead.Slide(up), aside.Slide(up));

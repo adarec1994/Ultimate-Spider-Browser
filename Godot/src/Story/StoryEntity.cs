@@ -333,7 +333,7 @@ internal sealed class StoryHero(Func<SpiderMan?> hero) : StoryEntity
         switch (name.ToUpperInvariant())
         {
             case "HIT_POINTS": Player?.SetHitPoints(value); break;
-            case "MAX_HIT_POINTS" when Player is Wolverine or Beetle: break;
+            case "MAX_HIT_POINTS" when Player is Wolverine or Beetle or Electro or Boomerang: break;
             case "MAX_HIT_POINTS": Player?.Health.Widen(value); break;
             default: base.SetNumber(name, value); break;
         }

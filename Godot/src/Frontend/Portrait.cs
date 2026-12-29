@@ -21,6 +21,8 @@ internal sealed partial class Portrait : Node
         [HeroRole.Rhino] = new(RhinoData.Name, new("rhinoidl", 0f, -30f, new(0f, 0.15f), -0.1f, 9f, 18f, "bip01 head"), new("rhinodashpch", 0.48f, -60f, new(0f, -0.35f), 0.3f, 19f, 18.4f, "bip01 spine2")),
         [HeroRole.Wolverine] = new(WolverineData.Name, new(WolverineData.Idle, 0f, -30f, new(0f, -0.03f), -0.1f, 2f, 18f, "head"), new("w_tableslash", 0.33f, 70f, new(0f, -0.25f), 0.3f, 6f, 18.4f, "spine2")),
         [HeroRole.Goblin] = new(GoblinData.Name, new("gg_taunt_1", 0.2f, -30f, new(0f, 0.1f), -0.1f, 4.6f, 18f, "head"), new("gg_pch_rt", 0.5f, -60f, new(0f, -0.4f), 0.3f, 10f, 18.4f, "spine1")),
+        [HeroRole.Electro] = new(ElectroData.Name, new("elcst_flyidl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("elcst_flyrtbolt_fire", 0.27f, 50f, new(0f, -0.4f), 0.3f, 7f, 18.4f, "spine1")),
+        [HeroRole.Boomerang] = new(BoomerangData.Name, new(BoomerangData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("boom_boomthrow", 0.4f, 50f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Beetle] = new(BeetleData.Name, new("btl_idl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("btl_flycharge", 0.2f, 50f, new(0f, -0.58f), 0.3f, 7.5f, 18.4f, "spine1"))
     };
 
