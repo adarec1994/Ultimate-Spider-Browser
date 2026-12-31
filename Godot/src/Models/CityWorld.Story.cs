@@ -21,6 +21,7 @@ public partial class CityWorld
     public Vector3[] EchoedMarks => Echo?.Marks() ?? [];
     public SpiderMan? Hero => ActiveHero;
     internal Story.SavedGame? Resume { get; set; }
+    internal string Named { get; set; } = "";
 
     internal string HeroPack { get; private set; } = "ULTIMATE_SPIDERMAN";
     internal Texture2D? Picture(string name) => _cityAssets is { } assets && GameAssets.Hash(name) is var hash &&

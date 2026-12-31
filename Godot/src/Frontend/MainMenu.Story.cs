@@ -20,7 +20,7 @@ public partial class MainMenu
     private Ask _ask;
     private bool _askSecond;
     private bool _asked;
-    private string _told = "";
+    private string _told = "", _named = "";
     private (string Title, string Text)[] _messages = [];
     private SavedGame? _begin, _shelf;
     private SavedGame?[] _slots = [];
@@ -53,7 +53,7 @@ public partial class MainMenu
                 return [.. _messages.Select(m => m.Title), ResumeText];
             case Screen.Save: case Screen.Load:
                 ReadSlots();
-                string[] rows = [.. _slots.Select((g, i) => $"{i + 1}. {(g == null ? _panel.Text(55) : _panel.Local("DEFAULT_PLAYER", "SPIDEY"))}")];
+                string[] rows = [.. _slots.Select((g, i) => $"{i + 1}. {(g == null ? _panel.Text(55) : g.Name.Length > 0 ? g.Name : UsualName)}")];
                 return _inPause ? [.. rows, ResumeText] : rows;
             default:
                 return GalleryChoices(screen);
@@ -62,7 +62,7 @@ public partial class MainMenu
 
     private string[] StoryRows(Story.Story story)
     {
-        _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Leave, Row.Switch, Row.Online, Row.Resume];
+        _rows = [Row.Goals, Row.Save, Row.Load, Row.Options, Row.Messages, Row.Unlockables, Row.Credits, Row.Switch, Row.Online, Row.Leave, Row.Resume];
         if (story.Roams) _rows = [.. _rows.Where(r => r != Row.Load)];
         return Array.ConvertAll(_rows, r => r switch
         {
@@ -195,7 +195,7 @@ public partial class MainMenu
                 break;
             case Ask.Overwrite: Store(23); break;
             case Ask.LoadOver: Begin(_slots[_selection]); break;
-            case Ask.NewGame: Begin(null); break;
+            case Ask.NewGame: NameNew(); break;
             case Ask.FreeRoam: Roam(); break;
             case Ask.Join: _afterwards?.Invoke(); break;
         }
@@ -231,11 +231,12 @@ public partial class MainMenu
         else if ((_shelf ?? (Newest is >= 0 and var newest ? SavedGame.Load(newest) : null)) is { } saved) Begin(saved);
     }
 
-    private void Begin(SavedGame? saved)
+    private void Begin(SavedGame? saved, string name = "")
     {
-        (_freeRoam, _shelf) = (false, null);
+        (_freeRoam, _shelf, _named) = (false, null, name);
         if (_city is { Loaded: true, Story: not null } && !_graphics.DistanceWaits)
         {
+            _city.Named = _named;
             _city.Restart(saved);
             PlayCity(false);
             return;

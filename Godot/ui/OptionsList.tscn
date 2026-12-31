@@ -170,35 +170,15 @@ layout_mode = 2
 Option = "renderer"
 Caption = "RENDERER"
 
-[node name="RenderDistance" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "render_distance"
-Caption = "RENDER DISTANCE"
-
-[node name="ModelCulling" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "model_culling"
-Caption = "MODEL CULLING"
-
-[node name="OcclusionCulling" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "occlusion_culling"
-Caption = "OCCLUSION CULLING"
-
-[node name="DistanceFading" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "distance_fading"
-Caption = "DISTANCE FADING"
-
-[node name="AnimationCulling" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "animation_culling"
-Caption = "ANIMATION CULLING"
-
 [node name="RenderScale" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
 Option = "render_scale"
 Caption = "RENDER SCALE"
+
+[node name="RenderDistance" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "render_distance"
+Caption = "RENDER DISTANCE"
 
 [node name="AntiAliasing" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
@@ -210,6 +190,21 @@ layout_mode = 2
 Option = "msaa"
 Caption = "MSAA"
 
+[node name="TextureFilter" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "texture_filter"
+Caption = "TEXTURE FILTER"
+
+[node name="Pbr" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "pbr"
+Caption = "PBR TEXTURES"
+
+[node name="Shadows" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "shadows"
+Caption = "SHADOWS"
+
 [node name="AmbientOcclusion" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
 Option = "ambient_occlusion"
@@ -220,10 +215,20 @@ layout_mode = 2
 Option = "reflections"
 Caption = "SCREEN REFLECTIONS"
 
-[node name="Pbr" parent="Pages/Graphics" instance=ExtResource("3")]
+[node name="Bloom" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
-Option = "pbr"
-Caption = "PBR TEXTURES"
+Option = "bloom"
+Caption = "BLOOM"
+
+[node name="CityLight" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "city_light"
+Caption = "CITY LIGHT"
+
+[node name="RealisticLights" parent="Pages/Graphics" instance=ExtResource("3")]
+layout_mode = 2
+Option = "realistic_lights"
+Caption = "REALISTIC LIGHTS"
 
 [node name="DynamicSky" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
@@ -240,11 +245,6 @@ layout_mode = 2
 Option = "realistic_rain"
 Caption = "REALISTIC RAIN"
 
-[node name="RealisticLights" parent="Pages/Graphics" instance=ExtResource("3")]
-layout_mode = 2
-Option = "realistic_lights"
-Caption = "REALISTIC LIGHTS"
-
 [node name="TimeOfDay" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
 Option = "time_of_day"
@@ -255,25 +255,25 @@ layout_mode = 2
 Option = "day_length"
 Caption = "DAY / NIGHT CYCLE"
 
-[node name="CityLight" parent="Pages/Graphics" instance=ExtResource("3")]
+[node name="DistanceFading" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
-Option = "city_light"
-Caption = "CITY LIGHT"
+Option = "distance_fading"
+Caption = "DISTANCE FADING"
 
-[node name="Shadows" parent="Pages/Graphics" instance=ExtResource("3")]
+[node name="ModelCulling" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
-Option = "shadows"
-Caption = "SHADOWS"
+Option = "model_culling"
+Caption = "MODEL CULLING"
 
-[node name="Bloom" parent="Pages/Graphics" instance=ExtResource("3")]
+[node name="OcclusionCulling" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
-Option = "bloom"
-Caption = "BLOOM"
+Option = "occlusion_culling"
+Caption = "OCCLUSION CULLING"
 
-[node name="TextureFilter" parent="Pages/Graphics" instance=ExtResource("3")]
+[node name="AnimationCulling" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2
-Option = "texture_filter"
-Caption = "TEXTURE FILTER"
+Option = "animation_culling"
+Caption = "ANIMATION CULLING"
 
 [node name="Back" parent="Pages/Graphics" instance=ExtResource("3")]
 layout_mode = 2

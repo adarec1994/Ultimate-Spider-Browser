@@ -132,7 +132,7 @@ public partial class Story
 
     public SavedGame Keep()
     {
-        var game = new SavedGame { Played = Played, When = (long)Time.GetUnixTimeFromSystem(), Chapter = (int)Var("gv_num_current_story"), Finished = Var("gv_story_finished") != 0f };
+        var game = new SavedGame { Name = Profile, Played = Played, When = (long)Time.GetUnixTimeFromSystem(), Chapter = (int)Var("gv_num_current_story"), Finished = Var("gv_story_finished") != 0f };
         var offsets = _machine.Saved.Offsets.OrderBy(o => o.Value).ToArray();
         for (int i = 0; i < offsets.Length; ++i)
         {
@@ -151,7 +151,7 @@ public partial class Story
         if (_assets.TryGet("game://packs/pc/GAME.PCPACK", out var game)) First(game);
         _facts.Clear();
         (_venomStays, _picked, _stays) = (stays && _city.IsVenom, null, stays);
-        Played = 0.0;
+        (Played, Profile) = (0.0, saved?.Name ?? _city.Named);
         if (saved != null)
         {
             foreach (var (name, cells) in saved.Cells)
@@ -169,6 +169,7 @@ public partial class Story
     }
 
     public double Played { get; private set; }
+    public string Profile { get; private set; } = "";
 
     private void Stop()
     {
@@ -210,6 +211,7 @@ public sealed class SavedGame
     public Dictionary<string, int[]> Cells { get; } = [];
     public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, int>? Growth;
+    public string Name = "";
     public long When;
     public double Played;
     public int Chapter;
@@ -225,7 +227,7 @@ public sealed class SavedGame
         if (!Exists(slot) || file.Load(PathOf(slot)) != Error.Ok || !file.HasSection("variables")) return null;
         var game = new SavedGame
         {
-            When = file.GetValue("game", "when", 0).AsInt64(),
+            Name = file.GetValue("game", "name", "").AsString(), When = file.GetValue("game", "when", 0).AsInt64(),
             Played = file.GetValue("game", "played", 0.0).AsDouble(), Chapter = file.GetValue("game", "chapter", 0).AsInt32(), Finished = file.GetValue("game", "finished", false).AsBool()
         };
         foreach (string name in file.GetSectionKeys("variables")) game.Cells[name] = file.GetValue("variables", name).AsInt32Array();
@@ -238,6 +240,7 @@ public sealed class SavedGame
     public bool Store(int slot)
     {
         using var file = new ConfigFile();
+        if (Name.Length > 0) file.SetValue("game", "name", Name);
         file.SetValue("game", "when", When);
         file.SetValue("game", "played", Played);
         file.SetValue("game", "chapter", Chapter);

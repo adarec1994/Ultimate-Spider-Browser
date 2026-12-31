@@ -214,6 +214,11 @@ internal sealed class PanelLayout
         _active[index] = pose with { Center = pose.Center + Vector2.Down * offsetY };
     }
 
+    internal void Shift(int index, float x)
+    {
+        if (_active.TryGetValue(index, out var pose)) _active[index] = pose with { Center = new Vector2(x, pose.Center.Y) };
+    }
+
     internal void FillFromLeft(int index, float fraction)
     {
         var pose = _active[index];

@@ -204,7 +204,7 @@ public partial class MainMenu
             case "online:roam" when StoryRuns && !_city!.Story!.MaySave: Question(Ask.FreeRoam, true, "THE STORY CANNOT BE KEPT AT THIS POINT.\nGO TO FREE ROAM ANYWAY?"); return;
             case "online:roam": Roam(); return;
             case "online:new" when Unsaved: Question(Ask.NewGame, true); return;
-            case "online:new": Begin(null); return;
+            case "online:new": NameNew(); return;
             case "online:stop":
                 bool visiting = OnlineNow == OnlineState.Joined;
                 _duo!.Leave();
@@ -233,7 +233,7 @@ public partial class MainMenu
 
     private void PlayHosted()
     {
-        if (_city == null && Storyless || !Storyless && !HasStory) Begin(null);
+        if (_city == null && Storyless || !Storyless && !HasStory) NameNew();
         else Continue();
     }
 

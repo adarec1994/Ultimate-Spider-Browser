@@ -11,7 +11,7 @@ namespace SpiderBrowser.Frontend;
 
 public partial class MainMenu : Control
 {
-    private enum Screen { Legal, Film, Reveal, Title, Menu, Options, ConfirmDisplay, Load, Credits, Quit, Loading, City, Pause, Characters, Collection, Goals, Save, Messages, Message, Unlockables, Gallery, Art, Error }
+    private enum Screen { Legal, Film, Reveal, Title, Menu, Options, ConfirmDisplay, Load, Name, Credits, Quit, Loading, City, Pause, Characters, Collection, Goals, Save, Messages, Message, Unlockables, Gallery, Art, Error }
     private static readonly (string File, string? Sound)[] Films =
     [
         ("mlogonosound", "MARVEL_LOGO"), ("ATVI spin logo 640 none", "ACTIVISION"),
@@ -365,7 +365,7 @@ public partial class MainMenu : Control
             GoOn(fresh);
             if (fresh)
             {
-                _city!.Resume = _begin;
+                (_city!.Resume, _city.Named) = (_begin, _named);
                 _begin = null;
                 _graphics.Prepare(_city);
                 _city.NewCity();
@@ -391,7 +391,7 @@ public partial class MainMenu : Control
             _city.FreshTokens = fresh;
             if (_visiting) (_city.StartAs, _city.Visiting) = (_duo!.Part.Name, true);
             if (_visiting) _city.Tokens?.Forget();
-            _city.Resume = _begin;
+            (_city.Resume, _city.Named) = (_begin, _named);
             _begin = null;
             _graphics.Prepare(_city);
             _graphics.Watch(_world, _city);
@@ -559,7 +559,7 @@ public partial class MainMenu : Control
                 {
                     case Entry.Continue: Continue(); break;
                     case Entry.NewGame when Unsaved: Question(Ask.NewGame, true); break;
-                    case Entry.NewGame: Begin(null); break;
+                    case Entry.NewGame: NameNew(); break;
                     case Entry.FreeRoam when StoryRuns && !_city!.Story!.MaySave: Question(Ask.FreeRoam, true, "THE STORY CANNOT BE KEPT AT THIS POINT.\nGO TO FREE ROAM ANYWAY?"); break;
                     case Entry.FreeRoam: Roam(); break;
                     case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
@@ -673,7 +673,7 @@ public partial class MainMenu : Control
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (Rebind(e) || TypeOnline(e))
+        if (Rebind(e) || TypeOnline(e) || WriteName(e))
         {
             GetViewport().SetInputAsHandled();
             return;

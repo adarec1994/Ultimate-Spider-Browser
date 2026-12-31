@@ -43,7 +43,9 @@ public partial class MainMenu
         (_front, _load, _loading) = (On<FrontPage>("FrontPage"), On<SlotPage>("LoadPage"), On<LoadingPage>("Loading"));
         (_optionsPage, _pause, _desk) = (On<OptionsPage>("Options"), On<PauseMenu>("PauseMenu"), On<PausePage>("PausePage"));
         (_question, _overlay) = (On<Question>("Question"), On<Control>("Overlay"));
-        _pages = [_reveal, _title, _legal, _filmPage, _failure, _credits, _front, _load, _loading, _optionsPage, _pause, _desk];
+        _stage.AddChild(_namePage);
+        _stage.MoveChild(_namePage, _load.GetIndex() + 1);
+        _pages = [_reveal, _title, _legal, _filmPage, _failure, _credits, _front, _load, _namePage, _loading, _optionsPage, _pause, _desk];
         _overlay.Draw += DrawMessage;
         AddChild(_portrait);
         Resized += Fit;
@@ -76,7 +78,7 @@ public partial class MainMenu
         Screen.Loading => _loading, Screen.Credits => _credits, Screen.Pause => _pause,
         Screen.Goals or Screen.Save or Screen.Messages or Screen.Message => _desk,
         Screen.Load or Screen.Options when _inPause => _desk,
-        Screen.Load => _load, Screen.Options => _optionsPage,
+        Screen.Load => _load, Screen.Name => _namePage, Screen.Options => _optionsPage,
         _ when ByHand => null, _ => _front
     };
 
@@ -89,7 +91,7 @@ public partial class MainMenu
         _frozen.Visible = _screen == Screen.Pause && _pausedFrame != null;
         _frozen.Texture = _pausedFrame;
         foreach (var other in _pages) other.Visible = other == page;
-        _backdrop.Visible = _screen is Screen.Title || page == _loading || page == _front || page == _load || page == _optionsPage;
+        _backdrop.Visible = _screen is Screen.Title || page == _loading || page == _front || page == _load || page == _namePage || page == _optionsPage;
         _backdrop.Titled = _screen is Screen.Title or Screen.Loading;
         _overlay.Visible = _screen == Screen.Message;
         if (_overlay.Visible) _overlay.QueueRedraw();
@@ -115,6 +117,7 @@ public partial class MainMenu
         else if (page == _loading) _loading.Show(_panel.Text(293), _city?.LoadProgress ?? 0f);
         else if (page == _credits) FillCredits();
         else if (page == _front) FillFront();
+        else if (page == _namePage) FillName();
         else if (page == _load) _load.Show(_panel.Text(298), _choices, Array.ConvertAll(_slots, Stamp), Array.ConvertAll(_slots, s => s == null), _selection);
         else if (page == _optionsPage)
         {
