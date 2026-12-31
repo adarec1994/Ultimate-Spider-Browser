@@ -23,6 +23,7 @@ internal static class HeroData
         if (role == HeroRole.Beetle) return BeetleData.Create(assets);
         if (role == HeroRole.Electro) return ElectroData.Create(assets);
         if (role == HeroRole.Boomerang) return BoomerangData.Create(assets);
+        if (role == HeroRole.Shocker) return ShockerData.Create(assets);
         bool venom = role.Symbiote;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";

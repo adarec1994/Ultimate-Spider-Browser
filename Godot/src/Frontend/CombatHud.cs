@@ -98,7 +98,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang or Shocker) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -185,7 +185,7 @@ public partial class CombatHud : Control
     {
         level = Math.Clamp(level, 0, 3);
         return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") : role == Player.HeroRole.Goblin ? Faced("goblin") :
-            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : role == Player.HeroRole.Boomerang ? Masked(Gauges[level]) : role == Player.HeroRole.Electro ? Faced(bare ? "electro_nosuit" : "electro_suit", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : role == Player.HeroRole.Boomerang ? Masked(Gauges[level]) : role == Player.HeroRole.Shocker ? Faced("shocker", Gauges[level], "spiderman") : role == Player.HeroRole.Electro ? Faced(bare ? "electro_nosuit" : "electro_suit", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
@@ -254,18 +254,18 @@ public partial class CombatHud : Control
         return _panels[name] = panel;
     }
 
-    private bool _hintKept;
+    private bool _hintKept, _hintOwn;
     private bool HintShown => _hintOn && (_hintKept || Tips.Lets(_hintText));
 
-    internal void Say(string text, float seconds, int look = 0, bool always = false)
+    internal void Say(string text, float seconds, int look = 0, bool always = false, bool own = false)
     {
         bool shown = HintShown;
-        _hintKept = always;
+        (_hintKept, _hintOwn) = (always, own);
         if (!shown && (always || Tips.Lets(text))) Play("FE_MNIBOX_TEXT_IN");
         (_hintText, _hintLeft, _hintOn, _hintLook) = (text, seconds, true, look);
     }
 
-    internal (string Text, int Look) Hinted => _hintOn ? (_hintText, _hintLook) : ("", 0);
+    internal (string Text, int Look) Hinted => _hintOn && !_hintOwn ? (_hintText, _hintLook) : ("", 0);
     internal (string Title, string Text, int Look) Boxed => _boxOn ? (_boxTitle, _boxText, _boxLook) : ("", "", 0);
     internal bool Dims => _darkRate > 0f;
     private (string Title, string Text, int Look, float Time) _echoed = ("", "", 0, 0f);

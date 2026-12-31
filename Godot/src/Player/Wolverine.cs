@@ -326,6 +326,6 @@ public partial class Wolverine : SpiderMan
         Rages();
         if (s_shown || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
         s_shown = true;
-        hud.Say(Moveset, 8f);
+        hud.Say(Moveset, 8f, own: true);
     }
 }

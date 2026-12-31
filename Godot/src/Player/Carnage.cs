@@ -273,7 +273,7 @@ public partial class Carnage : Venom
         if (!s_shown && _clock > 1.5f && City is { Hud: { } hud } city && city.ActiveHero == this)
         {
             s_shown = true;
-            hud.Say(Moveset, 8f);
+            hud.Say(Moveset, 8f, own: true);
         }
     }
 

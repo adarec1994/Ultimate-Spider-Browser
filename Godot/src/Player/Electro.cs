@@ -241,6 +241,6 @@ public partial class Electro : SpiderMan
         Mends(dt);
         if (s_shown || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
         s_shown = true;
-        hud.Say(Moveset, 10f);
+        hud.Say(Moveset, 10f, own: true);
     }
 }

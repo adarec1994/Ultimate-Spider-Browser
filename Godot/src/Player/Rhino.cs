@@ -394,7 +394,7 @@ public partial class Rhino : Venom
     {
         if (s_shown.Contains(GetType()) || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
         s_shown.Add(GetType());
-        hud.Say(Moveset, 8f);
+        hud.Say(Moveset, 8f, own: true);
     }
 
     private protected override float Stomps => Motion.Selected == RhinoData.Charging ? 2.8f : Velocity.Slide(Up).Length() > 7f ? 2.2f : 1.5f;
