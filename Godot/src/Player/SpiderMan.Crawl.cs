@@ -197,7 +197,7 @@ public partial class SpiderMan
             _washed &= _wallTime <= 1f;
             if ((_washed || (_slack < Lingers || Ways.GetValueOrDefault(WallState) == Sprint) && _moved.LengthSquared() > 1e-6f) && Corner(ref at) is { } corner)
             {
-                if (!Flows(corner, ref at)) Round(corner);
+                Round(corner);
             }
             else Crawls(ref at, way, dt);
         }
@@ -206,11 +206,7 @@ public partial class SpiderMan
 
     private void Crawls(ref Vector3 at, Vector3 way, float dt)
     {
-        if (Paces(way) is { } pace)
-        {
-            if (WallState != pace) Clasp(pace);
-        }
-        else for (int i = 0; i < 4 && Logic.Next(GameAssets.Hash(WallState), Crawling, Grips) is { } next && Motion.Has(next); ++i) Clasp(next);
+        for (int i = 0; i < 4 && Logic.Next(GameAssets.Hash(WallState), Crawling, Grips) is { } next && Motion.Has(next); ++i) Clasp(next);
         var wanted = way.Slide(Wall).Normalized();
         if (_stickSize >= Nudge && !wanted.IsZeroApprox())
         {
@@ -220,9 +216,6 @@ public partial class SpiderMan
         }
         Creeps(ref at, dt * (WallState == "Wall_Run" ? Mathf.Lerp(1f, 0.7f, MathF.Min(_wallTime / 2f, 1f)) : 1f), dt);
     }
-
-    private protected virtual bool Flows(WallCorner corner, ref Vector3 at) => false;
-    private protected virtual string? Paces(Vector3 way) => null;
 
     private protected void Bends(WallCorner corner, Vector3 ahead, ref Vector3 at)
     {
@@ -255,12 +248,10 @@ public partial class SpiderMan
         Velocity = (at - Middle) / dt;
     }
 
-    private protected virtual float WallPace(string state) => 1f;
-
     private void Creeps(ref Vector3 at, float played, float dt)
     {
         var from = at;
-        var step = Stride(WallState, _clung, _clung + played) * WallPace(WallState);
+        var step = Stride(WallState, _clung, _clung + played);
         _clung += played;
         _since += dt;
         at += Facing.Cross(Wall) * step.X + Wall * step.Y + Facing * step.Z;

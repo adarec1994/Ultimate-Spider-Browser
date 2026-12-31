@@ -65,6 +65,11 @@ layout_mode = 2
 Option = "tips"
 Caption = "TUTORIALS & INFO"
 
+[node name="Ragdolls" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "ragdolls"
+Caption = "RAGDOLL PHYSICS"
+
 [node name="Discord" parent="Pages/Top" instance=ExtResource("3")]
 layout_mode = 2
 Option = "discord"

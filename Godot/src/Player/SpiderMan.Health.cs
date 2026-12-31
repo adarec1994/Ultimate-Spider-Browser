@@ -83,6 +83,11 @@ public partial class SpiderMan
             EmitSignal(SignalName.Hurt, damage);
         }
         if (Riding && !Health.Gone && damage > 0f) _jolt = (blow.Way, off);
+        else if (Health.Gone && !blow.Paired && _plight is Plight.None or Plight.Reeling && _drawn == null && Ragdolls.Takes(Rig))
+        {
+            Collapse(blow.Way, momentum == Vector3.Zero ? blow.Push : momentum);
+            return true;
+        }
         else if (!felt) Gives(blow, off);
         if (Health.Gone && _plight is not (Plight.Reeling or Plight.Thrown or Plight.Held)) Collapse(blow.Way, momentum);
         return true;
@@ -198,6 +203,11 @@ public partial class SpiderMan
             GoLimp(fall, way, off, push);
             return;
         }
+        if (_drawn == null && Ragdolls.Floors(kind) && Ragdolls.Takes(Rig))
+        {
+            GoLimp(Ragdolls.Topple, way, off, push);
+            return;
+        }
         bool held = _drawn != null;
         var stood = GameSpace.ToGodot(Visual.GlobalTransform.Orthonormalized());
         Detach();
@@ -281,10 +291,14 @@ public partial class SpiderMan
     {
         if (doll.Age > 0f && GlobalPosition.DistanceSquaredTo(_left) > 1f)
         {
+            bool lies = Down;
             Recover();
+            if (!lies) return;
+            _plight = Plight.Beaten;
+            Endure(Lying);
             return;
         }
-        doll.Advance(dt);
+        if (!Down || !doll.Rests) doll.Advance(dt);
         if (City?.Life?.Bulk(doll.Hips, doll.Speed) is { } shoved) doll.SetSpeed(shoved);
         var hips = GameSpace.ToGodot(doll.Hips);
         GlobalPosition = _left = hips - RootOffset;
@@ -298,12 +312,18 @@ public partial class SpiderMan
             GoesUnder();
             return;
         }
+        if (Down) return;
         float height = Ray(hips, hips + Vector3.Down * 20f) is { } ground ? hips.Y - ground.Position.Y : float.PositiveInfinity;
         if (_fall!.Next(new(doll.Age - _limped, height, doll.Rests, Health.Gone ? 2f : 3f)) is not { } to) return;
         uint kind = _fall.Category;
         if (Limps.TryGetValue(to, out var further))
         {
             if (further != _fall && further.Category == kind) (_fall, _limped) = (further, doll.Age);
+            return;
+        }
+        if (Health.Gone && Ragdolls.Takes(Rig))
+        {
+            Lies();
             return;
         }
         Recover();
@@ -326,8 +346,22 @@ public partial class SpiderMan
 
     private const string Falling = "fall_subdued", Lying = "lie_subdued";
 
+    private void Lies()
+    {
+        _plight = Plight.Beaten;
+        Sounds?.Say("ko", "2", "1");
+        EmitSignal(SignalName.Beaten);
+    }
+
     private void Collapse(Vector3 way, Vector3 momentum, bool lies = false)
     {
+        if (Ragdolls.Takes(Rig))
+        {
+            if (!lies && momentum == Vector3.Zero) momentum = Velocity;
+            GoLimp(Ragdolls.Drop, way, null, momentum);
+            Lies();
+            return;
+        }
         Detach();
         _plight = Plight.Beaten;
         _reeled = 0f;
@@ -418,15 +452,27 @@ public partial class SpiderMan
         Dismount();
         Undraw();
         (_spot, _freed) = (null, null);
+        if (Down) Gathers();
         _plight = Plight.None;
-        if (_doll != null)
-        {
-            _doll.Release();
-            _doll = null;
-            if (_fade == null) Rig.AddChild(_fade = new PoseFade());
-            _fade.Start(Rig, Motion.BlendTime("idle"));
-        }
+        Stiffen();
         if (ActionTime > 0f) ActionTime = 0f;
+    }
+
+    private void Gathers()
+    {
+        if (_doll == null) return;
+        var hips = GlobalPosition + RootOffset;
+        if (Ray(hips + Up * 0.5f, hips + Vector3.Down * 2f) is { } ground) GlobalPosition = GlobalPosition with { Y = ground.Position.Y + 0.01f };
+        _peak = GlobalPosition.Y;
+    }
+
+    private void Stiffen()
+    {
+        if (_doll == null) return;
+        _doll.Release();
+        _doll = null;
+        if (_fade == null) Rig.AddChild(_fade = new PoseFade());
+        _fade.Start(Rig, Motion.BlendTime("idle"));
     }
 
     protected Vector3 Carried(float dt)
@@ -472,6 +518,7 @@ public partial class SpiderMan
                 Struggle(dt);
                 break;
             case Plight.Beaten:
+                if (_doll != null) break;
                 _reeled += dt;
                 if (Action == Falling ? _reeled >= Motion.Duration(Falling) : grounded && Action != Lying) Endure(Action == Falling ? Lying : Falling);
                 Velocity = (Action == Lying || !grounded ? Velocity.Slide(Up).MoveToward(Vector3.Zero, Skid * dt) : Borne(dt)) + fall;

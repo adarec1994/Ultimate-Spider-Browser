@@ -636,7 +636,7 @@ public partial class MainMenu : Control
 
     private void Unplugged()
     {
-        if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Hud?.Growing != true && _city?.Story?.MayPause != false) PauseCity();
+        if (_screen == Screen.City && _city?.Map?.Up != true && _city?.Hud?.Darkens != true && _city?.Story?.MayPause != false) PauseCity();
     }
 
     private float _wheel;
@@ -689,7 +689,7 @@ public partial class MainMenu : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (_city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Hud?.Growing == true || _city?.Story?.MayPause == false) return;
+            if (_city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Story?.MayPause == false) return;
             if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } &&
                 e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start }) return;
             PauseCity();

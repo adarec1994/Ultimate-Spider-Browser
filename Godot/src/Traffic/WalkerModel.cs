@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Archive;
 using SpiderBrowser.Models;
+using SpiderBrowser.Physics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +19,8 @@ internal sealed class WalkerModel
         ["pedtl_run"] = 6.44f, ["pedtl_runscream"] = 6.33f
     };
     private readonly AnimationPlayer _player;
+    private readonly Skeleton3D? _bones;
+    private Ragdoll? _doll;
     internal bool Rests { get; set; }
     private float _stride;
     private readonly Wardrobe.Palette _palette;
@@ -39,6 +42,7 @@ internal sealed class WalkerModel
     {
         var body = assets.Build(entry, out _, out var library);
         Root.AddChild(body);
+        _bones = body as Skeleton3D;
         if (library == null) throw new InvalidOperationException("Pedestrian animations are missing.");
         _player = new AnimationPlayer { Name = "AnimationPlayer" };
         _player.AddAnimationLibrary("", library);
@@ -100,8 +104,35 @@ internal sealed class WalkerModel
         Wardrobe.Dress(_geometry, _pictures, outfit, number, _palette);
     }
 
-    public void Show(Walker walker)
+    private bool Tumbles(Walker walker, float dt)
     {
+        if (walker is { Active: true, Mood: Mood.Down } && _bones is { } bones && _doll == null && _serial != walker.ClipSerial && _serial >= 0 && Root.Visible && Ragdolls.Takes(bones))
+        {
+            _serial = walker.ClipSerial;
+            _player.Stop(true);
+            _doll = new Ragdoll(bones, RagdollParts.Man, new Surroundings(Root.GetWorld3D().DirectSpaceState), walker.Toss, null);
+        }
+        if (_doll is not { } doll) return false;
+        if (!walker.Active || walker.Mood != Mood.Down)
+        {
+            _doll = null;
+            _bones!.ResetBonePoses();
+            return false;
+        }
+        if (!doll.Rests && doll.Age < 8f) doll.Advance(dt);
+        walker.Slides(doll.Hips, doll.Facing);
+        _player.Active = false;
+        Stand(walker);
+        doll.Pose();
+        return true;
+    }
+
+    private void Stand(Walker walker) => Root.Transform = walker.Held ?? GameSpace.ToGodot(new Transform3D(
+        new Vector3(walker.Forward.Z, 0f, -walker.Forward.X), Vector3.Up, walker.Forward, walker.Position));
+
+    public void Show(Walker walker, float dt = 0f)
+    {
+        if (Tumbles(walker, dt)) return;
         Root.Visible = walker is { Active: true, Swallowed: false };
         _player.Active = walker.Active && !Rests;
         if (!walker.Active)
@@ -120,7 +151,6 @@ internal sealed class WalkerModel
             _stride = Strides.GetValueOrDefault(name.ToLowerInvariant());
         }
         _player.SpeedScale = _stride > 0f ? walker.Speed / _stride : 1f;
-        Root.Transform = walker.Held ?? GameSpace.ToGodot(new Transform3D(
-            new Vector3(walker.Forward.Z, 0f, -walker.Forward.X), Vector3.Up, walker.Forward, walker.Position));
+        Stand(walker);
     }
 }

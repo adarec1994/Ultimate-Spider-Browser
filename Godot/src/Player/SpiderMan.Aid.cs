@@ -13,8 +13,11 @@ public partial class SpiderMan
     {
         if (!Down) return;
         Health.Set(Health.Most * share);
+        bool lay = _doll != null || IsOnFloor() && Action == Lying;
+        Gathers();
+        Stiffen();
         (_plight, _shaken, _safe) = (Plight.Reeling, 0f, Sheltered);
-        if (IsOnFloor() && Action == Lying && Motion.Has(Waking)) Endure(Waking);
+        if (lay && Motion.Has(Waking)) Endure(Waking);
         else Recover();
     }
 

@@ -373,16 +373,18 @@ public partial class CityLife
                     ["clip"] = person.State == Step.Fighting ? person.Fight.Move?.State ?? "" : person.Clip, ["seat"] = person.Seat,
                     ["position"] = person.Pose.Origin, ["car"] = person.Ride == null ? -1 : CarIndex(person.Ride),
                     ["stance"] = person.State != Step.Fighting ? "" : person.Fight.Laced ? "Tied" : person.Fight.Stance.ToString(), ["health"] = person.Health,
-                    ["webbed"] = person.Fight.Webbed, ["arrested"] = person.Fight.Arrested, ["mind"] = person.Fight.Mind?.State ?? ""
+                    ["webbed"] = person.Fight.Webbed, ["limp"] = person.Fight.Falling != null || person.Fight.Slump != null, ["arrested"] = person.Fight.Arrested, ["mind"] = person.Fight.Mind?.State ?? ""
                 });
         return result;
     }
 
-    public bool KnockDown(Vector3 position, Vector3 way, float damage = 5f)
+    public bool KnockDown(Vector3 position, Vector3 way, float damage = 5f) => KnockDown(position, way, damage, "Enter_Prop_Physics");
+
+    public bool KnockDown(Vector3 position, Vector3 way, float damage, string reaction)
     {
         var at = GameSpace.ToGodot(position);
         return _people.Where(p => p.Active && !p.InsideCar).MinBy(p => p.Position.DistanceSquaredTo(at)) is { } person &&
-            person.Hit(new Blow(damage, Harm.Blast, GameSpace.ToGodot(way), "Enter_Prop_Physics"));
+            person.Hit(new Blow(damage, Harm.Blast, GameSpace.ToGodot(way), reaction));
     }
 
     public int AddCivilianInfo(Vector3 position, int kind, float radius, float priority) =>

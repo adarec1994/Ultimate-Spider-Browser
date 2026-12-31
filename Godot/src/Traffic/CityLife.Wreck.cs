@@ -123,7 +123,7 @@ public partial class CityLife
     private void Knock(Vector3 at, float radius)
     {
         foreach (var walker in _walkers)
-            if (walker.Active && at.DistanceSquaredTo(walker.Position) <= radius * radius) walker.Hit();
+            if (walker.Active && at.DistanceSquaredTo(walker.Position) <= radius * radius) walker.Hit(Away(walker, at, 8f));
     }
 
     private void AdvanceWrecks(float dt)

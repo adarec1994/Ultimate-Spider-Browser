@@ -141,7 +141,6 @@ public partial class Story
         }
         foreach (var (name, value) in _facts) game.Facts[name] = value;
         Keeps(game);
-        game.Growth = Evolution.Mine.Give();
         return game;
     }
 
@@ -160,7 +159,6 @@ public partial class Story
             foreach (var (name, value) in saved.Facts) _facts[name] = value;
             Played = saved.Played;
         }
-        Evolution.Mine.Take(saved?.Growth ?? (saved == null && !Roams || _city.RoamSlot == SavedGame.Party && Roams ? [] : Evolution.Old()), Changed);
         if (Roams) OpenTheCity();
         (_opened, _unkept) = (Played, -1f);
         _missions.Clear();
@@ -212,7 +210,6 @@ public sealed class SavedGame
     private static int[]? _known;
     public Dictionary<string, int[]> Cells { get; } = [];
     public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
-    internal Dictionary<string, int>? Growth;
     public string Name = "";
     public long When;
     public double Played;
@@ -239,7 +236,6 @@ public sealed class SavedGame
         foreach (string name in file.GetSectionKeys("variables")) game.Cells[name] = file.GetValue("variables", name).AsInt32Array();
         if (file.HasSection("facts"))
             foreach (string name in file.GetSectionKeys("facts")) game.Facts[name] = file.GetValue("facts", name).AsSingle();
-        if (file.HasSection("agent_venom")) game.Growth = file.GetSectionKeys("agent_venom").ToDictionary(k => k, k => file.GetValue("agent_venom", k, 0).AsInt32());
         return game;
     }
 
@@ -253,7 +249,6 @@ public sealed class SavedGame
         file.SetValue("game", "finished", Finished);
         foreach (var (name, cells) in Cells) file.SetValue("variables", name, cells);
         foreach (var (name, value) in Facts) file.SetValue("facts", name, value);
-        foreach (var (name, value) in Growth ?? []) file.SetValue("agent_venom", name, value);
         Look();
         DirAccess.MakeDirRecursiveAbsolute(Folder);
         string path = PathOf(slot);

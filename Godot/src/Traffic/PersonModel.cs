@@ -523,6 +523,13 @@ internal sealed partial class PersonModel
             Tumble(fighter, fall, _bones);
             return;
         }
+        if (fighter.Slump is { } slump && _limp)
+        {
+            _blow = fighter.Serial;
+            Stand(fighter);
+            slump.Pose();
+            return;
+        }
         if (_limp)
         {
             _limp = false;

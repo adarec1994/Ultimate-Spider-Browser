@@ -356,7 +356,7 @@ public partial class CityLife
             var pose = GameSpace.ToGodot(place);
             walker.Mirror(pose.Origin, pose.Basis.Z, (Mood)Math.Min(from.Mood, (byte)Mood.Fed), WalkerModel.Clips[Math.Min(from.Clip, WalkerModel.Clips.Length - 1)], from.Plays, from.Speed, from.Look,
                 from.Held ? place : null, from.Swallowed);
-            _bodies[tag].Show(walker);
+            _bodies[tag].Show(walker, dt);
         }
         foreach (var (tag, track) in _driving)
         {

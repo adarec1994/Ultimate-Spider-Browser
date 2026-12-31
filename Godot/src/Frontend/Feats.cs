@@ -39,7 +39,7 @@ internal sealed class Feats
         Many(Sum("gv_trick_marker_ultimate_medal_status", Races), "1 ultimate medal", "{0} ultimate medals");
         var timed = Enumerable.Range(0, Races).Where(i => var("gv_trick_marker_best_time", i) > 0f).ToArray();
         if (timed.Length > 0 && timed[Random.Shared.Next(timed.Length)] is var race) _all.Add($"Best time in race {race + 1}: {Clock(var("gv_trick_marker_best_time", race))}");
-        Many(Math.Max(var("gv_hot_pursuit_best_score", 0), Math.Max(Math.Max(fact("HOT_PURSUIT_RHINO"), fact("HOT_PURSUIT_BEETLE")), Math.Max(fact("HOT_PURSUIT_CARNAGE"), fact("HOT_PURSUIT_AGENTVENOM")))), "Hot Pursuit high score: 1", "Hot Pursuit high score: {0:N0}");
+        Many(Math.Max(var("gv_hot_pursuit_best_score", 0), Math.Max(Math.Max(fact("HOT_PURSUIT_RHINO"), fact("HOT_PURSUIT_BEETLE")), fact("HOT_PURSUIT_CARNAGE"))), "Hot Pursuit high score: 1", "Hot Pursuit high score: {0:N0}");
         Many(var("gv_total_storm_races_completed", 0), "Beat the Human Torch once", "Beat the Human Torch {0} times");
         if (var("gv_total_storm_races_completed", 0) >= TorchRaces) _all[^1] = "Undefeated by the Human Torch";
         Count(fact("COMBAT_TOURS_COMPLETED_TOT_COUNT"), Tours, "combat tours cleared");
@@ -71,11 +71,6 @@ internal sealed class Feats
         }
         else if (saved != null)
             feats.Tell((name, i) => saved.Cells.TryGetValue(name, out var cells) && i < cells.Length ? BitConverter.Int32BitsToSingle(cells[i]) : 0f, name => saved.Facts.GetValueOrDefault(name), saved.Played, saved.Chapter, saved.Finished);
-        if (city?.Role == HeroRole.Agent)
-        {
-            feats.Many(Evolution.Mine.Earned, "1 EVO earned", "{0:N0} EVO earned");
-            feats.Many(Evolution.Traits.Sum(t => Evolution.Mine.Level(t.Gene)), "1 upgrade grown", "{0} upgrades grown");
-        }
         return Pick(feats._all, before);
     }
 }

@@ -98,7 +98,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or AgentVenom or Beetle or Electro or Boomerang) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -356,11 +356,6 @@ public partial class CombatHud : Control
     public override void _Input(InputEvent input)
     {
         if (ChatBox.Writes) return;
-        if (_growing)
-        {
-            Picks(input);
-            return;
-        }
         var raw = input;
         input = Binds.Keys(input);
         if (!_boxOn || Covered || GetTree().Paused && !_held) return;
@@ -464,7 +459,6 @@ public partial class CombatHud : Control
         if (Covered || GetTree().Paused && !_held) return;
         Point();
         float dt = (float)delta;
-        bool grows = Tends(dt) | Peers(dt);
         for (_tick += dt; _tick >= 1f / 30f; _tick -= 1f / 30f) _ticks++;
         _open = Math.Clamp(_open + (_gaugeOn ? dt : -dt), 0f, _gauge?.Length(0) ?? 0f);
         KeepFellows(dt);
@@ -475,7 +469,7 @@ public partial class CombatHud : Control
         Wind(dt, _boxOn);
         _dark = Math.Clamp(_dark + _darkRate * dt, 0f, 1f);
         if (_page != null && (_gun += dt) >= _page.Length) _page = null;
-        bool busy = Wheels(dt) | Crowns(dt) | grows || Falls || _open > 0f || _fellows.Count > 0 || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
+        bool busy = Crowns(dt) || Falls || _open > 0f || _fellows.Count > 0 || _hint > 0f || _boxOn || _echoed.Text != "" || _dark > 0f || _page != null;
         if (busy || _drew) QueueRedraw();
         _drew = busy;
     }
@@ -499,11 +493,7 @@ public partial class CombatHud : Control
             if (_city.Map is not { Up: true }) DrawSign(page, _fellows[i].Ally);
         }
         if (Falls && !quiet) DrawAid(page);
-        if (_hint > 0f && !quiet && _growth <= 0f) DrawHint(page);
-        if (_growth <= 0f && !quiet) DrawSights(page);
-        if (_open > 0f && !quiet && _growth <= 0f) DrawEvo(page);
-        DrawWheel(page);
-        DrawGrowth(page);
+        if (_hint > 0f && !quiet) DrawHint(page);
         DrawSetTransformMatrix(Transform2D.Identity);
         if (_dark > 0f) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0f, 0f, 0f, _dark));
         if (_boxOn) DrawBox(page);

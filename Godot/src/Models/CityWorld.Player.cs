@@ -8,7 +8,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,AgentVenom,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
     internal bool IsVenom => _hero is { Huge: true };
@@ -27,7 +27,7 @@ public partial class CityWorld
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0], _milesSuit = HeroCostume.Miles[0];
 
-    internal HeroCostume Worn(HeroRole role) => role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : role == HeroRole.Agent ? HeroCostume.Agent[0] : HeroCostume.Default(false);
+    internal HeroCostume Worn(HeroRole role) => role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : HeroCostume.Default(false);
     internal HeroCostume[] Wardrobe(HeroRole role) => Array.FindAll(role.Suits, s => s.Available(_runtime!) && (Story == null || role != HeroRole.Spider || Story.Owns(s)));
 
     private static Skeleton3D Rig(SpiderMan hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");

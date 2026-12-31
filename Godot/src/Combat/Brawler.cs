@@ -178,7 +178,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         Health.Refill(moves.Health);
         Webbed = Grateful = false;
         (_chain, _acts, Airborne, _leapt) = (null, null, false, false);
-        (Falling, Doll, Perch) = (null, null, null);
+        (Falling, Doll, Perch, _slump) = (null, null, null, null);
         _watched = _battered = _guard = _haul = _fallen = 0f;
         (_from, _doomed) = (position.Y, false);
         _rest = 0.5f + world.Random.NextSingle();
@@ -189,7 +189,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
     {
         if (move == null) return;
         if (loop && Loops && Move == move) return;
-        (Move, Loops, Twist) = (move, loop, 1f);
+        (Move, Loops, Twist, _slump) = (move, loop, 1f, null);
         _clock = _spent = _sinks = 0f;
         Serial++;
         _hop = Position.Y - _feet - Held;
@@ -377,6 +377,12 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
             GoLimp(fall, blow.Way, blow.Push);
             return;
         }
+        if (Loose && !blow.Paired && blow.Spot == null && blow.Kind != Harm.Web && (Health.Gone || Ragdolls.Floors(answer?.Kind ?? GameAssets.Hash(reaction))))
+        {
+            Mind?.Say("THUG_TDMG");
+            GoLimp(Health.Gone ? Ragdolls.Drop : Ragdolls.Topple, blow.Way, blow.Push);
+            return;
+        }
         var way = Level(blow.Way);
         if (!way.IsZeroApprox()) Forward = -way.Normalized();
         Mind?.Say("THUG_TDMG");
@@ -422,6 +428,10 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         Play(answer, false);
     }
 
+    private bool Loose => Ragdolls.On && moves.Mortal && !Webbed && !Flies && moves.Falls.ContainsKey(Ragdolls.Topple.Category);
+    private Ragdoll? _slump;
+    public Ragdoll? Slump => Stance == Stance.Out ? _slump : null;
+
     private void GoLimp(Fall fall, Vector3 way, Vector3 flung = default)
     {
         Mind?.Interrupt();
@@ -466,6 +476,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         }
         if (Falling!.Next(new(doll.Age - _limped, height, doll.Rests, Health.Gone ? 2f : 3f)) is not { } goes) return;
         uint kind = Falling.Category;
+        bool slumps = Health.Gone && Loose, toppled = Falling == Ragdolls.Topple;
         if (moves.Limp(goes) is { } further)
         {
             if (further != Falling && further.Category == kind && Array.Exists(further.Exits, e => moves.Limp(e.Target) == null)) (Falling, _limped) = (further, doll.Age);
@@ -485,7 +496,8 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
             GiveUp(true);
             world.Subdued(this);
         }
-        else if (Health.Gone) PassOut();
+        else if (Health.Gone) PassOut(slumps ? doll : null);
+        else if (toppled && moves.State("unconscious_to_idle") != null) Rise(false);
         else
         {
             _rest = MathF.Max(_rest, 0.4f);
@@ -494,9 +506,14 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         }
     }
 
-    private void PassOut()
+    private void PassOut(Ragdoll? slump = null)
     {
-        bool lying = Move is { Lying: true };
+        bool lying = slump != null || Move is { Lying: true };
+        if (!lying && Loose)
+        {
+            GoLimp(Ragdolls.Drop, _struck);
+            return;
+        }
         Mind?.Interrupt();
         world.Tells(this, "UNCONSCIOUS");
         world.Daunts(this, Fright.FriendDown, 1f);
@@ -510,6 +527,7 @@ internal sealed partial class Brawler(IBrawlWorld world, MoveSet moves)
         var stages = moves.Kind("unconscious");
         Play(lying ? stages.ElementAtOrDefault(1) : stages.FirstOrDefault(), lying);
         _next = lying ? null : stages.ElementAtOrDefault(1);
+        _slump = slump;
         Mind?.Say("THUG_SBDU");
     }
 

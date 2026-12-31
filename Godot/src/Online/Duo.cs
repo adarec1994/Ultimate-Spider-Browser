@@ -14,7 +14,6 @@ internal sealed class Duo : IDisposable
     private const double Brisk = 1.0 / 20.0;
     private const double Beat = 1.0 / 30.0, Rest = 0.25, Late = 0.1, Lost = 10, Patience = 1.5, Settles = 5;
     private const int MostHeard = 12, Kept = 40;
-    private static readonly HeroRole[] Fiends = [HeroRole.Carnage, HeroRole.Agent];
 
     private sealed class Peer(int number)
     {
@@ -272,7 +271,7 @@ internal sealed class Duo : IDisposable
         if (host.Role < HeroRole.All.Length && HeroRole.All[host.Role].Symbiote)
         {
             _suited = Now;
-            return Fiends.ElementAtOrDefault(Party.Members.Count(m => m.Number > 0 && m.Number < Party.You));
+            return HeroRole.Carnage;
         }
         return Now - _suited < Settles ? city.Lent : null;
     }

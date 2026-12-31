@@ -177,7 +177,7 @@ public partial class MainMenu
             case Screen.Legal or Screen.Film: StartTitle(); return;
             case Screen.Reveal or Screen.Title: Enter(Screen.Menu, At(Entry.Online)); return;
             case Screen.Loading or Screen.Error or Screen.ConfirmDisplay: return;
-            case Screen.City when _city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Hud?.Growing == true || _city?.Story?.MayPause == false: return;
+            case Screen.City when _city?.Map?.Up == true || _city?.Hud?.Darkens == true || _city?.Story?.MayPause == false: return;
         }
         ulong handle = _invited;
         _invited = 0;

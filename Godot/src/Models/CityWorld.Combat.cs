@@ -12,6 +12,7 @@ public partial class CityWorld
         Esu = new(237f, 6f, -1222.5f), CentralPark = new(103f, -6.8f, -254.6f);
 
     [Export(PropertyHint.Range, "0,3,1")] public int HealthUpgrades { get; set; }
+    public bool Ragdolls { get => Physics.Ragdolls.On; set => Physics.Ragdolls.On = value; }
     [Export] public bool VenomHungers { get; set; } = true;
     public CombatHud? Hud { get; private set; }
     public OverheadMap? Map { get; private set; }

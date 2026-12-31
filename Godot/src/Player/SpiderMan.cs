@@ -33,7 +33,6 @@ public partial class SpiderMan : CharacterBody3D
     public HeroSounds? Sounds { get; private set; }
     internal SpiderSense? Senses { get; set; }
     internal Texture2D? Streak { get; set; }
-    internal virtual SkillWheel? Wheel => null;
     public SwingMotion SwingMotion { get; private set; } = null!;
     public Swing Swing { get; } = new();
     public AirControl Air { get; } = new();

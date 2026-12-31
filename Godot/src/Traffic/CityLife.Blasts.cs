@@ -1,16 +1,11 @@
 using Godot;
 using SpiderBrowser.Combat;
 using SpiderBrowser.Models;
-using System;
-using System.Collections.Generic;
 
 namespace SpiderBrowser.Traffic;
 
 public partial class CityLife
 {
-    private const int Passerby = 5, Husk = 10, Least = 12, Richest = 400;
-    private readonly HashSet<object> _quick = [];
-
     internal void Boom(Vector3 place)
     {
         if (Effect("fx_explo_groundmed") is not { } fire) return;
@@ -59,55 +54,6 @@ public partial class CityLife
             float far = a.DistanceSquaredTo(close[0]);
             if (close[0].DistanceTo(close[1]) > wide + spare || far >= nearest) return;
             (nearest, met) = (far, GameSpace.ToGodot(close[0]));
-        }
-    }
-
-    internal IMark? Beside(Vector3 from, IMark now, bool right, float reach)
-    {
-        var line = (now.Place - from).Slide(Vector3.Up).Normalized();
-        IMark? best = null;
-        float least = 1.6f;
-        foreach (var person in _people)
-        {
-            if (person == now || !Foul(person) || person is not IMark { Standing: true, Alive: true } mark || person.Fight.Beaten) continue;
-            var gap = mark.Place - from;
-            float turn = line.SignedAngleTo(gap.Slide(Vector3.Up).Normalized(), Vector3.Up) * (right ? -1f : 1f);
-            if (turn <= 0.01f || turn >= least || gap.Length() > reach || Obstructed(GameSpace.ToGodot(from), person.Position + Vector3.Up * 0.3f)) continue;
-            (best, least) = (mark, turn);
-        }
-        return best;
-    }
-
-    internal void Tally(Vector3 at, float radius, Action<Vector3, int> fell)
-    {
-        foreach (var walker in _walkers)
-        {
-            if (!walker.Active) _quick.Remove(walker);
-            else if (walker.Edible) _quick.Add(walker);
-            else if (walker.Mood == Mood.Down) Fell(walker, walker.Position, Passerby);
-        }
-        foreach (var person in _people)
-        {
-            if (!person.Active || person.Hidden) _quick.Remove(person);
-            else if (((IPrey)person).Fed) continue;
-            else if (!person.Fight.Beaten)
-            {
-                if (Foul(person) && !person.InsideCar) _quick.Add(person);
-            }
-            else Fell(person, person.Position, Math.Clamp((int)(0.3f * person.Fight.Health.Most), Least, Richest));
-        }
-        foreach (var ride in _cars)
-        {
-            if (!ride.Car.Active) _quick.Remove(ride);
-            else if (!ride.Car.Disabled) _quick.Add(ride);
-            else Fell(ride, ride.Car.Position, Husk);
-        }
-
-        void Fell(object who, Vector3 place, int worth)
-        {
-            if (!_quick.Remove(who)) return;
-            place = GameSpace.ToGodot(place);
-            if (place.DistanceTo(at) <= radius) fell(place, worth);
         }
     }
 }

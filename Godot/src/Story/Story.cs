@@ -389,7 +389,6 @@ public partial class Story : Node3D
     public override void _ExitTree()
     {
         KeepRoam();
-        Evolution.Mine.LetGo(Changed);
         Playing = false;
         Mixer.Reset();
     }

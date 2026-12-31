@@ -15,7 +15,7 @@ public partial class CombatHud
     private static readonly Rect2I Face = new(2, 8, 56, 56);
     private readonly Dictionary<HeroRole, Texture2D?> _badges = [];
 
-    internal static Color Tint(HeroRole role) => role == HeroRole.Agent ? Color.Color8(0x6E, 0x8C, 0xA6) : role == HeroRole.Carnage ? CarnageMark.Light : role == HeroRole.Rhino ? RhinoMark.Light : role == HeroRole.Goblin ? GoblinMark.Light : role == HeroRole.Electro ? ElectroMark.Light : role == HeroRole.Boomerang ? BoomerangMark.Light : role == HeroRole.Wolverine ? WolverineMark.Light : role == HeroRole.Beetle ? BeetleMark.Light : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
+    internal static Color Tint(HeroRole role) => role == HeroRole.Carnage ? CarnageMark.Light : role == HeroRole.Rhino ? RhinoMark.Light : role == HeroRole.Goblin ? GoblinMark.Light : role == HeroRole.Electro ? ElectroMark.Light : role == HeroRole.Boomerang ? BoomerangMark.Light : role == HeroRole.Wolverine ? WolverineMark.Light : role == HeroRole.Beetle ? BeetleMark.Light : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
 
     internal Texture2D? Badge(HeroRole role)
     {

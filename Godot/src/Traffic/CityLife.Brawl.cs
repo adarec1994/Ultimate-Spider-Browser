@@ -468,7 +468,7 @@ public partial class CityLife
             if (!walker.Active || walker.Mood is Mood.Down or Mood.Fed || touched.Contains(walker)) continue;
             if (!points.Exists(p => p.DistanceSquaredTo(walker.Position) < (attack.Radius + Bystander) * (attack.Radius + Bystander))) continue;
             touched.Add(walker);
-            walker.Hit();
+            walker.Hit(Away(walker, person.Position));
         }
         return landed;
     }

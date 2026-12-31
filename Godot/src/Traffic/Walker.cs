@@ -50,6 +50,10 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     private Vector3 _throw;
     public const string Chat = "City";
     public string? Cry { get; set; }
+    public bool Limp { get; private set; }
+    public Vector3 Toss { get; private set; }
+
+    public void Slides(Vector3 hips, Vector3 ahead) => (Limp, Position, Forward) = (true, hips, ahead);
     public Action? Forwards { get; set; }
 
     public void Mirror(Vector3 position, Vector3 forward, Mood mood, string clip, int serial, float speed, int look, Transform3D? held, bool swallowed)
@@ -65,7 +69,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     public void Spawn(Lane lane, Vector3 position, int segment, bool reverse, float side)
     {
         Active = true;
-        Flying = _frozen = _astray = Unheld = false;
+        Flying = _frozen = _astray = Unheld = Limp = false;
         Look = world.Random.Next(ushort.MaxValue + 1);
         Health = FullHealth;
         _side = side;
@@ -152,6 +156,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         if (!Active || Mood == Mood.Fed) return;
         if (Mood == Mood.Down)
         {
+            if (Limp) return;
             _drop = Unheld ? _drop + 9.8f * dt : 0f;
             Position += Vector3.Down * (_drop * dt);
             if (_throw.IsZeroApprox()) return;
@@ -490,6 +495,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         direction = Level(direction).Normalized();
         Forward = -direction;
         _throw = direction * Math.Min(20f, 2f * force) * 0.5f;
+        Toss = _throw + Vector3.Up * MathF.Min(5f, 0.4f * force);
         Mood = Mood.Down;
         Speed = 0f;
         Cry = "thug_hit";
@@ -513,7 +519,7 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
     bool IMark.Struck(in Blow blow)
     {
         if (!Edible) return false;
-        Hit();
+        Hit(blow.Way.IsZeroApprox() ? Vector3.Zero : blow.Way.Normalized() * 5f + blow.Push);
         return true;
     }
     void IMark.Hang(Vector3 from, float length, Material? web) { }
@@ -597,9 +603,10 @@ internal sealed class Walker(IWalkerWorld world, int index, bool female) : IMark
         Remove();
     }
 
-    public void Hit()
+    public void Hit(Vector3 toss = default)
     {
         if (!Active || Mood is Mood.Down or Mood.Fed) return;
+        Toss = toss;
         if (Forwards != null)
         {
             Forwards();

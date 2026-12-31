@@ -50,7 +50,7 @@ internal sealed partial class PersonModel
             else looks &= ~Looks.Rounds;
         }
         if (fights && fight.Move is { } move && fight.Moves.Aimed(move.Clip) != null) (looks, seen.Aims) = (looks | Looks.Aimed, fight.AimsAt);
-        if (_bones is { } bones && fight is { Falling: not null, Doll: { } doll } && fights)
+        if (_bones is { } bones && (fight.Falling != null ? fight.Doll : fight.Slump) is { } doll && fights)
         {
             looks |= Looks.Limp;
             seen.Limbs = new Quaternion[Math.Min(bones.GetBoneCount(), 100)];

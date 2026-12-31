@@ -526,11 +526,11 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
                 else
                 {
                     walker.Advance(dt);
-                    if (walker.Index % 3 == _turn && walker.Mood != Mood.Fed) Stand(walker, false);
+                    if (walker.Index % 3 == _turn && walker.Mood != Mood.Fed && !walker.Limp) Stand(walker, false);
                 }
             }
             _bodies[walker.Index].Rests = _city.Rests(_bodies[walker.Index].Root);
-            _bodies[walker.Index].Show(walker);
+            _bodies[walker.Index].Show(walker, dt);
             Speak(walker);
         }
     }
@@ -559,6 +559,8 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
         }
     }
 
+    private static Vector3 Away(Walker walker, Vector3 from, float speed = 5f) => (walker.Position - from).Slide(Vector3.Up).Normalized() * speed + Vector3.Up * (0.4f * speed);
+
     internal bool Strike(Vector3 from, Vector3 to, float radius, float damage)
     {
         bool struck = false;
@@ -570,7 +572,7 @@ public partial class CityLife : Node3D, ITrafficWorld, IWalkerWorld, IPersonWorl
             var nearest = Geometry3D.GetClosestPointToSegment(walker.Position, a, b);
             if (nearest.DistanceSquaredTo(walker.Position) >= (radius + Bystander) * (radius + Bystander)) continue;
             if (_heroAttack is { Flings: > 0f and var force } && walker.Forwards == null) walker.Ram(force, walker.Position - a);
-            else walker.Hit();
+            else walker.Hit(Away(walker, a));
             Swept.Add(("DEFAULT", GameSpace.ToGodot(nearest)));
             struck = true;
         }

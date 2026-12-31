@@ -184,8 +184,6 @@ public partial class CityLife
         public void Lose() => life.Withdraw(ride);
     }
 
-    internal static CollisionObject3D? BodyOf(ILoad load) => load.Thing is Ride ride && IsInstanceValid(ride.View) ? ride.View : null;
-
     internal ILoad? Within(Vector3 spot, Vector3 ahead)
     {
         Ride? best = null;

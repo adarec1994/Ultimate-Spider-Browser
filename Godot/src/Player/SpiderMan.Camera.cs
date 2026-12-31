@@ -88,8 +88,6 @@ public partial class SpiderMan
     private static float Stronger(float a, float b) => MathF.Abs(b) > MathF.Abs(a) ? b : a;
 
     private protected Vector2 Moused { get; private set; }
-    private protected virtual bool Unseen => false;
-    private protected virtual Transform3D Frames(Transform3D pose, float dt) => pose;
 
     private Vector2 LookAxes()
     {
@@ -101,7 +99,7 @@ public partial class SpiderMan
         var look = new Vector2(
             Stronger(Stronger(Rested(mouse.X), pad.X), Axis(Binds.Down(Key.Kp6), Binds.Down(Key.Kp4))),
             Stronger(Stronger(Rested(mouse.Y), pad.Y), Axis(Held(Key.Kp2, Key.Pagedown), Held(Key.Kp8, Key.Pageup))));
-        if (Frontend.ChatBox.Writes || Wheel?.Open == true) look = Vector2.Zero;
+        if (Frontend.ChatBox.Writes) look = Vector2.Zero;
         if (InvertCameraH != Binds.InvertX) look.X = -look.X;
         if (InvertCameraV != Binds.InvertY) look.Y = -look.Y;
         return look;
@@ -162,11 +160,11 @@ public partial class SpiderMan
         var look = Looked = LookAxes();
         Eye.Step(subject, RaceLocked || Mounted || !LooksAround || Deaf ? Vector2.Zero : look, prey, _foes, dt);
         Camera.GlobalTransform = FixedView is { } view && !view.From.IsEqualApprox(view.At)
-            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Frames(Eye.Pose, dt);
+            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Eye.Pose;
         if (_shakes.Count > 0) Quake(dt);
         var away = (subject.Body - Eye.Place).Slide(Up);
         if (away.LengthSquared() > 1e-4f) _yaw = MathF.Atan2(-away.X, -away.Z);
-        Visual.Visible = !Swallowed && !Unseen && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > Closest;
+        Visual.Visible = !Swallowed && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > Closest;
     }
 
     internal bool FacesFoes { get => Eye.MayFight; set => Eye.MayFight = value; }
