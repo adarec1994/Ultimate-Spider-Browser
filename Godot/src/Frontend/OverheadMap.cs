@@ -373,7 +373,7 @@ public partial class OverheadMap : Control
         var self = Special(_city.Role);
         var guest = self;
         Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : guest == Player.HeroRole.Rhino ? dot ? RhinoMark.Dot(_hud.Panel) : RhinoMark.Mark(_hud.Panel) :
-            guest == Player.HeroRole.Wolverine ? dot ? WolverineMark.Dot : WolverineMark.Mark : guest == Player.HeroRole.Beetle ? dot ? BeetleMark.Dot : BeetleMark.Mark : guest == Player.HeroRole.Goblin ? dot ? GoblinMark.Dot : GoblinMark.Mark : guest == Player.HeroRole.Boomerang ? dot ? BoomerangMark.Dot : BoomerangMark.Mark : guest == Player.HeroRole.Shocker ? dot ? ShockerMark.Dot : ShockerMark.Mark : guest == Player.HeroRole.Electro ? dot ? ElectroMark.Dot : ElectroMark.Mark : dot ? SableMark.Dot : SableMark.Mark;
+            guest == Player.HeroRole.Wolverine ? dot ? WolverineMark.Dot : WolverineMark.Mark : guest == Player.HeroRole.Beetle ? dot ? BeetleMark.Dot : BeetleMark.Mark : guest == Player.HeroRole.Goblin ? dot ? GoblinMark.Dot : GoblinMark.Mark : guest == Player.HeroRole.Boomerang ? dot ? BoomerangMark.Dot : BoomerangMark.Mark : guest == Player.HeroRole.Shocker ? dot ? ShockerMark.Dot : ShockerMark.Mark : guest == Player.HeroRole.Agent ? dot ? ShieldMark.Dot : ShieldMark.Mark : guest == Player.HeroRole.Electro ? dot ? ElectroMark.Dot : ElectroMark.Mark : dot ? SableMark.Dot : SableMark.Mark;
         void Stamp(string icon, Vector2 at, float size, Color? tint = null)
         {
             if ((icon.EndsWith("_hero") || guest?.Massive == true && icon.EndsWith("_venom")) && Own(icon.Contains("_2000_")) is { } own)

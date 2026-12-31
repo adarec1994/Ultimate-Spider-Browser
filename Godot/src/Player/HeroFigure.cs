@@ -7,7 +7,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroFigure
 {
-    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : role == HeroRole.Rhino ? (RhinoData.Name, RhinoData.Idle) : role == HeroRole.Goblin ? (GoblinData.Name, GoblinData.Idle) : role == HeroRole.Wolverine ? (WolverineData.Name, WolverineData.Idle) : role == HeroRole.Electro ? (ElectroData.Name, ElectroData.Idle) : role == HeroRole.Boomerang ? (BoomerangData.Name, BoomerangData.Idle) : role == HeroRole.Shocker ? (ShockerData.Name, ShockerData.Idle) : role == HeroRole.Beetle ? (BeetleData.Name, "btl_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
+    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : role == HeroRole.Rhino ? (RhinoData.Name, RhinoData.Idle) : role == HeroRole.Goblin ? (GoblinData.Name, GoblinData.Idle) : role == HeroRole.Wolverine ? (WolverineData.Name, WolverineData.Idle) : role == HeroRole.Electro ? (ElectroData.Name, ElectroData.Idle) : role == HeroRole.Boomerang ? (BoomerangData.Name, BoomerangData.Idle) : role == HeroRole.Shocker ? (ShockerData.Name, ShockerData.Idle) : role == HeroRole.Agent ? (ShieldData.Name, ShieldData.Idle) : role == HeroRole.Beetle ? (BeetleData.Name, "btl_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
 
     internal static Node3D Stand(GameAssets assets, HeroRole role, HeroCostume suit)
     {

@@ -67,7 +67,7 @@ public partial class CityLife
         for (int i = _monsters.Count - 1; i >= 0; --i)
         {
             var old = _monsters[i];
-            if (IsInstanceValid(old) && (old == hero || _flanks.Exists(f => f.Body == old))) continue;
+            if (IsInstanceValid(old) && old.Feared && (old == hero || _flanks.Exists(f => f.Body == old))) continue;
             if (IsInstanceValid(old))
             {
                 RemoveCivilianInfoEntity(old, (int)Traffic.Interest.Danger);

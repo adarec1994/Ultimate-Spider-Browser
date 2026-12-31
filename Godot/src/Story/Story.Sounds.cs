@@ -81,7 +81,7 @@ public partial class Story
 
     private bool Speaks(StoryEntity? who, string kind, string what, Cuts cuts, int rank)
     {
-        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable or Carnage or Rhino or Wolverine or Beetle or Electro or Boomerang or Shocker) return false;
+        if (who is not { Valid: true } || who == _hero && _hero.Player is Sable or Carnage or Rhino or Wolverine or Beetle or Electro or Boomerang or Shocker or ShieldAgent) return false;
         string Named(uint sample) => _assets.Mount.HashNames.GetValueOrDefault(sample, _banks.Lent(sample));
         switch (kind)
         {
