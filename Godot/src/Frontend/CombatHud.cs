@@ -374,6 +374,7 @@ public partial class CombatHud : Control
         if (input is InputEventMouse mouse)
         {
             GetViewport().SetInputAsHandled();
+            if (!Pads.Pointing && input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
             int answer = Under(((InputEventMouse)MakeInputLocal(mouse)).Position);
             if (answer < 2 && Answerable) Turn(answer == 1);
             if (answer != Nothing && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Accept();
@@ -438,7 +439,11 @@ public partial class CombatHud : Control
 
     private void Point()
     {
-        if (_boxOn && Input.MouseMode == Input.MouseModeEnum.Captured) (_pointer, Input.MouseMode) = (true, Input.MouseModeEnum.Visible);
+        if (_boxOn && Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            _pointer = true;
+            Pads.Show();
+        }
         else if (!_boxOn && _pointer)
         {
             _pointer = false;

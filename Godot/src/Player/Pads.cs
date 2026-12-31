@@ -14,17 +14,19 @@ internal static class Pads
     internal const string Sheet = "res://ui/Buttons.png";
     internal const char FirstSign = '\uE000';
     internal const int Row = 32, Signs = 19, Kinds = 6, Cell = 64;
-    private const float Rest = 50f, Reach = 78f, Push = 0.5f, Again = 0.4f, Nudge = 4f;
+    private const float Rest = 50f, Reach = 78f, Push = 0.5f, Again = 0.4f, Nudge = 4f, Wakes = 8f;
 
     private static readonly Dictionary<(int Device, JoyAxis Axis), int> Leans = [];
     private static bool s_watched;
     private static Vector2I s_turn;
     private static float s_wait;
+    private static Vector2? s_rest;
 
     internal static int Device { get; private set; }
     internal static bool There { get; private set; }
     internal static bool InUse { get; private set; }
     internal static bool Stale { get; private set; }
+    internal static bool Pointing { get; private set; } = true;
     internal static PadKind Found { get; private set; } = PadKind.Xbox;
     internal static event Action? Changed;
     internal static event Action? Lost;
@@ -69,20 +71,64 @@ internal static class Pads
         if (used) Lost?.Invoke();
     }
 
+    internal static void Show()
+    {
+        (Pointing, s_rest) = (false, null);
+        Input.MouseMode = InUse ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+    }
+
+    private static void Point(bool on)
+    {
+        Pointing = on;
+        var wanted = InUse && !on ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+        if (Input.MouseMode is Input.MouseModeEnum.Visible or Input.MouseModeEnum.Hidden && Input.MouseMode != wanted) Input.MouseMode = wanted;
+    }
+
+    private static void Moved(InputEventMouseMotion move)
+    {
+        if (Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            s_rest = null;
+            if (move.ScreenRelative.Length() > Nudge) Use(0, false);
+            return;
+        }
+        if (Pointing) s_rest = move.Position;
+        else if (s_rest is not { } rest) s_rest = move.Position;
+        else if (rest.DistanceTo(move.Position) > Wakes)
+        {
+            s_rest = move.Position;
+            Use(0, false);
+            Point(true);
+        }
+    }
+
     private static void Notice(InputEvent input)
     {
         Stale = false;
         switch (input)
         {
-            case InputEventJoypadButton { Pressed: true }: Use(input.Device, true); break;
+            case InputEventJoypadButton { Pressed: true }:
+                Use(input.Device, true);
+                Point(false);
+                break;
             case InputEventJoypadMotion motion:
                 int lean = MathF.Abs(motion.AxisValue) < Push ? 0 : MathF.Sign(motion.AxisValue);
                 Stale = Leans.GetValueOrDefault((motion.Device, motion.Axis)) == lean;
                 Leans[(motion.Device, motion.Axis)] = lean;
-                if (lean != 0) Use(motion.Device, true);
+                if (lean == 0) break;
+                Use(motion.Device, true);
+                Point(false);
                 break;
-            case InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true }: Use(0, false); break;
-            case InputEventMouseMotion move when move.ScreenRelative.Length() > Nudge: Use(0, false); break;
+            case InputEventKey { Pressed: true }:
+                Use(0, false);
+                Point(false);
+                break;
+            case InputEventMouseButton { Pressed: true } click:
+                Use(0, false);
+                s_rest = click.Position;
+                Point(click.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight));
+                break;
+            case InputEventMouseMotion move: Moved(move); break;
         }
     }
 

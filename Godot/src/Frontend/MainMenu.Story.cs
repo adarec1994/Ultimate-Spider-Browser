@@ -24,9 +24,10 @@ public partial class MainMenu
     private (string Title, string Text)[] _messages = [];
     private SavedGame? _begin, _shelf;
     private SavedGame?[] _slots = [];
+    private int[] _files = [];
 
     private Story.Story? Tale => _city?.Story;
-    private static int Newest => Enumerable.Range(0, SavedGame.Slots).Where(SavedGame.Exists).OrderByDescending(SavedGame.Changed).FirstOrDefault(-1);
+    private static int Newest => SavedGame.All.FirstOrDefault(-1);
     private static bool StoryWanted => !OS.GetCmdlineUserArgs().Contains("--free-roam");
 
     private bool Storyless => !StoryWanted || _directCity && _city?.Story == null;
@@ -52,8 +53,8 @@ public partial class MainMenu
                 if (screen == Screen.Messages && _screen != Screen.Message) _messages = [.. Tale?.Awards() ?? []];
                 return [.. _messages.Select(m => m.Title), ResumeText];
             case Screen.Save: case Screen.Load:
-                ReadSlots();
-                string[] rows = [.. _slots.Select((g, i) => $"{i + 1}. {(g == null ? _panel.Text(55) : g.Name.Length > 0 ? g.Name : UsualName)}")];
+                ReadSlots(screen == Screen.Save);
+                string[] rows = [.. _slots.Select(g => g == null ? "NEW SAVE" : g.Name.Length > 0 ? g.Name : UsualName)];
                 return _inPause ? [.. rows, ResumeText] : rows;
             default:
                 return GalleryChoices(screen);
@@ -82,7 +83,12 @@ public partial class MainMenu
         Refresh();
     }
 
-    private void ReadSlots() => _slots = [.. Enumerable.Range(0, SavedGame.Slots).Select(SavedGame.Load)];
+    private void ReadSlots(bool saves)
+    {
+        var there = SavedGame.All.Select(s => (File: s, Game: SavedGame.Load(s))).Where(s => s.Game != null).ToList();
+        if (saves) there.Insert(0, (-1, null));
+        (_files, _slots) = ([.. there.Select(s => s.File)], [.. there.Select(s => s.Game)]);
+    }
 
     private bool AcceptStory()
     {
@@ -133,8 +139,8 @@ public partial class MainMenu
                 return true;
             case Screen.Save:
                 Sound("FE_MM_ACCEPT");
-                if (SavedGame.Exists(_selection)) Question(Ask.Overwrite, true);
-                else Store(20);
+                if (_files[_selection] >= 0) Question(Ask.Overwrite, true);
+                else Store(SavedGame.Next, 20);
                 return true;
             case Screen.Load:
                 if (_slots.Length == 0 || _slots[_selection] == null) return true;
@@ -193,7 +199,7 @@ public partial class MainMenu
                 Tale?.LeaveForUnlockables();
                 PlayCity(false);
                 break;
-            case Ask.Overwrite: Store(23); break;
+            case Ask.Overwrite: Store(_files[_selection], 23); break;
             case Ask.LoadOver: Begin(_slots[_selection]); break;
             case Ask.NewGame: NameNew(); break;
             case Ask.FreeRoam: Roam(); break;
@@ -201,10 +207,11 @@ public partial class MainMenu
         }
     }
 
-    private void Store(int done)
+    private void Store(int file, int done)
     {
-        bool kept = Tale?.Keep().Store(_selection) == true;
-        ReadSlots();
+        bool kept = Tale?.Keep().Store(file) == true;
+        _choices = StoryChoices(_screen) ?? [];
+        _selection = Math.Max(0, Array.IndexOf(_files, file));
         Question(Ask.Told, false, _panel.Text(kept ? done : 25));
     }
 

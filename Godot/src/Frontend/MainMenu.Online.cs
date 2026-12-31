@@ -217,7 +217,7 @@ public partial class MainMenu
         Refresh();
     }
 
-    private bool StoryBeaten => _city?.Story?.Finished ?? Enumerable.Range(0, SavedGame.Slots).Any(s => SavedGame.Load(s)?.Finished == true);
+    private bool StoryBeaten => _city?.Story?.Finished ?? SavedGame.All.Any(s => SavedGame.Load(s)?.Finished == true);
 
     private void HostGame()
     {

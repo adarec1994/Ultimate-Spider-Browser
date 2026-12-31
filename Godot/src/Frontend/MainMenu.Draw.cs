@@ -118,7 +118,7 @@ public partial class MainMenu
         else if (page == _credits) FillCredits();
         else if (page == _front) FillFront();
         else if (page == _namePage) FillName();
-        else if (page == _load) _load.Show(_panel.Text(298), _choices, Array.ConvertAll(_slots, Stamp), Array.ConvertAll(_slots, s => s == null), _selection);
+        else if (page == _load) _load.Show(_panel.Text(298), _choices, Array.ConvertAll(_slots, Stamp), _selection, NoSaves);
         else if (page == _optionsPage)
         {
             _optionsPage.Show(OptionHeader, OptionHint);
@@ -127,6 +127,8 @@ public partial class MainMenu
         else if (page == _pause) FillPause();
         else if (page == _desk) FillDesk();
     }
+
+    private string NoSaves => _panel.Local("LOAD_NO_SAVE", "NO SAVED GAME DATA FOUND.");
 
     private void FillFront()
     {
@@ -197,9 +199,8 @@ public partial class MainMenu
                 _desk.ShowGoals(_panel.Text(275), lines, _selection, left, story.StoryWaits ? _panel.Text(292) : null, ResumeText);
                 break;
             case Screen.Save: case Screen.Load:
-                var slots = _slots.Select((slot, i) => new PausePage.Line(_choices[i], Stamp(slot),
-                    i == _selection ? Lit : _screen == Screen.Load && slot == null ? Shut : Idle, i == _selection)).ToArray();
-                _desk.ShowSlots(_panel.Text(_screen == Screen.Save ? 260 : 258), slots, _selection, ResumeText);
+                var slots = _slots.Select((slot, i) => new PausePage.Line(_choices[i], slot == null ? "" : Stamp(slot), i == _selection ? Lit : Idle, i == _selection)).ToArray();
+                _desk.ShowSlots(_panel.Text(_screen == Screen.Save ? 260 : 258), slots, _selection, ResumeText, NoSaves);
                 break;
         }
     }

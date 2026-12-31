@@ -13,6 +13,9 @@ public partial class PausePage : Page
     private Label[] _left = [], _right = [], _names = [], _stamps = [];
     private int _shown, _first;
     private bool _bar;
+    private int _count;
+    private const int Held = 7;
+    private readonly ScrollMark _mark = new() { Name = "ScrollMark", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
 
     private bool Unfolded => !Player("Fold")!.IsPlaying();
     internal OptionsList Options => GetNode<OptionsList>("Options");
@@ -20,7 +23,9 @@ public partial class PausePage : Page
     public override void _Ready()
     {
         (_left, _right) = (Lines(GetNode("List/Left")), Lines(GetNode("List/Right")));
-        (_names, _stamps) = (Lines(GetNode("Slots/Left")), Lines(GetNode("Slots/Right")));
+        (_names, _stamps) = (Fill("Slots/Left", "Row", 3, Held, Step), Fill("Slots/Right", "Row", 3, Held, Step));
+        GetNode("Slots").AddChild(_mark);
+        (_mark.Position, _mark.Size) = (new Vector2(572f, 190f), new Vector2(ScrollMark.Wide, Held * Step));
         Player("Fold")!.AnimationChanged += (_, _) => Player("Band")!.Play("loop");
     }
 
@@ -90,17 +95,24 @@ public partial class PausePage : Page
         spider.Position = new Vector2(spider.Position.X, 172f + 184f * at / (titles.Length - 1f));
     }
 
-    internal void ShowSlots(string header, Line[] slots, int picked, string bar)
+    internal void ShowSlots(string header, Line[] slots, int picked, string bar, string none)
     {
         bool onBar = picked >= slots.Length;
         Turn("Slots", header, bar, onBar);
-        (_shown, _first) = (slots.Length, 0);
-        for (int i = 0; i < _names.Length && i < slots.Length; ++i)
+        (_shown, _count) = (Math.Min(Held, slots.Length), slots.Length);
+        if (!onBar) _first = Window(_first, _shown, _count, picked);
+        for (int i = 0; i < _names.Length; ++i)
         {
-            Say(_names[i], slots[i].Left, slots[i].Color, slots[i].Large ? 1.2f : 1f);
-            Say(_stamps[i], slots[i].Right, slots[i].Color);
+            _names[i].Visible = i < Math.Max(1, _shown);
+            _stamps[i].Visible = i < _shown;
+            if (i >= _shown) continue;
+            var line = slots[_first + i];
+            Say(_names[i], line.Left, line.Color, line.Large ? 1.2f : 1f);
+            Say(_stamps[i], line.Right, line.Color);
         }
-        Mark("Slots", onBar ? -1 : picked);
+        if (_count == 0) Say(_names[0], none, MainMenu.Plain);
+        _mark.Show(_count == 0 ? 1f : (float)Held / _count, _count <= Held ? 0f : (float)_first / (_count - Held));
+        Mark("Slots", onBar ? -1 : picked - _first);
     }
 
     internal void ShowOptions(string header, string hint)
@@ -108,6 +120,8 @@ public partial class PausePage : Page
         Turn("Options", header, hint, false);
         _shown = 0;
     }
+
+    internal override int? Drag(Vector2 point) => GetNode<Control>("Slots").Visible && _mark.Reads(point) is { } share ? Mathf.RoundToInt(share * (_count - 1)) : null;
 
     private void Mark(string body, int line)
     {
@@ -119,6 +133,7 @@ public partial class PausePage : Page
     public override int Hit(Vector2 point)
     {
         if (Options.Visible) return Options.Hit(point);
+        if (GetNode<Control>("Slots").Visible && _mark.Reads(point) != null) return -1;
         if (GetNode<Control>("Resume").GetGlobalRect().HasPoint(point)) return int.MaxValue;
         var lines = GetNode<Control>("Slots").Visible ? _names : _left;
         for (int i = 0; i < _shown && i < lines.Length; ++i)

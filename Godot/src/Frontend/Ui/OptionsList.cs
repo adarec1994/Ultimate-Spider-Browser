@@ -23,22 +23,12 @@ public partial class OptionsList : Control
 
     private float Step => _rows.Length == 0 ? 25f : _rows[0].CustomMinimumSize.Y;
     private float Spare => Math.Max(0f, _rows.Length * Step - Size.Y);
-    internal int First => Mathf.CeilToInt((-_pages.Position.Y - 0.5f) / Step);
-    internal int Last => Math.Min(_rows.Length - 1, First + Mathf.FloorToInt((Size.Y + 0.5f) / Step) - 1);
-    internal bool Scrolls => Spare > 0.5f;
 
     private void Lift(float up)
     {
         up = Math.Clamp(up, 0f, Spare);
         _pages.Position = new Vector2(0, -up);
         _mark.Show(_rows.Length == 0 ? 1f : Size.Y / (_rows.Length * Step), Spare <= 0f ? 0f : up / Spare);
-    }
-
-    internal bool Wheel(int by)
-    {
-        if (!Scrolls) return false;
-        Lift(MathF.Round((-_pages.Position.Y + by * 2 * Step) / Step) * Step);
-        return true;
     }
 
     internal int? Drag(Vector2 point)

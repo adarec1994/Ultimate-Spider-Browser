@@ -88,7 +88,7 @@ public partial class OverheadMap : Control
             (_eye.KeepAspect, _eye.Fov, _eye.Near, _eye.Far, _eye.CullMask, _eye.Environment) = (camera.KeepAspect, camera.Fov, camera.Near, camera.Far, camera.CullMask, camera.Environment);
             Story.Mixer.Stand(GetTree(), false);
             _captured = Input.MouseMode == Input.MouseModeEnum.Captured;
-            Input.MouseMode = Input.MouseModeEnum.Visible;
+            Pads.Show();
             if (_hud.GetParent() is CanvasLayer gauges) gauges.Visible = false;
             _city.LookDown(true);
             Aim();
@@ -329,7 +329,7 @@ public partial class OverheadMap : Control
         var at = Page().AffineInverse() * mouse.Position;
         if (mouse is InputEventMouseMotion)
         {
-            if (_legend && Under(at) is >= 0 and var line && line != _chosen) Choose(line);
+            if (_legend && Pads.Pointing && Under(at) is >= 0 and var line && line != _chosen) Choose(line);
             else if (_held) _pulled += at - _mouse;
         }
         else if (mouse is InputEventMouseButton { ButtonIndex: MouseButton.Left } click)

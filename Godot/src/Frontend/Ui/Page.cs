@@ -32,6 +32,41 @@ public partial class Page : Control
         foreach (string name in new[] { "Back", "Front", "Bar" }) Stretch(GetNodeOrNull<Control>(name), wide);
     }
 
+    internal virtual int? Drag(Vector2 point) => null;
+
+    protected Label[] Fill(string box, string row, int from, int to, float step)
+    {
+        var last = GetNode<Label>($"{box}/{row}{from}");
+        for (int i = from + 1; i <= to; ++i)
+        {
+            var next = (Label)last.Duplicate();
+            var by = new Vector2(0f, step * (i - from));
+            (next.Name, next.Position) = ($"{row}{i}", last.Position + by);
+            last.GetParent().AddChild(next);
+            foreach (var player in GetChildren().OfType<AnimationPlayer>())
+                foreach (string clip in player.GetAnimationList()) Follow(player.GetAnimation(clip), $"{box}/{row}{from}:", $"{box}/{row}{i}:", by);
+        }
+        return Lines(last.GetParent());
+    }
+
+    private static void Follow(Animation clip, string from, string to, Vector2 by)
+    {
+        for (int i = clip.GetTrackCount() - 1; i >= 0; --i)
+        {
+            string path = clip.TrackGetPath(i).ToString();
+            if (!path.StartsWith(from, StringComparison.Ordinal)) continue;
+            string own = to + path[from.Length..];
+            if (clip.FindTrack(own, clip.TrackGetType(i)) >= 0) continue;
+            clip.CopyTrack(i, clip);
+            int made = clip.GetTrackCount() - 1;
+            clip.TrackSetPath(made, own);
+            if (!own.EndsWith(":position", StringComparison.Ordinal)) continue;
+            for (int k = 0; k < clip.TrackGetKeyCount(made); ++k) clip.TrackSetKeyValue(made, k, clip.TrackGetKeyValue(made, k).AsVector2() + by);
+        }
+    }
+
+    protected static int Window(int first, int shown, int count, int picked) => count == 0 ? 0 : Math.Clamp(first, Math.Max(0, picked - shown + 1), Math.Max(0, Math.Min(picked, count - shown)));
+
     public virtual void Open() => Restart(Player("Open"), "open");
 
     public virtual float Length => (float)(Player("Open")?.GetAnimation("open").Length ?? 0);

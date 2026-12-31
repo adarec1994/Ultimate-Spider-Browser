@@ -207,7 +207,9 @@ public partial class Story
 
 public sealed class SavedGame
 {
-    public const int Slots = 3, Roam = Slots, Party = Slots + 1;
+    public const int Roam = -1, Party = -2;
+    private const string Folder = "user://saves";
+    private static int[]? _known;
     public Dictionary<string, int[]> Cells { get; } = [];
     public Dictionary<string, float> Facts { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, int>? Growth;
@@ -219,6 +221,10 @@ public sealed class SavedGame
 
     private static string PathOf(int slot) => slot switch { Roam => "user://saves/FreeRoam.cfg", Party => "user://saves/Multiplayer.cfg", _ => $"user://saves/Save{slot}.cfg" };
     public static bool Exists(int slot) => FileAccess.FileExists(PathOf(slot));
+    public static IReadOnlyList<int> All => _known ??= [.. DirAccess.GetFilesAt(Folder).Select(Slot).Where(s => s >= 0).Select(s => (Slot: s, When: Changed(s))).OrderByDescending(s => s.When).ThenByDescending(s => s.Slot).Select(s => s.Slot)];
+    public static int Next => All.DefaultIfEmpty(-1).Max() + 1;
+    public static void Look() => _known = null;
+    private static int Slot(string file) => file.StartsWith("Save", StringComparison.Ordinal) && file.EndsWith(".cfg", StringComparison.Ordinal) && int.TryParse(file.AsSpan(4, file.Length - 8), System.Globalization.NumberStyles.None, null, out int slot) ? slot : -1;
     public static ulong Changed(int slot) => FileAccess.GetModifiedTime(PathOf(slot));
 
     public static SavedGame? Load(int slot)
@@ -248,7 +254,8 @@ public sealed class SavedGame
         foreach (var (name, cells) in Cells) file.SetValue("variables", name, cells);
         foreach (var (name, value) in Facts) file.SetValue("facts", name, value);
         foreach (var (name, value) in Growth ?? []) file.SetValue("agent_venom", name, value);
-        DirAccess.MakeDirRecursiveAbsolute("user://saves");
+        Look();
+        DirAccess.MakeDirRecursiveAbsolute(Folder);
         string path = PathOf(slot);
         if (file.Save(path + ".new") != Error.Ok) return false;
         if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(path);

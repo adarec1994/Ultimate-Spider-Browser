@@ -3,6 +3,7 @@ using SpiderBrowser.Archive;
 using SpiderBrowser.Frontend.Ui;
 using SpiderBrowser.Models;
 using SpiderBrowser.Player;
+using SpiderBrowser.Story;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -119,6 +120,7 @@ public partial class MainMenu : Control
 
     private void Enter(Screen screen, int selection = 0)
     {
+        SavedGame.Look();
         if (screen == Screen.Options) _display.Begin();
         if (screen == Screen.City) _city?.ResumePlay();
         if (screen == Screen.Credits || _roll != null) Roll(screen == Screen.Credits);
@@ -416,7 +418,7 @@ public partial class MainMenu : Control
 
     private void PauseCity()
     {
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        Pads.Show();
         if (_display.ShowFps && _city?.GetViewport().GetCamera3D() is { } eye) _city.Census(eye);
         _inPause = true;
         _city?.Story?.KeepRoam();
@@ -562,7 +564,7 @@ public partial class MainMenu : Control
                     case Entry.NewGame: NameNew(); break;
                     case Entry.FreeRoam when StoryRuns && !_city!.Story!.MaySave: Question(Ask.FreeRoam, true, "THE STORY CANNOT BE KEPT AT THIS POINT.\nGO TO FREE ROAM ANYWAY?"); break;
                     case Entry.FreeRoam: Roam(); break;
-                    case Entry.Load: Enter(Screen.Load, Math.Max(0, Newest)); break;
+                    case Entry.Load: Enter(Screen.Load); break;
                     case Entry.Credits: Enter(Screen.Credits); break;
                     case Entry.Options: OpenOptions(); break;
                     case Entry.Online: OpenOnline(); break;
@@ -649,20 +651,15 @@ public partial class MainMenu : Control
         return whole;
     }
 
-    private void Turns(InputEventMouseButton wheel, Vector2 point)
+    private void Turns(InputEventMouseButton wheel)
     {
         if (wheel.ButtonIndex is MouseButton.WheelLeft or MouseButton.WheelRight || Notches(wheel) is not (not 0 and var by)) return;
-        if (_ask == Ask.None && _screen == Screen.Options && Options.Wheel(by))
+        if (_ask != Ask.None || _choices.Length == 0 || _screen is Screen.Message or Screen.Art)
         {
-            if (HitTest(point) is >= 0 and var under) Select(under);
-            else
-            {
-                int least = Options.First, most = Options.Last;
-                if (_selection < least || _selection > most) Select(Math.Clamp(_selection, least, most));
-            }
+            Move(Math.Sign(by));
             return;
         }
-        Move(Math.Sign(by));
+        Select(Math.Clamp(_selection + by, _screen == Screen.Menu && !HasCity ? 1 : 0, _choices.Length - 1));
     }
 
     private void Read(InputEvent e)
@@ -726,7 +723,12 @@ public partial class MainMenu : Control
             bool click = e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left };
             if (e is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight } wheel)
             {
-                Turns(wheel, point);
+                Turns(wheel);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (!Pads.Pointing && !click)
+            {
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -737,7 +739,7 @@ public partial class MainMenu : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (_screen == Screen.Options && (click || e is InputEventMouseMotion { ButtonMask: var held } && (held & MouseButtonMask.Left) != 0) && Options.Drag(point) is { } dragged)
+            if ((click || e is InputEventMouseMotion { ButtonMask: var held } && (held & MouseButtonMask.Left) != 0) && (_screen == Screen.Options ? Options.Drag(point) : Current?.Drag(point)) is { } dragged)
             {
                 Select(dragged);
                 GetViewport().SetInputAsHandled();
