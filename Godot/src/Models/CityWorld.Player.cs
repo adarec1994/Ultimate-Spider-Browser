@@ -8,7 +8,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
     internal bool IsVenom => _hero is { Huge: true };
@@ -56,7 +56,7 @@ public partial class CityWorld
     {
         if (Engine.IsEditorHint() || _runtime == null || !BuildCollision || !PlayAsSpiderMan) return null;
         var role = StartingRole();
-        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent ? HeroRole.Spider.Pack : role.Pack);
+        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent || role == HeroRole.Torch ? HeroRole.Spider.Pack : role.Pack);
     }
 
     private void BuildPlayer()

@@ -326,7 +326,7 @@ public partial class StoryHud
             }
             bool sable = _hud._city.Role == Player.HeroRole.Sable, rhino = _hud._city.Role == Player.HeroRole.Rhino, goblin = _hud._city.Role == Player.HeroRole.Goblin;
             if (rhino) face = RhinoMark.Pin(_hud.Panel, items.Picture("map_icon_spidey"));
-            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : goblin ? GoblinMark.Light : _hud._city.Role == Player.HeroRole.Electro ? ElectroMark.Light : _hud._city.Role == Player.HeroRole.Boomerang ? BoomerangMark.Light : _hud._city.Role == Player.HeroRole.Shocker ? ShockerMark.Light : _hud._city.Role == Player.HeroRole.Agent ? ShieldMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : _hud._city.Role == Player.HeroRole.Beetle ? BeetleMark.Light : Marks[0], 0);
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : goblin ? GoblinMark.Light : _hud._city.Role == Player.HeroRole.Electro ? ElectroMark.Light : _hud._city.Role == Player.HeroRole.Boomerang ? BoomerangMark.Light : _hud._city.Role == Player.HeroRole.Shocker ? ShockerMark.Light : _hud._city.Role == Player.HeroRole.Agent ? ShieldMark.Light : _hud._city.Role == Player.HeroRole.Torch ? TorchMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : _hud._city.Role == Player.HeroRole.Beetle ? BeetleMark.Light : Marks[0], 0);
             face = null;
             _marked.Clear();
             void Add(Vector3 place, int icon, int ring) =>

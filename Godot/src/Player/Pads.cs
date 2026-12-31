@@ -177,7 +177,17 @@ internal static class Pads
         return MathF.CopySign(Math.Clamp((MathF.Abs(raw) - Rest) / Reach, 0f, 1f), raw);
     }
 
-    internal static Vector2 Left => new(Lean(JoyAxis.LeftX), Lean(JoyAxis.LeftY));
+    internal static Vector2 Left
+    {
+        get
+        {
+            var raw = new Vector2(MathF.Truncate(Input.GetJoyAxis(Device, JoyAxis.LeftX) * 128f), MathF.Truncate(Input.GetJoyAxis(Device, JoyAxis.LeftY) * 128f));
+            float share = Math.Clamp((raw.Length() - Rest) / Reach, 0f, 1f);
+            if (share <= 0f) return Vector2.Zero;
+            var way = new Vector2(Lean(JoyAxis.LeftX), Lean(JoyAxis.LeftY));
+            return (way.IsZeroApprox() ? raw : way).Normalized() * share;
+        }
+    }
     internal static Vector2 Right => new(Lean(JoyAxis.RightX), Lean(JoyAxis.RightY));
     internal static bool Pressed(JoyButton button) => Input.IsJoyButtonPressed(Device, button);
     internal static bool Pulled(JoyAxis trigger) => Input.GetJoyAxis(Device, trigger) >= Push;
