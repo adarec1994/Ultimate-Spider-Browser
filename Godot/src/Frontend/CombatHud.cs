@@ -506,7 +506,7 @@ public partial class CombatHud : Control
     {
         if (Panel("HEALTHBAR_THUG") is not { } bar || GetViewport().GetCamera3D() is not { } camera) return;
         var role = _city.Role;
-        bool showWeb = role == Player.HeroRole.Spider || role == Player.HeroRole.Gwen || role == Player.HeroRole.Miles;
+        bool showWeb = role == Player.HeroRole.Spider || role.Guest;
         foreach (var enemy in (_city.Life?.Bars() ?? []).Concat(_city.Tale?.Bars() ?? []))
         {
             var at = enemy.Head + Vector3.Up * 0.9f;

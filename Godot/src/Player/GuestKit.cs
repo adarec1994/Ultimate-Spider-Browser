@@ -24,6 +24,7 @@ internal sealed record GuestKit(string Prefix, string Home)
     internal Handheld? Holds { get; init; }
 
     internal string Moves => Home + "/moves.res";
-    internal string Voice => Home + "/voice.res";
+    internal string Speaks { get; init; } = "";
+    internal string Voice => (Speaks.Length > 0 ? Speaks : Home) + "/voice.res";
     internal string Clip(string name) => $"{Prefix}_{name}";
 }

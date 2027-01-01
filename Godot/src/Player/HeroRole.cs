@@ -9,6 +9,7 @@ internal sealed record HeroRole(string Name, string Title, bool Symbiote = false
     internal static readonly HeroRole Spider = new("SpiderMan", "SPIDER-MAN", Icon: "U_I_BIG_SPIDEY"), Venom = new("Venom", "VENOM", Symbiote: true, Icon: "U_I_BIG_VENOM"),
         Gwen = new("SpiderGwen", "SPIDER-GWEN", Figure: "res://characters/spider_gwen/original.res", Kit: GwenData.Kit),
         Miles = new("MilesMorales", "MILES MORALES", Figure: "res://characters/miles_morales/miles_morales.res", Kit: MilesData.Kit),
+        Girl = new("SpiderGirl", "SPIDER-GIRL", Figure: "res://characters/spider_girl/spider_girl.res", Kit: GirlData.Kit),
         Sable = new("SilverSable", "SILVER SABLE", Home: "PK_V04_VENOM_VS_SILVER_SABLE", Icon: "U_I_BIG_SABLE", Roams: true),
         Torch = new("HumanTorch", "HUMAN TORCH", Home: "CH_VWR_JOHNNY_STORM", Icon: "U_I_BIG_HUMANTORCH", Roams: true),
         Carnage = new("Carnage", "CARNAGE", Symbiote: true, Home: "CH_VWR_CARNAGE", Icon: "U_I_BIG_CARNAGE", Roams: true),
@@ -24,7 +25,7 @@ internal sealed record HeroRole(string Name, string Title, bool Symbiote = false
         Gunner = new("MercGunner", "MERC: MACHINE GUN", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true), Shotgunner = new("MercShotgun", "MERC: SHOTGUN", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true),
         Grenadier = new("MercGrenadier", "MERC: GRENADES", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true), Rifleman = new("MercRifle", "MERC: ENERGY RIFLE", Home: "CH_VWR_GMU_SABLE_MERC", Icon: "U_I_BIG_SABLE_MERC", Roams: true);
     internal static readonly HeroRole[] Mercs = [Gunner, Shotgunner, Grenadier, Rifleman];
-    internal static readonly HeroRole[] All = [Spider, Venom, Gwen, Miles, Sable, Torch, Carnage, Rhino, Wolverine, Beetle, Goblin, Electro, Boomerang, Shocker, Agent, Officer, .. Mercs];
+    internal static readonly HeroRole[] All = [Spider, Venom, Gwen, Miles, Girl, Sable, Torch, Carnage, Rhino, Wolverine, Beetle, Goblin, Electro, Boomerang, Shocker, Agent, Officer, .. Mercs];
 
     internal string Scene => $"res://src/Player/{Name}.tscn";
     internal string Pack => Home.Length > 0 ? Home : Symbiote ? "VENOM" : "ULTIMATE_SPIDERMAN";
@@ -34,7 +35,7 @@ internal sealed record HeroRole(string Name, string Title, bool Symbiote = false
     internal bool Hired => Array.IndexOf(Mercs, this) >= 0;
     internal bool Joins => Guest;
     internal bool Changes => this == Officer;
-    internal HeroCostume[] Suits => this == Officer ? HeroCostume.Officer : this == Carnage || Massive ? [HeroCostume.Default(true)] : Symbiote ? HeroCostume.Venom : this == Spider ? HeroCostume.Spider : this == Gwen ? HeroCostume.Gwen : this == Miles ? HeroCostume.Miles : [HeroCostume.Default(false)];
+    internal HeroCostume[] Suits => this == Officer ? HeroCostume.Officer : this == Carnage || Massive ? [HeroCostume.Default(true)] : Symbiote ? HeroCostume.Venom : this == Spider ? HeroCostume.Spider : this == Gwen ? HeroCostume.Gwen : this == Miles ? HeroCostume.Miles : this == Girl ? HeroCostume.Girl : [HeroCostume.Default(false)];
     internal bool Available(GameAssets assets) => Guest ? ResourceLoader.Exists(Figure) : assets.TryGet($"game://packs/pc/{Pack}.PCPACK", out _);
 
     internal static HeroRole? Named(string name)

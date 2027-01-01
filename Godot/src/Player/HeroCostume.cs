@@ -38,6 +38,11 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
     [
         new(0, "MILES_MORALES", "") { Figure = "res://characters/miles_morales/miles_morales.res", Title = "MILES MORALES" }
     ];
+    internal static readonly HeroCostume[] Girl =
+    [
+        new(0, "SPIDER_GIRL", "") { Figure = "res://characters/spider_girl/spider_girl.res", Title = "SPIDER-GIRL" },
+        new(0, "SPIDER_GIRL_2099", "") { Figure = "res://characters/spider_girl/spider_girl_2099.res", Title = "SPIDER-GIRL 2099" }
+    ];
 
     internal static readonly HeroCostume[] Officer =
     [

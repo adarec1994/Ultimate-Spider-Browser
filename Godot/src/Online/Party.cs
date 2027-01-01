@@ -22,7 +22,7 @@ internal sealed record Listing(GameInfo Game, IPEndPoint At, int Ping, double He
 
 internal sealed class Party : IDisposable
 {
-    public const int FirstPort = 27640, Ports = 10, MostPlayers = 3;
+    public const int FirstPort = 27640, Ports = 10, MostPlayers = 4;
     private const int LongestFromHost = 1 << 26;
     private const byte Roster = 0;
     private const int MostHosts = 200, MostSeekers = 60, PacketsAtOnce = 400;

@@ -75,7 +75,7 @@ public partial class CityWorld
         }
         _spiderSuit = HeroCostume.Default(false);
         _venomSuit = HeroCostume.Default(true);
-        (_gwenSuit, _milesSuit) = (HeroCostume.Gwen[0], HeroCostume.Miles[0]);
+        (_gwenSuit, _milesSuit, _girlSuit) = (HeroCostume.Gwen[0], HeroCostume.Miles[0], HeroCostume.Girl[0]);
         (_webhead, _fiend) = (HeroRole.Spider, HeroRole.Venom);
         Story.Begin(saved);
         Become("ULTIMATE_SPIDERMAN");

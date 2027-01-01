@@ -9,7 +9,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent,PoliceOfficer,MercGunner,MercShotgun,MercGrenadier,MercRifle")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SpiderGirl,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent,PoliceOfficer,MercGunner,MercShotgun,MercGrenadier,MercRifle")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
     internal bool IsVenom => _hero is { Huge: true };
@@ -26,11 +26,11 @@ public partial class CityWorld
     internal bool Unlocked => Story == null || Story.Finished || AllCharacters && OS.HasFeature("editor");
     internal bool CanSwitchHero => _playing && _hero is { Down: false } && Tokens?.Racing != true && !(Visiting && Hud?.Darkens == true) && (Story == null || Story.CanSwitch);
     private bool _playing;
-    private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0], _milesSuit = HeroCostume.Miles[0];
+    private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0], _milesSuit = HeroCostume.Miles[0], _girlSuit = HeroCostume.Girl[0];
 
     private readonly Dictionary<HeroRole, HeroCostume> _roamSuits = [];
 
-    internal HeroCostume Worn(HeroRole role) => role.Changes ? _roamSuits.GetValueOrDefault(role, role.Suits[0]) : role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : HeroCostume.Default(false);
+    internal HeroCostume Worn(HeroRole role) => role.Changes ? _roamSuits.GetValueOrDefault(role, role.Suits[0]) : role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : role == HeroRole.Girl ? _girlSuit : HeroCostume.Default(false);
     internal HeroCostume[] Wardrobe(HeroRole role) => Array.FindAll(role.Suits, s => s.Available(_runtime!) && (Story == null || role != HeroRole.Spider || Story.Owns(s)));
 
     private static Skeleton3D Rig(SpiderMan hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");
@@ -132,11 +132,12 @@ public partial class CityWorld
         if (!CanSwitchHero || !role.Available(_runtime!) || !Free(role) || !Open(role)) return false;
         suit ??= Worn(role);
         if (role == Role && suit == Worn(role)) return false;
-        var before = (_webhead, _fiend, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit);
+        var before = (_webhead, _fiend, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit, _girlSuit);
         if (role.Symbiote) _fiend = role;
         else _webhead = role;
         if (role == HeroRole.Gwen) _gwenSuit = suit;
         if (role == HeroRole.Miles) _milesSuit = suit;
+        if (role == HeroRole.Girl) _girlSuit = suit;
         var wore = Worn(role);
         if (role.Changes) _roamSuits[role] = suit;
         bool done;
@@ -149,7 +150,7 @@ public partial class CityWorld
             done = role != Role ? SwitchHero(role, false) : Dress(suit);
         }
         if (!done && role.Changes) _roamSuits[role] = wore;
-        if (!done) (_webhead, _fiend, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit) = before;
+        if (!done) (_webhead, _fiend, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit, _girlSuit) = before;
         return done;
     }
 
