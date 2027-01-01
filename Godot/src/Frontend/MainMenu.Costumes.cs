@@ -204,6 +204,11 @@ public partial class MainMenu
             DrawTextureRect(bust, bounds, false);
             return;
         }
+        if (suit.Bust.Length > 0 && ResourceLoader.Exists(suit.Bust))
+        {
+            DrawTextureRect(GD.Load<Texture2D>(suit.Bust), bounds, false);
+            return;
+        }
         if (!_panel.CostumeIcons.TryGetValue(suit.Icon, out var icon))
         {
             _panel.Body.Write(this, (Array.IndexOf(Outfits, suit) + 1).ToString(), bounds.GetCenter() - Vector2.Down * 10, 1, Colors.White, true);

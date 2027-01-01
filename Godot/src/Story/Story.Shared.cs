@@ -45,7 +45,7 @@ public partial class Story
         public readonly Dictionary<StorySound, (int Id, double Since)> HeardOf = [];
         public byte[] Stage = [], Board = [];
         public SceneStage? Scene;
-        public StoryFilm? Film;
+        public CanvasLayer? Film;
         public int Shares;
     }
 
@@ -141,11 +141,11 @@ public partial class Story
                 });
             else news.Add(News.SceneOver);
         }
-        var film = _film is { Over: false } ? _film : null;
+        CanvasLayer? film = _film is { Over: false } ? _film : _cover is { Over: false } ? _cover : null;
         if (film != telling.Film)
         {
             telling.Film = film;
-            news.Add(News.Film, to => to.Write(film == null ? "" : _filmName));
+            news.Add(News.Film, to => to.Write(film is MissionCover cover ? CoverMark + cover.Title : film == null ? "" : _filmName));
         }
         Depict(news);
         byte[] board = Bytes(WriteBoard);

@@ -36,9 +36,14 @@ layout_mode = 0
 offset_left = 0
 offset_top = 0
 offset_right = 500
-offset_bottom = 175
+offset_bottom = 150
 mouse_filter = 2
 theme_override_constants/separation = 0
+
+[node name="Game" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "page:Game"
+Caption = "GAME"
 
 [node name="Sound" parent="Pages/Top" instance=ExtResource("3")]
 layout_mode = 2
@@ -60,22 +65,42 @@ layout_mode = 2
 Option = "page:Controls"
 Caption = "CONTROLS"
 
-[node name="Tips" parent="Pages/Top" instance=ExtResource("3")]
+[node name="Back" parent="Pages/Top" instance=ExtResource("3")]
+layout_mode = 2
+Option = "back"
+Caption = "BACK"
+
+[node name="Game" type="VBoxContainer" parent="Pages"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 500
+offset_bottom = 150
+mouse_filter = 2
+theme_override_constants/separation = 0
+visible = false
+
+[node name="Tips" parent="Pages/Game" instance=ExtResource("3")]
 layout_mode = 2
 Option = "tips"
 Caption = "TUTORIALS & INFO"
 
-[node name="Ragdolls" parent="Pages/Top" instance=ExtResource("3")]
+[node name="Ragdolls" parent="Pages/Game" instance=ExtResource("3")]
 layout_mode = 2
 Option = "ragdolls"
 Caption = "RAGDOLL PHYSICS"
 
-[node name="Discord" parent="Pages/Top" instance=ExtResource("3")]
+[node name="Sketches" parent="Pages/Game" instance=ExtResource("3")]
+layout_mode = 2
+Option = "sketches"
+Caption = "MISSION COVERS"
+
+[node name="Discord" parent="Pages/Game" instance=ExtResource("3")]
 layout_mode = 2
 Option = "discord"
 Caption = "SHOW ON DISCORD"
 
-[node name="Back" parent="Pages/Top" instance=ExtResource("3")]
+[node name="Back" parent="Pages/Game" instance=ExtResource("3")]
 layout_mode = 2
 Option = "back"
 Caption = "BACK"

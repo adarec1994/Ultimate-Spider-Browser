@@ -43,7 +43,7 @@ internal sealed class MissionPlace
 internal sealed class MissionEntry
 {
     public required MissionTable Table;
-    public string Script = "";
+    public string Script = "", Title = "";
     public string Before = "", After = "";
     public float Nearest, Farthest;
     public int Priority;
@@ -95,8 +95,7 @@ internal sealed class MissionTable
                 place.Conditions = Conditions(Int(r + 92) & 0xFFFF);
             }
             entry.Conditions = Conditions(Int(p + 20) & 0xFFFF);
-            entry.Script = Text();
-            Text();
+            (entry.Script, entry.Title) = (Text(), Text());
             (entry.Before, entry.After) = (Text(), Text());
         }
         _at = _at + 15 & ~15;
@@ -153,7 +152,7 @@ internal sealed class Missions
     private int _turn, _clock, _seconds;
     private float _clockPart, _realPart;
     private bool _leave;
-    private Mission? _next;
+    private Mission? _next, _shown;
 
     public Mission? Current { get; private set; }
     public bool Active => Current != null;
@@ -362,6 +361,12 @@ internal sealed class Missions
 
     private void Bring(Mission mission)
     {
+        if (_shown != mission && _story.Unveil(mission.Entry.Title))
+        {
+            _next = _shown = mission;
+            return;
+        }
+        _shown = null;
         string name = mission.Script.ToUpperInvariant();
         if (!_story.Assets.TryGet($"game://packs/pc/PK_{name}.PCPACK", out var pack))
         {

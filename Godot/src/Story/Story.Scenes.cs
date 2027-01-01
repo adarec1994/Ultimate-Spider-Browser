@@ -17,6 +17,17 @@ internal sealed class StoryScene(string name, SceneStage? stage)
 public partial class Story
 {
     private StoryFilm? _film;
+    private MissionCover? _cover;
+    private const string CoverMark = "cover:";
+    private string _unveiled = "";
+
+    internal bool Unveil(string title)
+    {
+        if (title == "" || title.Equals("fade", StringComparison.OrdinalIgnoreCase) || title.Equals(_unveiled, StringComparison.OrdinalIgnoreCase)) return false;
+        _unveiled = title;
+        return (_cover = MissionCover.Show(this, _assets, title)) != null;
+    }
+
     private SceneStage? _stage;
 
     internal bool Busy => _film is { Over: false } || _stage is { Over: false } || Credits != null;

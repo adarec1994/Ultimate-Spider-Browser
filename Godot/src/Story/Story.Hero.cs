@@ -28,7 +28,7 @@ public partial class Story
     internal bool Stays => _stays && Opening;
     private string? _picked;
 
-    internal bool Owns(HeroCostume suit) => Roams || suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
+    internal bool Owns(HeroCostume suit) => Roams || suit.Added || suit == HeroCostume.Default(false) || Array.IndexOf(HeroCostume.Spider, suit) is >= 0 and var at && Variable("gv_unlockable_costumes", at) is > 0f;
 
     internal bool Choose(bool venom, string pack)
     {

@@ -288,6 +288,12 @@ public partial class Story
             case News.Film:
                 string film = from.ReadString();
                 _film?.End();
+                _cover?.End();
+                if (film.StartsWith(CoverMark, StringComparison.Ordinal))
+                {
+                    Unveil(film[CoverMark.Length..]);
+                    break;
+                }
                 _film = film == "" ? null : StoryFilm.Show(this, _assets, film, _city.EffectsGain);
                 break;
             case News.Sound:

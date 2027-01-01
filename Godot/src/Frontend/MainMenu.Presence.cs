@@ -93,7 +93,7 @@ public partial class MainMenu
         var role = _city!.Role;
         var suit = Known(role, _city.Worn(role));
         string who = Spoken(role.Title), wears = suit == role.Suits[0] || role == HeroRole.Spider && suit == HeroCostume.Default(false) ? "" : Spoken(SuitName(suit));
-        string face = wears.Length > 0 ? "suit_" + Bare(suit).ToLowerInvariant() : "hero_" + role.Name.ToLowerInvariant();
+        string face = wears.Length > 0 && !suit.Added ? "suit_" + Bare(suit).ToLowerInvariant() : "hero_" + role.Name.ToLowerInvariant();
         return new Activity(doing, $"Playing as {who}", picture.Length > 0 ? picture : "roam_" + role.Name.ToLowerInvariant(), about, face, wears.Length > 0 && !wears.Equals(who, StringComparison.OrdinalIgnoreCase) ? $"{who}: {wears}" : who, s_began, Gathered());
     }
 

@@ -24,6 +24,7 @@ public partial class CityWorld
 
     private void ShowLights(float dt)
     {
+        ShowBeams();
         if (_glow is not { } glow || !IsInstanceValid(glow)) return;
         if (Life is ITrafficWorld streets)
             for (int axis = 0; axis < 2; ++axis)

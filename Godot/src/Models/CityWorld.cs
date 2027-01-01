@@ -394,6 +394,7 @@ public partial class CityWorld : Node3D
         placements.Complete();
         objectPrograms?.Complete();
         lod.AddLandmarks(distance, world, detail, 147f * DetailScale, DistrictRange, kind => Mathf.Min(PropRange, ReachOf(kind)));
+        AddTriskelion(city, assets);
         yield return 0.80f;
         LightLamps(world, assets);
         yield return 0.80f;
