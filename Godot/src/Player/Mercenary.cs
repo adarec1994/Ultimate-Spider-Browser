@@ -110,7 +110,7 @@ public partial class Mercenary : Gunner
 
     internal float Loud(Vector3 at) => Math.Clamp(1.25f - at.DistanceTo(City?.ActiveHero?.GlobalPosition ?? Middle) / 90f, 0.15f, 1f);
 
-    internal void Explodes(Vector3 at)
+    internal override void Explodes(Vector3 at)
     {
         ++Explosions;
         Effects?.Show(GetParent(), ShieldEffects.Booms, at);
@@ -122,7 +122,7 @@ public partial class Mercenary : Gunner
         Pads.Shake(0.5f, 0.7f, 0.2f);
     }
 
-    internal void Bounces(Vector3 at) => Sounds?.Play("merc_bounce", Loud(at), 2);
+    internal override void Bounces(Vector3 at) => Sounds?.Play("merc_bounce", Loud(at), 2);
 
     public void Special()
     {

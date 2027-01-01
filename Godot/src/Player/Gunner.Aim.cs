@@ -38,7 +38,7 @@ public abstract partial class Gunner
     public bool Guarding => _guarding;
     public int Parries { get; private set; }
 
-    internal void Equip(GameAssets assets, GameEntry home, Skeleton3D rig, MoveSet moves, ShieldEffects effects, GameEntry gang)
+    internal virtual void Equip(GameAssets assets, GameEntry home, Skeleton3D rig, MoveSet moves, ShieldEffects effects, GameEntry gang)
     {
         (_home, _moves, Effects) = (home, moves, effects);
         _pistol = Fetch(assets, home, Weapon.Owner, Weapon.Name);
@@ -62,6 +62,7 @@ public abstract partial class Gunner
     private protected abstract (string Owner, string Name) Weapon { get; }
     private protected abstract string Shoots { get; }
     private protected virtual bool Clubs => false;
+    private protected virtual float Held => Levelled;
     private protected virtual bool Carries => false;
     private protected virtual bool Keeps => false;
     private protected virtual float Pause => Refire;
@@ -80,12 +81,12 @@ public abstract partial class Gunner
     {
         _aims -= dt;
         _refire -= dt;
-        _aimTime = MathF.Min(Levelled, _aimTime + dt);
+        _aimTime = MathF.Min(Held, _aimTime + dt);
         if ((Stricken || Down || Underwater) && Aiming) Lowers();
         Shown();
     }
 
-    private protected void Shown()
+    private protected virtual void Shown()
     {
         bool strikes = CurrentAttack is { Damage: > 0f } || _guarding;
         if (_gun != null) _gun.Visible = Carries || (Afar == null ? Aiming && !strikes : _told > 0f && !strikes);
@@ -211,7 +212,7 @@ public abstract partial class Gunner
         if (!way.IsZeroApprox()) _way = way.Normalized();
     }
 
-    private protected void Points(float dt)
+    private protected virtual void Points(float dt)
     {
         if (_sight == null) return;
         if (!Aiming)
@@ -295,13 +296,15 @@ public abstract partial class Gunner
         category.StartsWith("Wounded_", StringComparison.OrdinalIgnoreCase) && !category.Contains("Upercut", StringComparison.OrdinalIgnoreCase) ? "wounded_front" :
         category.Equals("Enter_Prop_Physics", StringComparison.OrdinalIgnoreCase) ? Tumbles : Flung;
 
+    private protected virtual string Evasion(float angle, float off, float gap) => off is > 38f and < 142f ? angle > 0f ? GunnerData.RollsLeft : GunnerData.RollsRight : "";
+
     private protected bool Dodge(Vector3 direction)
     {
         if (!Allows("dodge") || Nearest(Close) is not { } enemy) return false;
         var gap = (enemy - Middle).Slide(Up);
         if (gap.IsZeroApprox()) return false;
         float angle = Mathf.RadToDeg(gap.SignedAngleTo(direction, Up)), off = MathF.Abs(angle);
-        string name = off is > 38f and < 142f ? angle > 0f ? GunnerData.RollsLeft : GunnerData.RollsRight : "";
+        string name = Evasion(angle, off, gap.Length());
         if (name == "" || Repertoire.FirstOrDefault(a => a.Name == name) is not { } dodge || City?.Life?.Seek(Middle, gap.Normalized(), false).Mark is not { Alive: true } mark) return false;
         Facing = gap.Normalized();
         return Begin(dodge, mark, direction);
@@ -325,7 +328,7 @@ public abstract partial class Gunner
     private protected override bool Takes(Attack attack, IMark mark, float amount)
     {
         if (City?.Life?.Beaten(mark) == true) return true;
-        if (GunnerData.Force(attack.Name) is not { } force) return false;
+        if (Fight?.Force(attack.Name) is not { } force) return false;
         var push = Onward * force.X + Up * force.Y;
         mark.Struck(new Blow(amount, Harm.Directed, push.Slide(Up).Normalized(), "Enter_Prop_Physics", "", attack.Radius, true, attack) { Count = Combat.Blow.Next(), Binds = Ties, Push = GameSpace.ToGodot(push) });
         return true;

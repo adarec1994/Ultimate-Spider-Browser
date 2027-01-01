@@ -19,7 +19,9 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(369, "ULTIMATE_SPIDERMAN", "U_I_BIG_SPIDEY"),
         new(370, "USM_BLACKSUIT_COSTUME", "U_I_BIG_SPIDEYBLACK") { Webs = Charcoal },
         new(371, "USM_WRESTLING_COSTUME", "U_I_BIG_SPIDEYWRES2"),
-        new(0, "SPIDER_MAN_UNMASKED", "") { Title = "UNMASKED", Home = "ULTIMATE_SPIDERMAN", Body = "ULTIMATE_SPIDERMAN", Head = "PETER_PARKER_COSTUME", Bust = "res://characters/peter_parker/unmasked.res" }
+        new(0, "SPIDER_MAN_UNMASKED", "") { Title = "UNMASKED", Home = "ULTIMATE_SPIDERMAN", Body = "ULTIMATE_SPIDERMAN", Head = "PETER_PARKER_COSTUME", Bust = "res://characters/peter_parker/unmasked.res" },
+        new(0, "SPIDER_MAN_JACKET", "") { Title = "JACKET", Home = "ULTIMATE_SPIDERMAN", Body = "ULTIMATE_SPIDERMAN", Head = "PETER_PARKER_COSTUME", Mixes = Mix.Jacket, Bust = "res://characters/peter_parker/jacket.res" },
+        new(0, "PETER_PARKER_MASKED", "") { Title = "MASKED PETER", Home = "ULTIMATE_SPIDERMAN", Body = "ULTIMATE_SPIDERMAN", Head = "PETER_PARKER_COSTUME", Mixes = Mix.Masked, Bust = "res://characters/peter_parker/masked.res" }
     ];
     internal static readonly HeroCostume[] Venom =
     [
@@ -50,8 +52,15 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "GMU_COP_FAT", "U_I_BIG_COP") { Title = "FAT", Stands = new("CITY_FAT_COP", "GMU_COP_FAT", "gmu_cfidl") }
     ];
 
+    private static HeroCostume Gang(string model, string clip, string icon, string title, string wears, int cut) => new(0, wears, icon) { Title = title, Stands = new("CITY_FTB_GANG", model, clip), Wears = wears, Cut = cut };
+
+    internal static readonly HeroCostume[] MeiThug = [Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "TATTOOS", "gftbb_bhp", 2), Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "VEST", "gftbb_jlshh", 1), Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "SHIRT", "gftbb_s", 0)];
+    internal static readonly HeroCostume[] MeiLieutenant = [Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "DRAGON", "gftbl_bhplf", 0), Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "VEST", "gftbl_vhplf", 2), Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "JACKET", "gftbl_jhhlc", 0)];
+
     internal sealed record Likeness(string Pack, string Model, string Clip);
     internal Likeness? Stands { get; init; }
+    internal string Wears { get; init; } = "";
+    internal int Cut { get; init; }
     internal string Figure { get; init; } = "";
     internal string Title { get; init; } = "";
     private const float Slack = 0.01f;
@@ -60,6 +69,8 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
     private string Home { get; init; } = "";
     private string Body { get; init; } = "";
     private string Head { get; init; } = "";
+    private enum Mix { Face, Jacket, Masked }
+    private Mix Mixes { get; init; }
     internal string Bust { get; init; } = "";
     internal bool Added => Home.Length > 0 || Stands != null;
     internal Color Webs { get; init; } = Colors.White;
@@ -92,6 +103,12 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         {
             int bones = skin.GetBindCount();
             var man = Fit(assets, live, Model(assets, Head, Bare(Head)), Head, skin);
+            if (Mixes != Mix.Face)
+            {
+                mesh = Layered.Join(mesh, man, bones, [.. Enumerable.Range(0, skin.GetBindCount()).Select(i => live.GetBoneGlobalRest(skin.GetBindBone(i)) * skin.GetBindPose(i))], Mixes == Mix.Masked);
+                Cover(live, mesh, skin);
+                return;
+            }
             var calm = Enumerable.Range(0, skin.GetBindCount()).ToArray();
             for (int i = 0; i < calm.Length; ++i)
             {
@@ -107,9 +124,13 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
             skin.AddBind(head, live.GetBoneGlobalRest(head).AffineInverse());
         }
         if (live.GetNodeOrNull<SymbioteChain>("Tongue") is { } tongue) tongue.Layers = Maw ? 0u : 1u;
+        Cover(live, mesh, skin);
+    }
+
+    private static void Cover(Skeleton3D live, ArrayMesh mesh, Skin skin)
+    {
         var geometry = live.GetNode<MeshInstance3D>("Geometry");
-        geometry.Mesh = mesh;
-        geometry.Skin = skin;
+        (geometry.Mesh, geometry.Skin) = (mesh, skin);
     }
 
     private static string Joint(string name)

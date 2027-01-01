@@ -3,7 +3,7 @@ using System;
 
 namespace SpiderBrowser.Player;
 
-internal sealed partial class MercGrenade(Mercenary owner, Vector3 from, Vector3 goal, bool ghost = false) : Node3D
+internal sealed partial class MercGrenade(Gunner owner, Vector3 from, Vector3 goal, bool ghost = false) : Node3D
 {
     private const float Swift = 30f, Falls = 14f, Fuse = 2.6f, Springs = 0.42f, Rolls = 0.72f;
     private Vector3 _speed;
@@ -18,7 +18,7 @@ internal sealed partial class MercGrenade(Mercenary owner, Vector3 from, Vector3
         GlobalPosition = from;
         float time = MathF.Max(0.05f, from.DistanceTo(goal) / Swift);
         _speed = (goal - from) / time + Vector3.Up * (0.5f * Falls * time);
-        if ((_shell = owner.Effects?.Grenade()) is { } shell) AddChild(shell);
+        if ((_shell = owner.Shell()) is { } shell) AddChild(shell);
         AddChild(new BladeTrail(this, 0.14f));
         ResetPhysicsInterpolation();
     }

@@ -19,16 +19,18 @@ internal static class GunnerData
         internal string Extras { get; init; } = "";
         internal string Entity { get; init; } = "";
         internal string Look { get; init; } = "";
+        internal Fight Fight { get; init; } = Plain;
         internal Func<GameAssets, GameEntry, Outfit?>? Wears { get; init; }
+        internal int Cut { get; init; } = OfficerData.Badge;
     }
 
     internal readonly record struct Own(string State, string Clip, bool Round = false, uint Blend = Soft, string Kind = Foot, ClipHeight.Rule High = ClipHeight.Rule.Treads);
 
     internal const string Gang = "CITY_FTB_GANG";
     private const string Acrobat = "CH_VWR_SABLE", Roller = "CH_VWR_SHOCKER", Teacher = "ULTIMATE_SPIDERMAN";
-    private const string Foot = "Idle_Walk_Run", Landing = "JUMP_LAND", Aloft = "OFFICER_ALOFT", Guard = "OFFICER_GUARD", Parry = "OFFICER_PARRY";
+    internal const string Foot = "Idle_Walk_Run", Landing = "JUMP_LAND", Aloft = "OFFICER_ALOFT", Guard = "OFFICER_GUARD", Parry = "OFFICER_PARRY";
     private const uint Soft = 0x40, Hard = 0x20, Slow = 0x80, Drawn = 0x1F0;
-    private const float End = 99f;
+    internal const float End = 99f;
     internal const float Hardy = 120f;
 
     internal const string Guards = "Officer_Guard", Parries = "Officer_Parry", Arrests = "Officer_Arrests", Drives = "Officer_Drives", GetsIn = "Officer_Gets_In", GetsOut = "Officer_Gets_Out",
@@ -37,10 +39,10 @@ internal static class GunnerData
     private const string Strike1 = "Officer_Strike_1", Strike2 = "Officer_Strike_2", Strike3 = "Officer_Strike_3", Chop = "Officer_Spin_Chop", Kick1 = "Officer_Kick_1", Kick2 = "Officer_Kick_2",
         Smash = "Officer_Smash", Sweep = "Officer_Sweep", Lunge = "Officer_Lunge", Tosses = "Officer_Toss";
 
-    private enum School { Own, Fists, Boss, Blades, Acrobat, Roller }
-    private readonly record struct Piece(string State, string Kind, School From, string Clip, float Start = 0f, float Stop = End, float Speed = 1f, bool Round = false, uint Blend = Soft, float Lands = -1f, string Limb = "", float[]? Beats = null, float Reach = 1f, ClipHeight.Rule High = ClipHeight.Rule.Treads);
-    private const string LeftHand = "BIP01 L HAND", RightHand = "BIP01 R HAND", LeftFoot = "BIP01 L FOOT", RightFoot = "BIP01 R FOOT", Root = "FAKEROOT";
-    private const ClipHeight.Rule Rests = ClipHeight.Rule.Rests;
+    internal enum School { Own, Fists, Boss, Blades, Acrobat, Roller }
+    internal readonly record struct Piece(string State, string Kind, School From, string Clip, float Start = 0f, float Stop = End, float Speed = 1f, bool Round = false, uint Blend = Soft, float Lands = -1f, string Limb = "", float[]? Beats = null, float Reach = 1f, ClipHeight.Rule High = ClipHeight.Rule.Treads);
+    internal const string LeftHand = "BIP01 L HAND", RightHand = "BIP01 R HAND", LeftFoot = "BIP01 L FOOT", RightFoot = "BIP01 R FOOT", Root = "FAKEROOT";
+    internal const ClipHeight.Rule Rests = ClipHeight.Rule.Rests;
 
     private static readonly Piece[] Pieces =
     [
@@ -49,13 +51,17 @@ internal static class GunnerData
         new("StdJumpLandToIdl", Landing, School.Acrobat, "ss_jmplndfd", 0.27f, High: Rests), new("StdJumpLandToRun", Landing, School.Acrobat, "ss_jmplndfd", 0.27f, 0.55f, High: Rests),
         new(Guards, Guard, School.Fists, "gftbb_block", 0.1f, End, Round: true), new(Parries, Parry, School.Fists, "gftbb_block", 0f, 0.4f),
 
+        new(RollsLeft, RollsLeft, School.Roller, "sh_rolldodgelt", 0.12f, 0.95f, 1.15f, Beats: [0.5f, 0.6f, 0.7f], Reach: 0.8f), new(RollsRight, RollsRight, School.Roller, "sh_rolldodgert", 0.12f, 0.95f, 1.15f, Beats: [0.5f, 0.6f, 0.7f], Reach: 0.8f)
+    ];
+
+    private static readonly Piece[] Blows =
+    [
         new(Strike1, Strike1, School.Fists, "gftbb_tonfuattack1", 0.45f, 1.5f, 1.2f, Lands: 0.21f, Limb: RightHand, Beats: [0.33f, 0.4f, 0.47f]), new(Strike2, Strike2, School.Blades, "gftbl_sweep", 0.55f, 1.6f, 1.35f, Lands: 0.28f, Limb: RightHand, Beats: [0.33f, 0.4f, 0.47f, 0.55f]),
         new(Strike3, Strike3, School.Fists, "gftbb_tonfuattack2", 0.4f, 1.35f, 1.1f, Lands: 0.24f, Limb: RightHand, Beats: [0.38f, 0.45f, 0.53f]), new(Chop, Chop, School.Boss, "gftboss_spinchop", 0.38f, End, 1.15f, Lands: 0.37f, Limb: RightHand, Beats: [0.6f, 0.7f, 0.8f]),
         new(Kick1, Kick1, School.Acrobat, "ss_kick1", 0.08f, Lands: 0.25f, Limb: RightFoot, Beats: [0.4f, 0.47f, 0.55f]), new(Kick2, Kick2, School.Acrobat, "ss_kcksider", 0.47f, 1.4f, 1.1f, Lands: 0.23f, Limb: RightFoot, Beats: [0.4f, 0.5f, 0.6f]),
         new(Smash, Smash, School.Boss, "gftboss_punrstab", 0.4f, End, 1.15f, Lands: 0.32f, Limb: RightHand, Beats: [0.55f, 0.65f, 0.75f]),
         new(Sweep, Sweep, School.Blades, "gftbl_sweep", 0.55f, 1.75f, 1.15f, Lands: 0.33f, Limb: RightHand, Beats: [0.6f, 0.7f, 0.8f]), new(Lunge, Lunge, School.Blades, "gftbl_stab", 0.25f, 1.35f, 1.1f, Lands: 0.36f, Limb: RightHand, Beats: [0.6f, 0.7f]),
-        new(Tosses, Tosses, School.Acrobat, "ss_defkckthrow", Lands: 0.33f, Limb: RightFoot, Beats: [1.05f, 1.15f]),
-        new(RollsLeft, RollsLeft, School.Roller, "sh_rolldodgelt", 0.12f, 0.95f, 1.15f, Beats: [0.5f, 0.6f, 0.7f], Reach: 0.8f), new(RollsRight, RollsRight, School.Roller, "sh_rolldodgert", 0.12f, 0.95f, 1.15f, Beats: [0.5f, 0.6f, 0.7f], Reach: 0.8f)
+        new(Tosses, Tosses, School.Acrobat, "ss_defkckthrow", Lands: 0.33f, Limb: RightFoot, Beats: [1.05f, 1.15f])
     ];
 
     internal static Own[] Sidesteps(string prefix, string walk) =>
@@ -63,11 +69,13 @@ internal static class GunnerData
         .. Ways.Select(way => way == "Ahead" ? new Own(Strafes + way, walk, true) : new Own(Strafes + way, $"{prefix}_strafe{way.Replace("Ahead", "fd").Replace("Back", "bk").Replace("Left", "lt").Replace("Right", "rt")}", true))
     ];
 
-    private readonly record struct Strike(string Kind, uint Button, string[] After, float Near, float Far, float Damage, string Reaction, float Apart, float Radius = 0.5f, Style Style = Style.Blow, Approach Approach = Approach.Step, float Away = 0f, float Up = 0f);
-    private const uint AnyWay = 0x7FA00000, ToRight = 0x06000000, ToLeft = 0x01800000;
-    private const uint Punch = 1, Kick = 2, Grab = 0x10, Jump = 0x20;
-    private const float Near = 3.2f, Far = 9f;
-    private static readonly string[] Dodged = [RollsLeft, RollsRight], Ends = [Chop, Smash, Sweep, Lunge, Tosses], Still = [Foot, Landing, Guard], Fresh = [.. Still, .. Ends, .. Dodged], Links = [Strike1, Strike2, Strike3, Kick1, Kick2];
+    internal readonly record struct Strike(string Kind, uint Button, string[] After, float Near, float Far, float Damage, string Reaction, float Apart, float Radius = 0.5f, Style Style = Style.Blow, Approach Approach = Approach.Step, float Away = 0f, float Up = 0f);
+    internal const uint AnyWay = 0x7FA00000, Ahead = 0x60000000, ToRight = 0x06000000, ToLeft = 0x01800000, Backward = 0x18000000 | MoveTree.Still;
+    internal const uint Punch = 1, Kick = 2, Grab = 0x10, Jump = 0x20;
+    internal const float Near = 3.2f, Far = 9f;
+    private static readonly string[] Dodged = [RollsLeft, RollsRight], Ends = [Chop, Smash, Sweep, Lunge, Tosses];
+    internal static readonly string[] Still = [Foot, Landing, Guard];
+    private static readonly string[] Fresh = [.. Still, .. Ends, .. Dodged], Links = [Strike1, Strike2, Strike3, Kick1, Kick2];
 
     private static readonly Strike[] Strikes =
     [
@@ -80,9 +88,13 @@ internal static class GunnerData
         new(Chop, Punch, [Parry], 0f, 5f, 14f, "Knock_Down_Blow", 1.2f, 0.9f, Style.Heavy, Away: 8f, Up: 4f), new(Smash, Kick, [Parry], 0f, 5f, 14f, "Knock_Down_Blow", 1.2f, 0.8f, Style.Heavy, Away: 4f, Up: 6f)
     ];
 
-    private static readonly (string Kind, uint Push)[] Dodges = [(RollsLeft, ToLeft), (RollsRight, ToRight)];
+    internal sealed record Fight(Piece[] Pieces, Strike[] Strikes, (string Kind, uint Push)[] Dodges)
+    {
+        internal string[] Kinds { get; } = [.. Strikes.Select(s => s.Kind).Concat(Dodges.Select(d => d.Kind)).Distinct()];
+        internal Vector2? Force(string kind) => Array.Find(Strikes, s => s.Kind == kind) is { Up: > 0f } strike ? new Vector2(strike.Away, strike.Up) : null;
+    }
 
-    internal static Vector2? Force(string kind) => Array.Find(Strikes, s => s.Kind == kind) is { Up: > 0f } strike ? new Vector2(strike.Away, strike.Up) : null;
+    private static readonly Fight Plain = new(Blows, Strikes, [(RollsLeft, ToLeft), (RollsRight, ToRight)]);
 
     internal static T Create<T>(GameAssets assets, Kit kit, Action<T>? first = null) where T : Gunner
     {
@@ -91,6 +103,7 @@ internal static class GunnerData
         GameEntry Pack(string name) => assets.TryGet($"game://packs/pc/{name}.PCPACK", out var pack) ? pack : throw new InvalidDataException("Missing " + name);
         GameEntry Resource(GameEntry pack, uint type, string name) => pack.Children.FirstOrDefault(e => e.Type == type && e.Hash == GameAssets.Hash(name)) ?? throw new InvalidDataException($"Missing {name} (type {type}).");
         GameEntry home = Pack(kit.Role.Pack), school = Pack(Teacher);
+        Piece[] taught = [.. Pieces, .. kit.Fight.Pieces];
 
         var body = GD.Load<PackedScene>(kit.Role.Scene).Instantiate<T>();
         try
@@ -102,14 +115,14 @@ internal static class GunnerData
             visual.AddChild(rig);
             var library = new AnimationLibrary();
             foreach (var clip in built.GetAnimationList()) library.AddAnimation(clip, (Animation)built.GetAnimation(clip).Duplicate());
-            if (cap != null) Wardrobe.Dress(rig.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, home, model), cap, OfficerData.Badge);
+            if (cap != null) Wardrobe.Dress(rig.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, home, model), cap, kit.Cut);
 
             float stature = RootPath.Of(library.GetAnimation(kit.Idle))?.Floor(0f) ?? visual.Position.Y;
             var height = new ClipHeight(rig, stature);
             var schools = new Dictionary<School, (AnimationLibrary Clips, Dictionary<string, ClipSignal[]> Heard)> { [School.Own] = (library, Signals(home, library, names)) };
             foreach (var clip in library.GetAnimationList()) if (clip != "RESET" && !clip.ToString().Contains("_cara_")) height.Level(library.GetAnimation(clip), ClipHeight.Rule.Treads);
             foreach (var (which, pack, whose) in new[] { (School.Fists, Gang, "GANG_FTB_BASE"), (School.Boss, Gang, "Gang_FTB_boss"), (School.Blades, Gang, "Gang_FTB_LT"), (School.Acrobat, Acrobat, "sable"), (School.Roller, Roller, "SHOCKER") })
-                schools[which] = Learn(assets, Pack(pack), whose, rig, Pieces.Where(p => p.From == which).Select(p => p.Clip).Distinct().ToArray());
+                schools[which] = Learn(assets, Pack(pack), whose, rig, taught.Where(p => p.From == which).Select(p => p.Clip).Distinct().ToArray());
             var own = new MoveSet(assets, home, library, kit.Name);
 
             var moves = new AnimationLibrary();
@@ -119,14 +132,14 @@ internal static class GunnerData
             var (kinds, flags, ways) = (new Dictionary<string, uint>(), new Dictionary<string, uint>(), new Dictionary<string, uint>());
             void State(string state, string clip, uint kind, uint blend, uint way) => (states[state], kinds[state], flags[state], ways[state]) = (clip, kind, blend, way);
             foreach (var move in own.All) State(move.State, move.Clip, move.Kind, move.Flags, move.Way);
-            foreach (var (clip, until, speed) in new[] { (kit.Prefix + "_hitfd", 0.5f, 1.2f), (kit.Prefix + "_hitfd1", 0.55f, 1.2f), (kit.Prefix + "_hitfd2", 0.55f, 1.2f), (kit.Prefix + "_hitfd3", 0.5f, 1.2f), (kit.Prefix + "_tired", 0.15f, 1f) })
+            foreach (var (clip, until, speed) in kit.Prefix.Split(' ').SelectMany(own => new[] { (own + "_hitfd", 0.5f, 1.2f), (own + "_hitfd1", 0.55f, 1.2f), (own + "_hitfd2", 0.55f, 1.2f), (own + "_hitfd3", 0.5f, 1.2f), (own + "_tired", 0.15f, 1f) }))
             {
                 if (!library.HasAnimation(clip)) continue;
                 string made = prefix + "brief_" + clip;
                 moves.AddAnimation(made, ClipWork.Cut(library.GetAnimation(clip), 0f, until, false, speed));
                 foreach (var state in kinds.Keys.Where(s => string.Equals(states[s].AsString(), clip, StringComparison.OrdinalIgnoreCase)).ToArray()) states[state] = made;
             }
-            foreach (var piece in kit.Clips.Select(o => new Piece(o.State, o.Kind, School.Own, o.Clip, Round: o.Round, Blend: o.Blend, High: o.High)).Concat(Pieces))
+            foreach (var piece in kit.Clips.Select(o => new Piece(o.State, o.Kind, School.Own, o.Clip, Round: o.Round, Blend: o.Blend, High: o.High)).Concat(taught))
             {
                 var (clips, heard) = schools[piece.From];
                 var clip = ClipWork.Cut(clips.GetAnimation(piece.Clip), piece.Start, piece.Stop, piece.Round, piece.Speed);
@@ -143,7 +156,8 @@ internal static class GunnerData
             var motion = visual.GetNode<HeroMotion>("AnimationTree");
             (motion.ClipSignals, motion.Flags) = (signals, flags);
             (body.States, body.Kinds, body.Ways) = (states, kinds, ways);
-            body.Repertoire = Table();
+            body.Fight = kit.Fight;
+            body.Repertoire = Table(kit.Fight);
             foreach (var move in body.Repertoire) body.Moves.TryAdd(move.Category, move);
             (body.Logic, body.Limps) = (own.Rules, Falls(Fall.States(MoveSet.Named(assets, home, 3, kit.Name)!.ReadBytes(4 << 20), names).ToDictionary(f => f.Key, f => f.Value)));
             body.IdleWeights = kit.Idles.ToDictionary(i => i.Name, i => i.Weight);
@@ -217,11 +231,11 @@ internal static class GunnerData
         return [.. marks.OrderBy(m => m.Time)];
     }
 
-    private static List<Attack> Table()
+    private static List<Attack> Table(Fight fight)
     {
         var table = new List<Attack>();
-        static Link[] After(string[] kinds) => Array.ConvertAll(kinds, kind => new Link(GameAssets.Hash(kind), Links.Contains(kind) || Ends.Contains(kind) || Dodged.Contains(kind), -1f, 3f));
-        foreach (var strike in Strikes)
+        Link[] After(string[] kinds) => Array.ConvertAll(kinds, kind => new Link(GameAssets.Hash(kind), fight.Kinds.Contains(kind), -1f, 3f));
+        foreach (var strike in fight.Strikes)
         {
             bool aloft = strike.Approach == Approach.Leap;
             var blow = new Attack(GameAssets.Hash(strike.Kind), strike.Kind, strike.Reaction, "Dodge", strike.Damage, strike.Style, strike.Approach, strike.Apart, strike.Radius, 3.5f, false,
@@ -229,8 +243,8 @@ internal static class GunnerData
             table.Add(blow);
             if (!aloft && strike.Near == 0f && strike.Button != Grab && !strike.After.Contains(Parry)) table.Add(blow with { Approach = Approach.None, Cue = blow.Cue with { Wants = MoveTree.Nobody, Far = 1000f, High = 1000f } });
         }
-        foreach (var (kind, push) in Dodges)
-            table.Add(new Attack(GameAssets.Hash(kind), kind, "", "", 0f, Style.Pose, Approach.None, 0f, 0.3f, 2f, false, new Cue(push, Jump, MoveTree.Anybody, 0f, 1000f, 0f, 1000f, 0, After([.. Links, .. Ends, .. Dodged]))));
+        foreach (var (kind, push) in fight.Dodges)
+            table.Add(new Attack(GameAssets.Hash(kind), kind, "", "", 0f, Style.Pose, Approach.None, 0f, 0.3f, 2f, false, new Cue(push, Jump, MoveTree.Anybody, 0f, 1000f, 0f, 1000f, 0, After(fight.Kinds))));
         return table;
     }
 

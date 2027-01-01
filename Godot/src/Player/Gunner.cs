@@ -13,6 +13,7 @@ public abstract partial class Gunner : SpiderMan
 
     internal float Stature = 1f;
     internal NodePath Hips = "";
+    internal GunnerData.Fight? Fight { get; set; }
     internal ShieldEffects? Effects { get; private set; }
 
     protected override bool Braces => false;
@@ -33,7 +34,7 @@ public abstract partial class Gunner : SpiderMan
     public override void _Ready()
     {
         base._Ready();
-        (RunSpeed, WalkSpeed) = (Brisk, Easy);
+        (RunSpeed, WalkSpeed) = (Sprint, Stroll);
         if (Afar == null) AddChild(_reticle = new Reticle());
     }
 
@@ -90,9 +91,9 @@ public abstract partial class Gunner : SpiderMan
 
     private protected override float Tempo(string state) => state switch
     {
-        "RUN" => Math.Clamp(Velocity.Slide(Up).Length() / RunStride, 0.6f, 1.75f),
-        "Walk" => Math.Clamp(Velocity.Slide(Up).Length() / WalkStride, 0.6f, 1.9f),
-        _ when state.StartsWith(GunnerData.Strafes, StringComparison.Ordinal) => Math.Clamp(Velocity.Slide(Up).Length() / StrafeStride, 0.6f, 1.9f),
+        "RUN" => Math.Clamp(Velocity.Slide(Up).Length() / Strides.Run, 0.6f, 1.75f),
+        "Walk" => Math.Clamp(Velocity.Slide(Up).Length() / Strides.Walk, 0.6f, 1.9f),
+        _ when state.StartsWith(GunnerData.Strafes, StringComparison.Ordinal) => Math.Clamp(Velocity.Slide(Up).Length() / Strides.Strafe, 0.6f, 1.9f),
         _ => 1f
     };
 
@@ -180,6 +181,12 @@ public abstract partial class Gunner : SpiderMan
     }
 
     private protected static readonly System.Collections.Generic.HashSet<string> s_shown = [];
+    private protected virtual float Sprint => Brisk;
+    private protected virtual float Stroll => Easy;
+    private protected virtual (float Run, float Walk, float Strafe) Strides => (RunStride, WalkStride, StrafeStride);
     private protected abstract string Moveset { get; }
+    internal virtual Node3D? Shell() => Effects?.Grenade();
+    internal virtual void Explodes(Vector3 at) { }
+    internal virtual void Bounces(Vector3 at) { }
     private protected virtual void Apart(float dt) { }
 }

@@ -26,6 +26,9 @@ internal sealed partial class Portrait : Node
         [HeroRole.Torch] = new(TorchData.Name, new(TorchData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("js_win01", 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.6f, 18.4f, "spine1")),
         [HeroRole.Agent] = new(ShieldData.Name, new(ShieldData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShieldData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Gunner] = Merc(-30f), [HeroRole.Shotgunner] = Merc(28f), [HeroRole.Grenadier] = Merc(-18f), [HeroRole.Rifleman] = Merc(36f),
+        [HeroRole.MeiThug] = new("GANG_FTB_BASE", new("gftbb_idl", 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("gftbb_tonfuattack2", 0.8f, 40f, new(0f, -0.3f), 0.3f, 6.6f, 18.4f, "spine1")),
+        [HeroRole.MeiLieutenant] = new("Gang_FTB_LT", new("gbs_idlnm", 0f, 25f, new(0f, 0f), -0.1f, 2.5f, 18f, "head"), new("gftbl_sweep", 0.7f, -25f, new(0f, -0.3f), 0.3f, 7.4f, 18.4f, "spine1")),
+        [HeroRole.MeiBoss] = new("Gang_FTB_boss", new("gftboss_idlnm", 0f, -28f, new(0f, 0f), -0.1f, 1.8f, 18f, "head"), new("gftboss_idl", 0.3f, 35f, new(0f, -0.25f), 0.3f, 6f, 18.4f, "spine1")),
         [HeroRole.Officer] = new(OfficerData.Name, new(OfficerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(OfficerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Shocker] = new(ShockerData.Name, new(ShockerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShockerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Beetle] = new(BeetleData.Name, new("btl_idl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("btl_flycharge", 0.2f, 50f, new(0f, -0.58f), 0.3f, 7.5f, 18.4f, "spine1"))
@@ -61,8 +64,8 @@ internal sealed partial class Portrait : Node
         var album = _albums[(role, suit)] = new Album();
         try
         {
-            album.Bust = Shoot(assets, role, home, sitter, sitter.Bust, Tall);
-            album.Small = Shoot(assets, role, home, sitter, sitter.Figure, Wide);
+            album.Bust = Shoot(assets, role, suit, home, sitter, sitter.Bust, Tall);
+            album.Small = Shoot(assets, role, suit, home, sitter, sitter.Figure, Wide);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
@@ -72,15 +75,15 @@ internal sealed partial class Portrait : Node
 
     private static Sitter Merc(float turn) => new(MercData.Model, new(MercData.Idle, 0f, turn, new(0f, 0f), -0.1f, 2.1f, 18f, "head"), new(MercData.Idle, 0.5f, -turn, new(0f, -0.25f), 0.3f, 6.6f, 18.4f, "spine1"));
 
-    private SubViewport Shoot(GameAssets assets, HeroRole role, string home, Sitter sitter, Shot shot, Vector2I size)
+    private SubViewport Shoot(GameAssets assets, HeroRole role, HeroCostume suit, string home, Sitter sitter, Shot shot, Vector2I size)
     {
         if (!assets.TryGet($"game://packs/pc/{home}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(sitter.Who)) is not { } model)
             throw new InvalidDataException("the model isn't there.");
         var view = new SubViewport { Size = size, TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
         AddChild(view);
-        var cap = role == HeroRole.Officer ? OfficerData.Cap(assets, pack) : role.Hired ? MercData.Dressed(assets, pack, role) : null;
+        var cap = role == HeroRole.Officer ? OfficerData.Cap(assets, pack) : role.Hired ? MercData.Dressed(assets, pack, role) : role.Ganged ? GangData.Dressed(assets, pack, suit) : null;
         var body = assets.Build(model, out _, out _, animate: false, parts: cap?.Parts);
-        if (cap != null) Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, model), cap, OfficerData.Badge);
+        if (cap != null) Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, model), cap, role.Ganged ? suit.Cut : OfficerData.Badge);
         view.AddChild(body);
         var middle = Vector3.Zero;
         if (body is Skeleton3D rig && assets.Borrow(model, GameAssets.Hash(shot.Clip)) is var (_, pose, _))

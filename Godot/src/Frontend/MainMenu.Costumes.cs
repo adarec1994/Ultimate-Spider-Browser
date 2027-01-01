@@ -105,7 +105,12 @@ public partial class MainMenu
     private Rect2 Slot(int index) => new(52, 96 + 54 * (index - _topFace), 44, 44);
     private int LastFace => Math.Min(_cast.Length, _topFace + FacesShown);
 
-    private static Rect2 SuitSlot(int index) => new(197 + (SuitSize + 8) * index, 344, SuitSize, SuitSize);
+    private const int Roomy = 7;
+    private Rect2 SuitSlot(int index)
+    {
+        int size = Outfits.Length > Roomy ? SuitSize - 3 : SuitSize;
+        return new(197 + (size + (Outfits.Length > Roomy ? 7 : 8)) * index, 344 + (SuitSize - size) / 2, size, size);
+    }
 
     private int CharacterHit(Vector2 point)
     {
@@ -172,7 +177,7 @@ public partial class MainMenu
         }
 
         _panel.Title.Write(this, SelectCharacter, new Vector2(231, 28), 1.14f, Colors.White, false, 340);
-        _panel.Title.Write(this, role.Title, new Vector2(231, 82), 0.89f, Colors.White, false, 297);
+        _panel.Title.Write(this, role.Title, new Vector2(231, 82), 0.89f, Colors.White, false, 284);
         _panel.Body.Write(this, $"{_selection + 1} / {_cast.Length}", new Vector2(560, 88), 0.85f, Colors.White, true);
         if (played && suit == _city.Worn(role)) _panel.Body.Write(this, "PLAYING", new Vector2(226, 140), 0.76f, Lit);
         if (suits.Length > 1) _panel.Body.Write(this, "<  " + SuitName(suit) + "  >", new Vector2(193, 320), 0.76f, Colors.White);

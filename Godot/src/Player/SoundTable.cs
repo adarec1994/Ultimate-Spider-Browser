@@ -124,6 +124,13 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
             if (_foley.TryAdd(on, group) && other._groups.TryGetValue(group, out var sounds)) _groups.TryAdd(group, sounds);
     }
 
+    internal void Take(byte[] data, string group)
+    {
+        var other = new SoundTable(assets, banks);
+        other.Read(data);
+        if (other._groups.TryGetValue(GameAssets.Hash(group), out var sounds)) _groups[GameAssets.Hash(group)] = sounds;
+    }
+
     internal void Recast(Func<string, Choice[], Choice[]> cast)
     {
         foreach (var (key, group) in _groups.ToArray())
