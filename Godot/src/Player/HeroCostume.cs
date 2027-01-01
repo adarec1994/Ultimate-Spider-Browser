@@ -39,6 +39,20 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "MILES_MORALES", "") { Figure = "res://characters/miles_morales/miles_morales.res", Title = "MILES MORALES" }
     ];
 
+    internal static readonly HeroCostume[] Electro =
+    [
+        new(0, "ELECTRO_SUIT", "U_I_BIG_ELEC_SUIT") { Title = "SUITED", Stands = new("ELECTRO_SUIT_PACK", "ELECTRO_SUIT", "elcst_idl") },
+        new(0, "ELECTRO_NOSUIT", "U_I_BIG_ELEC_NOSUIT") { Title = "WITHOUT SUIT", Stands = new("ELECTRO_NOSUIT_PACK", "ELECTRO_NOSUIT", "elcnst_flyidl") }
+    ];
+
+    internal static readonly HeroCostume[] Officer =
+    [
+        new(0, "GMU_COP_THIN", "U_I_BIG_COP") { Title = "THIN", Stands = new("CITY_THIN_COP", "GMU_COP_THIN", "gmu_ctidl") },
+        new(0, "GMU_COP_FAT", "U_I_BIG_COP") { Title = "FAT", Stands = new("CITY_FAT_COP", "GMU_COP_FAT", "gmu_cfidl") }
+    ];
+
+    internal sealed record Likeness(string Pack, string Model, string Clip);
+    internal Likeness? Stands { get; init; }
     internal string Figure { get; init; } = "";
     internal string Title { get; init; } = "";
     private const float Slack = 0.01f;
@@ -48,7 +62,7 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
     private string Body { get; init; } = "";
     private string Head { get; init; } = "";
     internal string Bust { get; init; } = "";
-    internal bool Added => Home.Length > 0;
+    internal bool Added => Home.Length > 0 || Stands != null;
     internal Color Webs { get; init; } = Colors.White;
 
     internal static HeroCostume Default(bool venom) => venom ? Venom[0] : Spider[3];
@@ -63,7 +77,7 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
     private static string Bare(string pack) => pack.Replace("_COSTUME", "");
     private GameEntry? Model(GameAssets assets) => Model(assets, Home.Length > 0 ? Home : Pack, Body.Length > 0 ? Body : Bare(Pack));
 
-    internal bool Available(GameAssets assets) => Figure.Length > 0 ? ResourceLoader.Exists(Figure) : Model(assets) != null && (Head.Length == 0 || Model(assets, Head, Bare(Head)) != null);
+    internal bool Available(GameAssets assets) => Stands is { } own ? assets.TryGet($"game://packs/pc/{own.Pack}.PCPACK", out _) : Figure.Length > 0 ? ResourceLoader.Exists(Figure) : Model(assets) != null && (Head.Length == 0 || Model(assets, Head, Bare(Head)) != null);
 
     internal void Dress(GameAssets assets, Skeleton3D live)
     {

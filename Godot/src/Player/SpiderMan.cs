@@ -84,6 +84,8 @@ public partial class SpiderMan : CharacterBody3D
     private float _offWeb, _sinceTouch, _wallLaunch, _stillTime, _peak;
     private string _hang = "", _nextFly = "";
 
+    internal virtual void Clothe(Models.GameAssets assets, HeroCostume suit) { }
+
     public override void _Ready()
     {
         Visual = GetNode<Node3D>("Visual");

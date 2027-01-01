@@ -60,6 +60,7 @@ internal sealed partial class CarSounds : Node3D
     private readonly VoiceBox _voice = new() { Name = "Voice" };
     private float _hornDelay = 1f, _hornLength = 1f, _hornTimer, _siren, _speed;
     private bool _hornReady;
+    public bool? Pressed { get; set; }
     public int Honks { get; private set; }
     public int Stops { get; private set; }
     public int Remarks { get; private set; }
@@ -168,7 +169,8 @@ internal sealed partial class CarSounds : Node3D
         }
         _siren = Mathf.MoveToward(_siren, car.Siren ? 1f : 0f, dt);
         Set(Loop.Siren, _siren, gain);
-        Horn(car.HeroInWay, gain);
+        if (Pressed is { } on) Set(Loop.Horn, on ? 1f : 0f, gain);
+        else Horn(car.HeroInWay, gain);
     }
 
     private void Horn(bool blocked, float gain)

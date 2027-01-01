@@ -1,6 +1,7 @@
 using Godot;
 using SpiderBrowser.Player;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace SpiderBrowser.Models;
@@ -8,7 +9,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent,PoliceOfficer")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
     internal bool IsVenom => _hero is { Huge: true };
@@ -27,7 +28,9 @@ public partial class CityWorld
     private bool _playing;
     private HeroCostume _spiderSuit = HeroCostume.Default(false), _venomSuit = HeroCostume.Default(true), _gwenSuit = HeroCostume.Gwen[0], _milesSuit = HeroCostume.Miles[0];
 
-    internal HeroCostume Worn(HeroRole role) => role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : HeroCostume.Default(false);
+    private readonly Dictionary<HeroRole, HeroCostume> _roamSuits = [];
+
+    internal HeroCostume Worn(HeroRole role) => role.Changes ? _roamSuits.GetValueOrDefault(role, role.Suits[0]) : role == HeroRole.Carnage || role.Massive ? HeroCostume.Default(true) : role.Symbiote ? _venomSuit : role == HeroRole.Spider ? _spiderSuit : role == HeroRole.Gwen ? _gwenSuit : role == HeroRole.Miles ? _milesSuit : HeroCostume.Default(false);
     internal HeroCostume[] Wardrobe(HeroRole role) => Array.FindAll(role.Suits, s => s.Available(_runtime!) && (Story == null || role != HeroRole.Spider || Story.Owns(s)));
 
     private static Skeleton3D Rig(SpiderMan hero) => hero.GetNode<Skeleton3D>("Visual/Skeleton3D");
@@ -35,6 +38,7 @@ public partial class CityWorld
     private void RestoreCostume(SpiderMan hero)
     {
         var role = HeroRole.Of(hero);
+        if (role.Changes) hero.Clothe(_runtime!, Worn(role));
         if (role.Roams) return;
         if (role.Guest)
         {
@@ -56,7 +60,7 @@ public partial class CityWorld
     {
         if (Engine.IsEditorHint() || _runtime == null || !BuildCollision || !PlayAsSpiderMan) return null;
         var role = StartingRole();
-        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent || role == HeroRole.Torch ? HeroRole.Spider.Pack : role.Pack);
+        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent || role == HeroRole.Officer || role == HeroRole.Torch ? HeroRole.Spider.Pack : role.Pack);
     }
 
     private void BuildPlayer()
@@ -133,22 +137,29 @@ public partial class CityWorld
         else _webhead = role;
         if (role == HeroRole.Gwen) _gwenSuit = suit;
         if (role == HeroRole.Miles) _milesSuit = suit;
+        var wore = Worn(role);
+        if (role.Changes) _roamSuits[role] = suit;
         bool done;
-        if (role.Guest && role == Role) done = Dress(suit);
-        else if (Story != null) done = Story.Choose(role.Symbiote, role.Guest ? HeroCostume.Default(false).Pack : suit.Pack);
+        if ((role.Guest || role.Changes) && role == Role) done = Dress(suit);
+        else if (Story != null) done = Story.Choose(role.Symbiote, role.Guest || role.Changes ? HeroCostume.Default(false).Pack : suit.Pack);
         else
         {
             if (role == HeroRole.Venom) _venomSuit = suit;
             else if (role == HeroRole.Spider) _spiderSuit = suit;
             done = role != Role ? SwitchHero(role, false) : Dress(suit);
         }
+        if (!done && role.Changes) _roamSuits[role] = wore;
         if (!done) (_webhead, _fiend, _spiderSuit, _venomSuit, _gwenSuit, _milesSuit) = before;
         return done;
     }
 
     private bool Dress(HeroCostume suit)
     {
-        try { suit.Dress(_runtime!, Rig(_hero!)); }
+        try
+        {
+            if (Role.Changes) _hero!.Clothe(_runtime!, suit);
+            else suit.Dress(_runtime!, Rig(_hero!));
+        }
         catch (Exception e)
         {
             GD.PushWarning($"[Player] {suit.Pack}: {e.Message}");

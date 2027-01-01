@@ -70,8 +70,9 @@ public partial class MainMenu
         _turntable.Rotation = new Vector3(0f, -0.25f, 0f);
         bool several = Outfits.Length > 1;
         var camera = _preview!.GetChild<Camera3D>(1);
-        camera.Size = Looked == HeroRole.Carnage ? 2.45f : Looked == HeroRole.Rhino ? 5.9f : Looked == HeroRole.Goblin ? 3.9f : Looked == HeroRole.Wolverine ? 1.95f : Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
-        camera.Position = new Vector3(0f, (Looked == HeroRole.Rhino ? 0.28f : Looked == HeroRole.Goblin ? 0.12f : Looked == HeroRole.Wolverine ? -0.05f : Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
+        bool stout = Outfit == HeroCostume.Officer[1];
+        camera.Size = stout ? 2.6f : Looked == HeroRole.Carnage ? 2.45f : Looked == HeroRole.Rhino ? 5.9f : Looked == HeroRole.Goblin ? 3.9f : Looked == HeroRole.Wolverine ? 1.95f : Looked.Symbiote ? 3.05f : Looked.Guest ? 2.6f : several ? 2.35f : 2.25f;
+        camera.Position = new Vector3(0f, (stout ? 0.02f : Looked == HeroRole.Rhino ? 0.28f : Looked == HeroRole.Goblin ? 0.12f : Looked == HeroRole.Wolverine ? -0.05f : Looked.Guest ? 0.04f : several ? -0.045f * camera.Size : 0f) + Before * MathF.Tan(Tilt), -Before);
         QueueRedraw();
     }
 
@@ -209,7 +210,7 @@ public partial class MainMenu
             DrawTextureRect(GD.Load<Texture2D>(suit.Bust), bounds, false);
             return;
         }
-        if (!_panel.CostumeIcons.TryGetValue(suit.Icon, out var icon))
+        if (!_panel.CostumeIcons.TryGetValue(suit.Icon, out var icon) && (icon = suit.Stands != null ? _city?.Picture(suit.Icon) : null) == null)
         {
             _panel.Body.Write(this, (Array.IndexOf(Outfits, suit) + 1).ToString(), bounds.GetCenter() - Vector2.Down * 10, 1, Colors.White, true);
             return;

@@ -129,7 +129,7 @@ public partial class MainMenu : Control
         _screen = screen;
         _selection = selection;
         _ask = Ask.None;
-        if (_city?.Role is { Roams: true } star) _portrait.Take(_panel.Assets, star);
+        if (_city?.Role is { Roams: true } star) _portrait.Take(_panel.Assets, star, _city.Worn(star));
         _choices = story ?? screen switch
         {
             Screen.Menu => Array.ConvertAll(_entries, e => e switch

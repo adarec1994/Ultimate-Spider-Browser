@@ -95,6 +95,8 @@ internal sealed partial class TrafficCar(ITrafficWorld world, int model)
         Travelled += Speed * dt;
     }
 
+    internal void Skids(float much) => Skid = much;
+
     public void Remove()
     {
         if (!Active) return;

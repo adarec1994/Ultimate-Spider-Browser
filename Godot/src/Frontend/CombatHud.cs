@@ -98,7 +98,8 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang or Shocker or ShieldAgent or HumanTorch) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or HumanTorch) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id == 614 && _hero is Officer) text = "RAM OR SHOOT THE CAR TO STOP IT!";
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
     }
@@ -159,7 +160,7 @@ public partial class CombatHud : Control
 
     internal void Changes(SpiderMan hero)
     {
-        if (_gaugeOn && hero == _hero) _gauge = GaugeOf(Player.HeroRole.Of(hero), _worn, hero is Electro { Bare: true });
+        if (_gaugeOn && hero == _hero) _gauge = GaugeOf(Player.HeroRole.Of(hero), _worn, hero is Electro { Bare: true } or Electro { Plain: true } or Officer { Stout: true });
     }
 
     internal void Follow(SpiderMan? hero, int level)
@@ -174,7 +175,7 @@ public partial class CombatHud : Control
         bool venom = hero.Huge, sable = hero is Sable;
         var role = Player.HeroRole.Of(hero);
         bool peter = !venom && !role.Guest && !role.Roams && level == 5;
-        var gauge = peter ? Panel("hg_hero_peter") : GaugeOf(role, level, hero is Electro { Bare: true });
+        var gauge = peter ? Panel("hg_hero_peter") : GaugeOf(role, level, hero is Electro { Bare: true } or Electro { Plain: true } or Officer { Stout: true });
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
@@ -185,7 +186,7 @@ public partial class CombatHud : Control
     {
         level = Math.Clamp(level, 0, 3);
         return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") : role == Player.HeroRole.Goblin ? Faced("goblin") :
-            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : role == Player.HeroRole.Boomerang ? Masked("boomerang", Gauges[level], BoomerangMark.Face) : role == Player.HeroRole.Torch ? Masked("torch", Gauges[level], TorchMark.Face) : role == Player.HeroRole.Agent ? Masked("agent", Gauges[level], ShieldMark.Face) : role == Player.HeroRole.Shocker ? Faced("shocker", Gauges[level], "spiderman") : role == Player.HeroRole.Electro ? Faced(bare ? "electro_nosuit" : "electro_suit", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
+            role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : role == Player.HeroRole.Boomerang ? Masked("boomerang", Gauges[level], BoomerangMark.Face) : role == Player.HeroRole.Torch ? Masked("torch", Gauges[level], TorchMark.Face) : role == Player.HeroRole.Officer ? Masked(bare ? "officer_fat" : "officer", Gauges[level], plain => CopMark.Face(plain, bare)) : role == Player.HeroRole.Agent ? Masked("agent", Gauges[level], ShieldMark.Face) : role == Player.HeroRole.Shocker ? Faced("shocker", Gauges[level], "spiderman") : role == Player.HeroRole.Electro ? Faced(bare ? "electro_nosuit" : "electro_suit", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
     private const float Lesser = 0.72f, Lower = 53f, Inward = 15f, Tiny = 0.62f;
@@ -215,7 +216,7 @@ public partial class CombatHud : Control
     private void DrawMate(Transform2D page, Fellow fellow, float lower)
     {
         var ally = fellow.Ally;
-        if (GaugeOf(ally.Role, 0) is not { } gauge) return;
+        if (GaugeOf(ally.Role, 0, ally.Suit == Player.HeroCostume.Electro[1]) is not { } gauge) return;
         float time = Math.Min(fellow.Open, gauge.Length(0));
         bool settled = time >= gauge.Length(0);
         string icon = ally.Role == Player.HeroRole.Sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(ally.Role.Symbiote ? "venom" : "spiderman")}_icon_white";

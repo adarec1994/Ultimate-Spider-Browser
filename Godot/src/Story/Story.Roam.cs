@@ -56,6 +56,7 @@ public partial class Story
     private void KeepUp(float dt)
     {
         Calms();
+        Dispatches(dt);
         if (!Roams) return;
         if (Var("gv_health_ulocked") < StrongestHealth && _hero.Player is { } hero and not Venom)
         {

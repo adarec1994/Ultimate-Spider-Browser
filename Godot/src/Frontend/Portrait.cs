@@ -25,6 +25,7 @@ internal sealed partial class Portrait : Node
         [HeroRole.Boomerang] = new(BoomerangData.Name, new(BoomerangData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("boom_boomthrow", 0.4f, 50f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Torch] = new(TorchData.Name, new(TorchData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("js_win01", 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.6f, 18.4f, "spine1")),
         [HeroRole.Agent] = new(ShieldData.Name, new(ShieldData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShieldData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
+        [HeroRole.Officer] = new(OfficerData.Name, new(OfficerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(OfficerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Shocker] = new(ShockerData.Name, new(ShockerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShockerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Beetle] = new(BeetleData.Name, new("btl_idl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("btl_flycharge", 0.2f, 50f, new(0f, -0.58f), 0.3f, 7.5f, 18.4f, "spine1"))
     };
@@ -36,24 +37,31 @@ internal sealed partial class Portrait : Node
         public int Waits = 3;
     }
 
-    private readonly Dictionary<HeroRole, Album> _albums = [];
+    private readonly Dictionary<(HeroRole, HeroCostume), Album> _albums = [];
 
     private static readonly Vector2I Tall = new(128, 256), Wide = new(160, 128);
     private const float Edge = 3.2f;
     private static readonly Color Rim = Color.Color8(203, 203, 208);
 
-    public (Texture2D? Bust, Texture2D? Figure) Of(HeroRole? role) => role != null && _albums.GetValueOrDefault(role) is { } album ? (album.Bust?.GetTexture(), album.Figure) : (null, null);
+    public (Texture2D? Bust, Texture2D? Figure) Of(HeroRole? role, HeroCostume? suit) => role != null && suit != null && _albums.GetValueOrDefault((role, suit)) is { } album ? (album.Bust?.GetTexture(), album.Figure) : (null, null);
 
     public Portrait() => (Name, ProcessMode) = ("Portrait", ProcessModeEnum.Always);
 
-    public void Take(GameAssets assets, HeroRole role)
+    public void Take(GameAssets assets, HeroRole role, HeroCostume suit)
     {
-        if (_albums.ContainsKey(role) || DisplayServer.GetName() == "headless" || !Sitters.TryGetValue(role, out var sitter)) return;
-        var album = _albums[role] = new Album();
+        if (_albums.ContainsKey((role, suit)) || DisplayServer.GetName() == "headless" || !Sitters.TryGetValue(role, out var sitter)) return;
+        string home = role.Pack;
+        if (suit.Stands is { } own)
+        {
+            home = own.Pack;
+            if (!own.Model.Equals(sitter.Who, StringComparison.OrdinalIgnoreCase)) sitter = suit == HeroCostume.Officer[1] ? new(own.Model, sitter.Bust with { Clip = own.Clip, Far = 2.5f }, sitter.Figure with { Clip = own.Clip, Far = 7.6f, Off = new(0f, -0.22f) }) :
+                new(own.Model, sitter.Bust with { Clip = own.Clip }, sitter.Figure with { Clip = own.Clip });
+        }
+        var album = _albums[(role, suit)] = new Album();
         try
         {
-            album.Bust = Shoot(assets, role, sitter, sitter.Bust, Tall);
-            album.Small = Shoot(assets, role, sitter, sitter.Figure, Wide);
+            album.Bust = Shoot(assets, home, sitter, sitter.Bust, Tall);
+            album.Small = Shoot(assets, home, sitter, sitter.Figure, Wide);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
@@ -61,13 +69,15 @@ internal sealed partial class Portrait : Node
         }
     }
 
-    private SubViewport Shoot(GameAssets assets, HeroRole role, Sitter sitter, Shot shot, Vector2I size)
+    private SubViewport Shoot(GameAssets assets, string home, Sitter sitter, Shot shot, Vector2I size)
     {
-        if (!assets.TryGet($"game://packs/pc/{role.Pack}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(sitter.Who)) is not { } model)
+        if (!assets.TryGet($"game://packs/pc/{home}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(sitter.Who)) is not { } model)
             throw new InvalidDataException("the model isn't there.");
         var view = new SubViewport { Size = size, TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
         AddChild(view);
-        var body = assets.Build(model, out _, out _, animate: false);
+        var cap = home is OfficerData.Pack or OfficerData.StoutPack ? OfficerData.Cap(assets, pack) : null;
+        var body = assets.Build(model, out _, out _, animate: false, parts: cap?.Parts);
+        if (cap != null) Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, model), cap, OfficerData.Badge);
         view.AddChild(body);
         var middle = Vector3.Zero;
         if (body is Skeleton3D rig && assets.Borrow(model, GameAssets.Hash(shot.Clip)) is var (_, pose, _))

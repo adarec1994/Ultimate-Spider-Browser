@@ -39,6 +39,22 @@ public partial class Electro
     private float Lasts => Motion.Duration(_pose);
     private float Wild => _bare ? Wilder : 1f;
 
+    private (Mesh Mesh, Skin? Skin, Material? Paint)? _suited;
+    private bool _plain;
+
+    internal override void Clothe(GameAssets assets, HeroCostume suit)
+    {
+        if (Shapes.Length < 2) return;
+        _suited ??= Shapes[0];
+        _plain = suit == HeroCostume.Electro[1];
+        Shapes[0] = _plain ? Shapes[1] : _suited.Value;
+        var part = GetNode<MeshInstance3D>("Visual/Skeleton3D/Geometry");
+        (part.Mesh, part.Skin, part.MaterialOverride) = Shapes[_bare ? 1 : 0];
+        if (Afar == null && City is { Hud: { } hud } city && city.ActiveHero == this) hud.Changes(this);
+    }
+
+    public bool Plain => _plain;
+
     internal void Equip(Skeleton3D rig, ElectroEffects effects)
     {
         Effects = effects;

@@ -218,6 +218,7 @@ public partial class OverheadMap : Control
             foreach (var tracker in story.Trackers)
                 if (tracker is { Gone: false, Mapped: true, Target.Valid: true } && Pictures.TryGetValue(tracker.Icon, out var picture))
                     _marks.Add(new Mark(GameSpace.ToGodot(tracker.Target.Place), picture.Icon, picture.Kind, tracker.Icon == 13 ? 10f : 5f, 0));
+        if (_city.Story?.CallPlace is { } call && call != Vector3.Zero) _marks.Add(new Mark(call, "mission_start", Kind.Missions, 10f, 0));
         foreach (var place in _city.Life?.Marked ?? []) _marks.Add(new Mark(GameSpace.ToGodot(place), "enemy", Kind.Enemies, 5f, 0));
         foreach (var (type, place, medal) in _city.Tokens?.Destinations(_city.IsVenom) ?? [])
         {
@@ -373,7 +374,7 @@ public partial class OverheadMap : Control
         var self = Special(_city.Role);
         var guest = self;
         Texture2D? Own(bool dot) => guest == null ? null : guest.Guest ? GuestFigure.Art(guest.Figure, dot ? "map_dot" : "map") : guest == Player.HeroRole.Rhino ? dot ? RhinoMark.Dot(_hud.Panel) : RhinoMark.Mark(_hud.Panel) :
-            guest == Player.HeroRole.Wolverine ? dot ? WolverineMark.Dot : WolverineMark.Mark : guest == Player.HeroRole.Beetle ? dot ? BeetleMark.Dot : BeetleMark.Mark : guest == Player.HeroRole.Goblin ? dot ? GoblinMark.Dot : GoblinMark.Mark : guest == Player.HeroRole.Boomerang ? dot ? BoomerangMark.Dot : BoomerangMark.Mark : guest == Player.HeroRole.Shocker ? dot ? ShockerMark.Dot : ShockerMark.Mark : guest == Player.HeroRole.Torch ? dot ? TorchMark.Dot : TorchMark.Mark : guest == Player.HeroRole.Agent ? dot ? ShieldMark.Dot : ShieldMark.Mark : guest == Player.HeroRole.Electro ? dot ? ElectroMark.Dot : ElectroMark.Mark : dot ? SableMark.Dot : SableMark.Mark;
+            guest == Player.HeroRole.Wolverine ? dot ? WolverineMark.Dot : WolverineMark.Mark : guest == Player.HeroRole.Beetle ? dot ? BeetleMark.Dot : BeetleMark.Mark : guest == Player.HeroRole.Goblin ? dot ? GoblinMark.Dot : GoblinMark.Mark : guest == Player.HeroRole.Boomerang ? dot ? BoomerangMark.Dot : BoomerangMark.Mark : guest == Player.HeroRole.Shocker ? dot ? ShockerMark.Dot : ShockerMark.Mark : guest == Player.HeroRole.Torch ? dot ? TorchMark.Dot : TorchMark.Mark : guest == Player.HeroRole.Agent ? dot ? ShieldMark.Dot : ShieldMark.Mark : guest == Player.HeroRole.Officer ? dot ? CopMark.Dot : CopMark.Mark : guest == Player.HeroRole.Electro ? dot ? ElectroMark.Dot : ElectroMark.Mark : dot ? SableMark.Dot : SableMark.Mark;
         void Stamp(string icon, Vector2 at, float size, Color? tint = null)
         {
             if ((icon.EndsWith("_hero") || guest?.Massive == true && icon.EndsWith("_venom")) && Own(icon.Contains("_2000_")) is { } own)

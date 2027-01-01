@@ -295,6 +295,18 @@ internal sealed partial class TrafficCar
         return back.Count > 0 && back[^1] == lane ? 2 : 4;
     }
 
+    internal void Heed(TrafficCar siren)
+    {
+        const float Room = 400f;
+        if (Driver != Driver.Ambient || Chaser != null || Parked || State is not (Drive.Following or Drive.Entering) || Lane is not { } lane) return;
+        var nose = Position + Forward * 2f;
+        if (lane.Nodes.Length > 2 || Lane.Flat(nose - Target) < Room || Lane.Flat(Position - lane.First) < 100f) return;
+        Chaser = siren;
+        Detour(Drive.Yielding, nose, 2.4f, 2f);
+    }
+
+    private bool Heeding => State == Drive.Yielding && _detour.Count < 3 && Chaser is { Active: true, Lane: null, Siren: true } siren && Lane.Flat(siren.Position - Position) < 2500f && (siren.Position - Position).Dot(Forward) < 7f;
+
     private void GiveWay(TrafficCar chaser, bool now)
     {
         if (Chaser != null || State == Drive.Yielding) return;
@@ -365,7 +377,7 @@ internal sealed partial class TrafficCar
     {
         bool waiting = State == Drive.Yielding && Chaser is { Active: true } chaser && _detour.Count < 3 && world.Chasing &&
             Lane!.Cars.IndexOf(chaser) == Place + 1 && Lane.Flat(chaser.Position - Position) < 3600f;
-        if (waiting) return;
+        if (waiting || Heeding) return;
         if (_detour.Count > 0) Aim(_detour.Pop());
         if (_detour.Count == 0) EndDetour();
     }

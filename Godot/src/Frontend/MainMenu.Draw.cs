@@ -162,7 +162,7 @@ public partial class MainMenu
     private void FillPause()
     {
         var guest = _city?.Role is { Guest: true } role ? Models.GuestFigure.Art(role.Figure, "pause") : null;
-        var (head, figure) = _portrait.Of(_city?.Role);
+        var (head, figure) = _portrait.Of(_city?.Role, _city is { } city ? city.Worn(city.Role) : null);
         bool venom = _city?.IsVenom == true && head == null;
         _pause.Star(head, figure);
         if (Tale != null)

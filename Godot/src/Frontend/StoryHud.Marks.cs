@@ -20,7 +20,8 @@ public partial class StoryHud
     private void Aim(float dt)
     {
         var aim = Visible && _story.Credits == null ? _story.Trackers.FirstOrDefault(t => t is { Gone: false, Pointed: true, Target.Valid: true }) : null;
-        if (aim == null || GetViewport()?.GetCamera3D() is not { } camera || Arrow() is not { } arrow)
+        var called = aim == null && Visible && _story.Credits == null ? _story.Calling : null;
+        if (aim == null && called == null || GetViewport()?.GetCamera3D() is not { } camera || Arrow() is not { } arrow)
         {
             if (_arrow != null) _arrow.Visible = false;
             return;
@@ -29,13 +30,14 @@ public partial class StoryHud
         var eye = camera.IsPhysicsInterpolatedAndEnabled() ? camera.GetGlobalTransformInterpolated() : camera.GlobalTransform;
         float wide = Math.Max(1f, Size.X * Upright / Math.Max(1f, Size.Y));
         var at = GameSpace.ToGodot(eye * new Vector3(0f, ArrowAbove, -ArrowAhead * wide));
-        var way = aim.Target.Place - at;
+        var goal = aim?.Target.Place ?? called!.Value;
+        var way = goal - at;
         way = way.LengthSquared() > 1e-6f ? way.Normalized() : Vector3.Back;
         var side = MathF.Abs(way.Y) < 0.999f ? Vector3.Up.Cross(way).Normalized() : Vector3.Right;
         var pose = new Basis(side, way.Cross(side), way) * new Basis(Vector3.Back, -_spin);
         arrow.GlobalTransform = GameSpace.ToGodot(new Transform3D(pose, at));
         arrow.Visible = true;
-        Aimed = GameSpace.ToGodot(aim.Target.Place);
+        Aimed = GameSpace.ToGodot(goal);
     }
 
     private Node3D? Arrow()
@@ -326,7 +328,7 @@ public partial class StoryHud
             }
             bool sable = _hud._city.Role == Player.HeroRole.Sable, rhino = _hud._city.Role == Player.HeroRole.Rhino, goblin = _hud._city.Role == Player.HeroRole.Goblin;
             if (rhino) face = RhinoMark.Pin(_hud.Panel, items.Picture("map_icon_spidey"));
-            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : goblin ? GoblinMark.Light : _hud._city.Role == Player.HeroRole.Electro ? ElectroMark.Light : _hud._city.Role == Player.HeroRole.Boomerang ? BoomerangMark.Light : _hud._city.Role == Player.HeroRole.Shocker ? ShockerMark.Light : _hud._city.Role == Player.HeroRole.Agent ? ShieldMark.Light : _hud._city.Role == Player.HeroRole.Torch ? TorchMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : _hud._city.Role == Player.HeroRole.Beetle ? BeetleMark.Light : Marks[0], 0);
+            Mark(sable ? "map_icon_others" : "map_icon_spidey", here, sable ? SableMark.Light : rhino ? RhinoMark.Light : goblin ? GoblinMark.Light : _hud._city.Role == Player.HeroRole.Electro ? ElectroMark.Light : _hud._city.Role == Player.HeroRole.Boomerang ? BoomerangMark.Light : _hud._city.Role == Player.HeroRole.Shocker ? ShockerMark.Light : _hud._city.Role == Player.HeroRole.Agent ? ShieldMark.Light : _hud._city.Role == Player.HeroRole.Officer ? CopMark.Light : _hud._city.Role == Player.HeroRole.Torch ? TorchMark.Light : _hud._city.Role == Player.HeroRole.Carnage ? CarnageMark.Light : _hud._city.Role == Player.HeroRole.Wolverine ? WolverineMark.Light : _hud._city.Role == Player.HeroRole.Beetle ? BeetleMark.Light : Marks[0], 0);
             face = null;
             _marked.Clear();
             void Add(Vector3 place, int icon, int ring) =>
@@ -337,6 +339,7 @@ public partial class StoryHud
                     Add(tracker.Target.Place, tracker.Icon, tracker.Ring);
             var alarms = _hud._story.Alarms;
             for (int i = 0; i < alarms.Count; ++i) Add(alarms[i].Place, StoryTracker.Danger, 0);
+            if (_hud._story.Calling is { } call) Add(call, StoryTracker.Danger, _hud._story.Rings);
             if (_hud._city.Life is { } life)
                 foreach (var place in life.Marked) Add(place, StoryTracker.Enemy, 0);
             _marked.Sort(static (a, b) =>

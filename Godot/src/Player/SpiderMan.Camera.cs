@@ -160,12 +160,16 @@ public partial class SpiderMan
         var look = Looked = LookAxes();
         Eye.Step(subject, RaceLocked || Mounted || !LooksAround || Deaf ? Vector2.Zero : look, prey, _foes, dt);
         Camera.GlobalTransform = FixedView is { } view && !view.From.IsEqualApprox(view.At)
-            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Eye.Pose;
+            ? new Transform3D(Basis.Identity, view.From).LookingAt(view.At, MathF.Abs((view.At - view.From).Normalized().Y) > 0.999f ? Vector3.Forward : Up) : Views(dt) is { } own ? Eye.Pose.InterpolateWith(own, Blends) : Eye.Pose;
         if (_shakes.Count > 0) Quake(dt);
         var away = (subject.Body - Eye.Place).Slide(Up);
         if (away.LengthSquared() > 1e-4f) _yaw = MathF.Atan2(-away.X, -away.Z);
+        if (Blends >= 1f && (-Camera.GlobalBasis.Z).Slide(Up) is var looks && looks.LengthSquared() > 1e-4f) _yaw = MathF.Atan2(-looks.X, -looks.Z);
         Visual.Visible = !Swallowed && Camera.GlobalPosition.DistanceTo(subject.Pose.Origin + Up * 0.26f) > Closest;
     }
+
+    private protected virtual Transform3D? Views(float dt) => null;
+    private protected virtual float Blends => 0f;
 
     internal bool FacesFoes { get => Eye.MayFight; set => Eye.MayFight = value; }
 

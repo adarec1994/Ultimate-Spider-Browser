@@ -41,6 +41,7 @@ internal sealed class Ally
         var body = HeroData.Create(assets, role);
         try
         {
+            if (role.Changes) body.Clothe(assets, suit);
             if (!role.Roams && (role.Guest || suit != HeroCostume.Default(role.Symbiote))) suit.Dress(assets, body.GetNode<Skeleton3D>("Visual/Skeleton3D"));
             if (body.GetNode("Web") is WebStrand web) web.Mirrored = true;
             (body.Name, body.Visible, body.ProcessMode) = ("Ally" + number, false, Node.ProcessModeEnum.Disabled);

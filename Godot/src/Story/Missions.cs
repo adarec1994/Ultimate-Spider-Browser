@@ -20,6 +20,12 @@ internal readonly record struct MissionCondition(int Offset, uint Value, uint Fl
             : (Flags & 8) != 0 ? left < right : (Flags & 0x10) != 0 ? left >= right : (Flags & 0x20) != 0 && left <= right;
     }
 
+    public bool Waits(ScriptMachine machine)
+    {
+        string On(bool saved, int at) => (saved ? machine.Saved : machine.Shared).NameOf(at / 4) ?? "";
+        return On((Flags & 0x40) != 0, Offset).StartsWith("g_force_pn", StringComparison.OrdinalIgnoreCase) || (Flags & 0x180) != 0 && On((Flags & 0x100) == 0, (int)Value).Equals("g_next_shenani_time", StringComparison.OrdinalIgnoreCase);
+    }
+
     public string Tell(ScriptMachine machine)
     {
         var table = (Flags & 0x40) != 0 ? machine.Saved : machine.Shared;
@@ -246,7 +252,7 @@ internal sealed class Missions
         var best = _candidates;
         best.Clear();
         int rank = int.MaxValue;
-        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role.Massive || role == Player.HeroRole.Wolverine || role == Player.HeroRole.Beetle || role == Player.HeroRole.Electro || role == Player.HeroRole.Boomerang || role == Player.HeroRole.Shocker || role == Player.HeroRole.Agent || role == Player.HeroRole.Torch);
+        bool grounded = _story.City.Role is { } role && (role == Player.HeroRole.Sable || role.Massive || role == Player.HeroRole.Wolverine || role == Player.HeroRole.Beetle || role == Player.HeroRole.Electro || role == Player.HeroRole.Boomerang || role == Player.HeroRole.Shocker || role == Player.HeroRole.Agent || role == Player.HeroRole.Officer || role == Player.HeroRole.Torch);
         if (_main != null) Collect(_main, best, grounded, ref rank);
         if (_turn >= _near.Count) Survey();
         if (_turn < _near.Count && Table(_near[_turn++]) is { } table) Collect(table, best, grounded, ref rank);
@@ -275,6 +281,7 @@ internal sealed class Missions
         foreach (var entry in table.Entries)
         {
             if (entry.Priority > rank || _broken.Contains(entry.Script) || Only != null && !entry.Script.Equals(Only, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Called && IsCrime(entry.Script)) continue;
             if (grounded && Beyond(entry.Script) || !Possible(entry) || Where(entry) is not { } place) continue;
             if (entry.Priority < rank)
             {
@@ -295,17 +302,63 @@ internal sealed class Missions
         return false;
     }
 
-    private bool Possible(MissionEntry entry)
+    private static readonly (string Script, string Words)[] Crimes =
+    [
+        ("PN04_BEAT_DOWN", "ASSAULT IN PROGRESS"), ("PN05_ROBBERY_AV", "ARMORED CAR ROBBERY"), ("PN06_COP_CHASE", "OFFICER IN PURSUIT NEEDS HELP"), ("PN07_COP_SHOOTOUT", "SHOTS FIRED AT OFFICERS"),
+        ("PN11_CAR_CHASE", "SUSPECTS FLEEING IN A STOLEN CAR"), ("PN17_ROBBERY_SF", "STORE ROBBERY IN PROGRESS")
+    ];
+    private string _lastCrime = "";
+    internal bool Called { get; set; }
+
+    private static bool IsCrime(string script) => Array.Exists(Crimes, c => script.StartsWith(c.Script, StringComparison.OrdinalIgnoreCase));
+    internal static string Words(string script) => Array.Find(Crimes, c => script.StartsWith(c.Script, StringComparison.OrdinalIgnoreCase)).Words ?? "CRIME IN PROGRESS";
+    internal static bool Flees(Mission call) => call.Script.StartsWith("PN06", StringComparison.OrdinalIgnoreCase) || call.Script.StartsWith("PN11", StringComparison.OrdinalIgnoreCase);
+    internal static float Starts(Mission call) => Flees(call) ? call.Entry.Nearest + 15f : Math.Clamp(call.Entry.Farthest * 0.85f, MathF.Max(35f, call.Entry.Nearest + 5f), 150f);
+
+    internal Mission? Hear(float nearest, float farthest)
+    {
+        var here = _story.Hero.Place;
+        var districts = new List<string>();
+        _story.DistrictsAround(here, farthest, districts);
+        var found = new List<Mission>();
+        foreach (var table in districts.Append(Story.Arena).Distinct().Select(Table).OfType<MissionTable>())
+            foreach (var entry in table.Entries)
+            {
+                if (!IsCrime(entry.Script) || _broken.Contains(entry.Script) || Only != null && !entry.Script.Equals(Only, StringComparison.OrdinalIgnoreCase) || !Possible(entry, true)) continue;
+                foreach (var place in entry.Places)
+                {
+                    if (!Met(place.Conditions) || place.Place(_story) is not { } at || new Vector2(at.X - here.X, at.Z - here.Z).Length() is var gap && (gap < nearest || gap > farthest)) continue;
+                    var mission = new Mission { Entry = entry, Where = place, Pose = place.Pose };
+                    mission.Pose = mission.Pose with { Origin = at };
+                    mission.Strings.Items.AddRange(table.Texts.Skip(place.FirstText).Take(place.Texts));
+                    found.Add(mission);
+                }
+            }
+        if (found.Count == 0) return null;
+        var kinds = found.Select(m => m.Script).Distinct().Where(s => found.TrueForAll(m => m.Script == s) || s != _lastCrime).ToArray();
+        _lastCrime = kinds[_random.Next(kinds.Length)];
+        var some = found.Where(m => m.Script == _lastCrime).ToArray();
+        return some[_random.Next(some.Length)];
+    }
+
+    internal bool Send(Mission call)
+    {
+        if (Current != null || _next != null || Locked || _story.Machine.Runs(Clearing)) return false;
+        _next = call;
+        return true;
+    }
+
+    private bool Possible(MissionEntry entry, bool now = false)
     {
         uint who = _story.HeroKind switch { 2 => 0x4000u, 3 => 0x10000u, _ => 0x8000u };
         if (!entry.Has(who) || entry.Has(0x800) && !entry.Has(Night ? 0x400u : 0x200u)) return false;
-        return Met(entry.Conditions);
+        return Met(entry.Conditions, now);
     }
 
-    private bool Met(MissionCondition[] conditions)
+    private bool Met(MissionCondition[] conditions, bool now = false)
     {
         foreach (var condition in conditions)
-            if (!condition.Met(_story.Machine)) return false;
+            if (!condition.Met(_story.Machine) && !(now && condition.Waits(_story.Machine))) return false;
         return true;
     }
 
