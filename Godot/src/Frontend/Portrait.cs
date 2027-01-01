@@ -25,6 +25,7 @@ internal sealed partial class Portrait : Node
         [HeroRole.Boomerang] = new(BoomerangData.Name, new(BoomerangData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("boom_boomthrow", 0.4f, 50f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Torch] = new(TorchData.Name, new(TorchData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("js_win01", 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.6f, 18.4f, "spine1")),
         [HeroRole.Agent] = new(ShieldData.Name, new(ShieldData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShieldData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
+        [HeroRole.Gunner] = Merc(-30f), [HeroRole.Shotgunner] = Merc(28f), [HeroRole.Grenadier] = Merc(-18f), [HeroRole.Rifleman] = Merc(36f),
         [HeroRole.Officer] = new(OfficerData.Name, new(OfficerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(OfficerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Shocker] = new(ShockerData.Name, new(ShockerData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShockerData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Beetle] = new(BeetleData.Name, new("btl_idl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("btl_flycharge", 0.2f, 50f, new(0f, -0.58f), 0.3f, 7.5f, 18.4f, "spine1"))
@@ -60,8 +61,8 @@ internal sealed partial class Portrait : Node
         var album = _albums[(role, suit)] = new Album();
         try
         {
-            album.Bust = Shoot(assets, home, sitter, sitter.Bust, Tall);
-            album.Small = Shoot(assets, home, sitter, sitter.Figure, Wide);
+            album.Bust = Shoot(assets, role, home, sitter, sitter.Bust, Tall);
+            album.Small = Shoot(assets, role, home, sitter, sitter.Figure, Wide);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
@@ -69,13 +70,15 @@ internal sealed partial class Portrait : Node
         }
     }
 
-    private SubViewport Shoot(GameAssets assets, string home, Sitter sitter, Shot shot, Vector2I size)
+    private static Sitter Merc(float turn) => new(MercData.Model, new(MercData.Idle, 0f, turn, new(0f, 0f), -0.1f, 2.1f, 18f, "head"), new(MercData.Idle, 0.5f, -turn, new(0f, -0.25f), 0.3f, 6.6f, 18.4f, "spine1"));
+
+    private SubViewport Shoot(GameAssets assets, HeroRole role, string home, Sitter sitter, Shot shot, Vector2I size)
     {
         if (!assets.TryGet($"game://packs/pc/{home}.PCPACK", out var pack) || pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(sitter.Who)) is not { } model)
             throw new InvalidDataException("the model isn't there.");
         var view = new SubViewport { Size = size, TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
         AddChild(view);
-        var cap = home is OfficerData.Pack or OfficerData.StoutPack ? OfficerData.Cap(assets, pack) : null;
+        var cap = role == HeroRole.Officer ? OfficerData.Cap(assets, pack) : role.Hired ? MercData.Dressed(assets, pack, role) : null;
         var body = assets.Build(model, out _, out _, animate: false, parts: cap?.Parts);
         if (cap != null) Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, model), cap, OfficerData.Badge);
         view.AddChild(body);

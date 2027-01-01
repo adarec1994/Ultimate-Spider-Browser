@@ -8,7 +8,7 @@ namespace SpiderBrowser.Traffic;
 
 internal sealed class PatrolCar
 {
-    private const float Top = 42f, Backward = 11f, Pulls = 13.5f, Stops = 27f, Coasts = 2.6f, Drags = 9f, Grip = 8.5f, Slides = 1.7f, Sideways = 14f, Weight = 24f, Ride = 0.92f, Least = 0.5f, Bounce = 0.22f, Strong = 400f;
+    private const float Top = 42f, Backward = 11f, Pulls = 13.5f, Stops = 27f, Coasts = 2.6f, Drags = 9f, Grip = 9f, Slides = 1.5f, Sideways = 23f, Tight = 5.2f, Quick = 11f, Scrubs = 5f, Weight = 24f, Ride = 0.92f, Least = 0.5f, Bounce = 0.22f, Strong = 400f;
     private const uint Hard = BoxWorld.Solid | BoxWorld.Fixture;
     private static readonly Vector3 Up = Vector3.Up;
 
@@ -18,7 +18,7 @@ internal sealed class PatrolCar
     private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = BoxWorld.Solid };
     private readonly float _half, _base;
     private Vector3 _at, _speed;
-    private float _yaw, _wheel, _pitch, _roll, _ram, _skid, _hit, _lifted, _burns = -1f;
+    private float _yaw, _wheel, _turns, _pitch, _roll, _ram, _skid, _hit, _lifted, _burns = -1f;
     private int _left = (int)Strong;
     private bool _siren, _floor = true;
 
@@ -197,18 +197,24 @@ internal sealed class PatrolCar
         if (Wrecked) (gas, steer, brake) = (0f, 0f, true);
         var (ahead, right) = (Ahead, new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw)));
         float along = _speed.Dot(ahead), aside = _speed.Dot(right), before = along;
-        _wheel = Mathf.MoveToward(_wheel, steer, (MathF.Abs(steer) > MathF.Abs(_wheel) ? 4.2f : 6.5f) * dt);
+        _wheel = Mathf.MoveToward(_wheel, steer, (steer * _wheel < 0f || MathF.Abs(steer) < MathF.Abs(_wheel) ? 12f : 7f) * dt);
         if (_floor)
         {
             if (gas > 0.02f) along = along < 0f ? MathF.Min(0f, along + Stops * gas * dt) : MathF.Min(MathF.Max(along, Top), along + Pulls * gas * (1f - along / Top * 0.75f) * dt);
             else if (gas < -0.02f) along = along > 0.4f ? MathF.Max(0f, along + Stops * gas * dt) : MathF.Max(-Backward, along + 9f * gas * dt);
             else along = Mathf.MoveToward(along, 0f, Coasts * dt);
             if (brake) along = Mathf.MoveToward(along, 0f, Drags * dt);
+            float pace = MathF.Abs(along), most = MathF.Min(pace / Tight, (brake ? 30f : Sideways) / MathF.Max(1f, pace));
+            _turns = Mathf.Lerp(_turns, _wheel * most * MathF.Sign(along), 1f - MathF.Exp(-Quick * dt));
+            if (!brake && pace > 14f) along -= MathF.Sign(along) * MathF.Abs(_wheel) * Scrubs * dt;
+            float was = MathF.Sqrt(along * along + aside * aside), turned = _turns * dt;
+            _yaw -= turned;
+            (ahead, right) = (Ahead, new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw)));
+            (along, aside) = (along * MathF.Cos(turned) + aside * MathF.Sin(turned), aside * MathF.Cos(turned) - along * MathF.Sin(turned));
             aside *= MathF.Exp(-(brake ? Slides : Grip) * dt);
-            float angle = _wheel * Mathf.Lerp(0.62f, 0.2f, Math.Clamp(MathF.Abs(along) / 32f, 0f, 1f)), turn = along * MathF.Tan(angle) / (_base * 2f);
-            float most = (brake ? 21f : Sideways) / MathF.Max(1f, MathF.Abs(along));
-            _yaw -= Math.Clamp(turn, -most, most) * (brake ? 1.35f : 1f) * dt;
+            if (!brake && pace > 3f) along = MathF.Sign(along) * MathF.Sqrt(MathF.Max(along * along, was * was - aside * aside));
         }
+        else _turns = 0f;
         _skid = Math.Clamp(MathF.Abs(aside) / 7f + (_floor && gas < -0.6f && along > 9f ? 0.5f : 0f) - 0.12f, 0f, 1f);
         float fall = _speed.Y;
         _speed = ahead * along + right * aside + Up * fall;

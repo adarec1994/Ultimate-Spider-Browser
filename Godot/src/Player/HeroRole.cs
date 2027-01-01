@@ -20,17 +20,21 @@ internal sealed record HeroRole(string Name, string Title, bool Symbiote = false
         Boomerang = new("Boomerang", "BOOMERANG", Home: "CITY_BOOMERANG", Icon: "U_I_BIG_BOMMERANG", Roams: true),
         Shocker = new("Shocker", "SHOCKER", Home: "CITY_SHOCKER", Icon: "U_I_BIG_SHOCKER", Roams: true),
         Agent = new("ShieldAgent", "S.H.I.E.L.D. AGENT", Home: "HOT_PURSUIT_SABLE_PACK", Icon: "U_I_BIG_SHIELDAGENTS", Roams: true),
-        Officer = new("PoliceOfficer", "NYPD OFFICER", Home: "CITY_THIN_COP", Icon: "U_I_BIG_COP", Roams: true);
-    internal static readonly HeroRole[] All = [Spider, Venom, Gwen, Miles, Sable, Torch, Carnage, Rhino, Wolverine, Beetle, Goblin, Electro, Boomerang, Shocker, Agent, Officer];
+        Officer = new("PoliceOfficer", "NYPD OFFICER", Home: "CITY_THIN_COP", Icon: "U_I_BIG_COP", Roams: true),
+        Gunner = new("MercGunner", "MERC: MACHINE GUN", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true), Shotgunner = new("MercShotgun", "MERC: SHOTGUN", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true),
+        Grenadier = new("MercGrenadier", "MERC: GRENADES", Home: "PK_V03_THROW_DOWN", Icon: "U_I_BIG_SABLE_MERC", Roams: true), Rifleman = new("MercRifle", "MERC: ENERGY RIFLE", Home: "CH_VWR_GMU_SABLE_MERC", Icon: "U_I_BIG_SABLE_MERC", Roams: true);
+    internal static readonly HeroRole[] Mercs = [Gunner, Shotgunner, Grenadier, Rifleman];
+    internal static readonly HeroRole[] All = [Spider, Venom, Gwen, Miles, Sable, Torch, Carnage, Rhino, Wolverine, Beetle, Goblin, Electro, Boomerang, Shocker, Agent, Officer, .. Mercs];
 
     internal string Scene => $"res://src/Player/{Name}.tscn";
     internal string Pack => Home.Length > 0 ? Home : Symbiote ? "VENOM" : "ULTIMATE_SPIDERMAN";
     internal bool Guest => Figure.Length > 0;
     internal bool Massive => this == Rhino || this == Goblin;
-    internal bool Stalked => this == Beetle || this == Electro || this == Boomerang || this == Shocker || this == Agent || this == Torch;
+    internal bool Stalked => this == Beetle || this == Electro || this == Boomerang || this == Shocker || this == Agent || this == Torch || Hired;
+    internal bool Hired => Array.IndexOf(Mercs, this) >= 0;
     internal bool Joins => Guest;
-    internal bool Changes => this == Electro || this == Officer;
-    internal HeroCostume[] Suits => this == Electro ? HeroCostume.Electro : this == Officer ? HeroCostume.Officer : this == Carnage || Massive ? [HeroCostume.Default(true)] : Symbiote ? HeroCostume.Venom : this == Spider ? HeroCostume.Spider : this == Gwen ? HeroCostume.Gwen : this == Miles ? HeroCostume.Miles : [HeroCostume.Default(false)];
+    internal bool Changes => this == Officer;
+    internal HeroCostume[] Suits => this == Officer ? HeroCostume.Officer : this == Carnage || Massive ? [HeroCostume.Default(true)] : Symbiote ? HeroCostume.Venom : this == Spider ? HeroCostume.Spider : this == Gwen ? HeroCostume.Gwen : this == Miles ? HeroCostume.Miles : [HeroCostume.Default(false)];
     internal bool Available(GameAssets assets) => Guest ? ResourceLoader.Exists(Figure) : assets.TryGet($"game://packs/pc/{Pack}.PCPACK", out _);
 
     internal static HeroRole? Named(string name)

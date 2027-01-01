@@ -11,7 +11,7 @@ public partial class Officer
 {
     private const uint Tells = 600, TellsShot = 600, TellsDrives = 601, TellsSiren = 602, TellsQuiet = 603, TellsWalks = 604, TellsBoom = 605, TellsCuffs = 606, TellsStands = 607, TellsHeads = 608, TellsWails = 609, TellsHushes = 610, Told = 611;
     private const float Reminds = 0.8f, Forgotten = 2.6f;
-    private float _told, _reminds, _heard;
+    private float _reminds, _heard;
     private Vector3 _stands, _heads;
     private float _parked;
     private bool _wails;
@@ -23,8 +23,6 @@ public partial class Officer
 
     private const float Legs = 0.8206f / 0.9495f;
     private float _legs = 1f;
-    internal float Stature = 1f;
-    internal NodePath Hips = "";
 
     public bool Stout { get; private set; }
 
@@ -34,7 +32,7 @@ public partial class Officer
         _legs = legs;
         if (by == 1f) return;
         var player = GetNode<AnimationPlayer>("Visual/AnimationPlayer");
-        foreach (var clip in player.GetAnimationList().Where(n => !n.ToString().Contains("_cara_") && !n.ToString().EndsWith(OfficerData.Drives) && !n.ToString().EndsWith(OfficerData.GetsIn) && !n.ToString().EndsWith(OfficerData.GetsOut)).Select(n => player.GetAnimation(n)).Distinct())
+        foreach (var clip in player.GetAnimationList().Where(n => !n.ToString().Contains("_cara_") && !n.ToString().EndsWith(GunnerData.Drives) && !n.ToString().EndsWith(GunnerData.GetsIn) && !n.ToString().EndsWith(GunnerData.GetsOut)).Select(n => player.GetAnimation(n)).Distinct())
         {
             int track = clip.FindTrack(Hips, Animation.TrackType.Position3D);
             if (track < 0) continue;

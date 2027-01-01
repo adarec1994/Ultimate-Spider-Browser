@@ -191,7 +191,7 @@ public partial class TokenGame : Node3D
         else Refresh();
     }
 
-    private bool Beyond(TokenSite site) => _hero is Sable or Rhino or Wolverine or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or HumanTorch && site.Type is 4 or 5 or 8;
+    private bool Beyond(TokenSite site) => _hero is Sable or Rhino or Wolverine or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or Mercenary or HumanTorch && site.Type is 4 or 5 or 8;
 
     private void Upgrade()
     {

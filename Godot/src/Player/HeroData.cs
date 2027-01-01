@@ -27,6 +27,7 @@ internal static class HeroData
         if (role == HeroRole.Torch) return TorchData.Create(assets);
         if (role == HeroRole.Agent) return ShieldData.Create(assets);
         if (role == HeroRole.Officer) return OfficerData.Create(assets);
+        if (role.Hired) return MercData.Create(assets, role);
         bool venom = role.Symbiote;
         string name = role.Pack;
         string pack = $"game://packs/pc/{name}.PCPACK";

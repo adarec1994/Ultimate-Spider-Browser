@@ -163,7 +163,7 @@ public partial class Officer
     {
         var seat = car.View.Seat(0).Orthonormalized();
         _since += dt;
-        string state = _aboard == Aboardness.In ? OfficerData.GetsIn : _aboard == Aboardness.Out ? OfficerData.GetsOut : OfficerData.Drives;
+        string state = _aboard == Aboardness.In ? GunnerData.GetsIn : _aboard == Aboardness.Out ? GunnerData.GetsOut : GunnerData.Drives;
         var path = Motion.Path(state);
         float lasts = Motion.Duration(state);
         switch (_aboard)
@@ -260,7 +260,7 @@ public partial class Officer
         if (Pads.InUse && !Deaf)
         {
             gas = (Binds.Down(JoyButton.A) ? 1f : 0f) - (Binds.Down(JoyAxis.TriggerLeft) ? 1f : 0f);
-            steer = MathF.Abs(move.X) < 0.12f ? 0f : move.X;
+            steer = MathF.Sign(move.X) * MathF.Pow(Math.Clamp((MathF.Abs(move.X) - 0.1f) / 0.85f, 0f, 1f), 1.4f);
         }
         if (_bot is { } bot) (gas, steer, brake) = bot;
         car.Honks = (_horn || Binds.Down(JoyAxis.TriggerRight)) && !Deaf;

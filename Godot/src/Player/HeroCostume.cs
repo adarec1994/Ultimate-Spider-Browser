@@ -39,12 +39,6 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "MILES_MORALES", "") { Figure = "res://characters/miles_morales/miles_morales.res", Title = "MILES MORALES" }
     ];
 
-    internal static readonly HeroCostume[] Electro =
-    [
-        new(0, "ELECTRO_SUIT", "U_I_BIG_ELEC_SUIT") { Title = "SUITED", Stands = new("ELECTRO_SUIT_PACK", "ELECTRO_SUIT", "elcst_idl") },
-        new(0, "ELECTRO_NOSUIT", "U_I_BIG_ELEC_NOSUIT") { Title = "WITHOUT SUIT", Stands = new("ELECTRO_NOSUIT_PACK", "ELECTRO_NOSUIT", "elcnst_flyidl") }
-    ];
-
     internal static readonly HeroCostume[] Officer =
     [
         new(0, "GMU_COP_THIN", "U_I_BIG_COP") { Title = "THIN", Stands = new("CITY_THIN_COP", "GMU_COP_THIN", "gmu_ctidl") },

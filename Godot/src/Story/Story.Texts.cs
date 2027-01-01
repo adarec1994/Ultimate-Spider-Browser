@@ -114,7 +114,7 @@ public partial class Story
         add("set_mission_text(num,...)", c =>
         {
             int id = c.Whole();
-            if (id == UntieThem && _hero.Player is Sable or Wolverine or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or HumanTorch) return;
+            if (id == UntieThem && _hero.Player is Sable or Wolverine or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or Mercenary or HumanTorch) return;
             MissionText = Compose(id, c, c.Count - 1);
             Hud?.Say(MissionText, 1e9f, _textLook);
         });
