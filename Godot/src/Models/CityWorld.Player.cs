@@ -9,7 +9,7 @@ namespace SpiderBrowser.Models;
 public partial class CityWorld
 {
     [Export] public bool PlayAsSpiderMan { get; set; } = true;
-    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SpiderGirl,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent,PoliceOfficer,MercGunner,MercShotgun,MercGrenadier,MercRifle,MeiHuaThug,MeiHuaLieutenant,MeiHuaBoss")] public string StartAs { get; set; } = "SpiderMan";
+    [Export(PropertyHint.Enum, "SpiderMan,Venom,SpiderGwen,MilesMorales,SpiderGirl,SilverSable,HumanTorch,Carnage,Rhino,Wolverine,Beetle,GreenGoblin,Electro,Boomerang,Shocker,ShieldAgent,PoliceOfficer,MercGunner,MercShotgun,MercGrenadier,MercRifle,MeiHuaThug,MeiHuaLieutenant,MeiHuaBoss,HighRollerThug,HighRollerLieutenant,HighRollerBoss")] public string StartAs { get; set; } = "SpiderMan";
     [Export] public bool AllCharacters { get; set; } = true;
     private SpiderMan? _hero;
     internal bool IsVenom => _hero is { Huge: true };

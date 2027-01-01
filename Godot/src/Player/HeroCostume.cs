@@ -52,10 +52,14 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "GMU_COP_FAT", "U_I_BIG_COP") { Title = "FAT", Stands = new("CITY_FAT_COP", "GMU_COP_FAT", "gmu_cfidl") }
     ];
 
-    private static HeroCostume Gang(string model, string clip, string icon, string title, string wears, int cut) => new(0, wears, icon) { Title = title, Stands = new("CITY_FTB_GANG", model, clip), Wears = wears, Cut = cut };
+    private static HeroCostume Gang(string model, string clip, string icon, string title, string wears, int cut, string pack = "CITY_FTB_GANG") => new(0, wears, icon) { Title = title, Stands = new(pack, model, clip), Wears = wears, Cut = cut };
 
     internal static readonly HeroCostume[] MeiThug = [Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "TATTOOS", "gftbb_bhp", 2), Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "VEST", "gftbb_jlshh", 1), Gang("GANG_FTB_BASE", "gftbb_idl", "U_I_BIG_FTB_BASE", "SHIRT", "gftbb_s", 0)];
     internal static readonly HeroCostume[] MeiLieutenant = [Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "DRAGON", "gftbl_bhplf", 0), Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "VEST", "gftbl_vhplf", 2), Gang("Gang_FTB_LT", "gbs_idlnm", "U_I_BIG_FTB_LT", "JACKET", "gftbl_jhhlc", 0)];
+
+    internal static readonly HeroCostume[] RollerThug = [Rolls("GANG_SRK_BASE", "gss_idlnm", "U_I_BIG_RICH_BASE", "BLAZER", "grb_cst", 0), Rolls("GANG_SRK_BASE", "gss_idlnm", "U_I_BIG_RICH_BASE", "SHIRT", "grb_j", 2), Rolls("GANG_SRK_BASE", "gss_idlnm", "U_I_BIG_RICH_BASE", "SHADES", "grb_csdhbag", 1)];
+    internal static readonly HeroCostume[] RollerLieutenant = [Rolls("Gang_SRK_LT", "gsb_idlnm", "U_I_BIG_RICH_LT", "VEST", "grl_j", 0), Rolls("Gang_SRK_LT", "gsb_idlnm", "U_I_BIG_RICH_LT", "SHADES", "grl_jag", 2), Rolls("Gang_SRK_LT", "gsb_idlnm", "U_I_BIG_RICH_LT", "JACKET", "grl_jaj", 1)];
+    private static HeroCostume Rolls(string model, string clip, string icon, string title, string wears, int cut) => Gang(model, clip, icon, title, wears, cut, "CITY_SRK_GANG");
 
     internal sealed record Likeness(string Pack, string Model, string Clip);
     internal Likeness? Stands { get; init; }

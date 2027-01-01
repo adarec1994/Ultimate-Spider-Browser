@@ -28,6 +28,7 @@ internal static class HeroData
         if (role == HeroRole.Agent) return ShieldData.Create(assets);
         if (role == HeroRole.Officer) return OfficerData.Create(assets);
         if (role.Hired) return MercData.Create(assets, role);
+        if (role.Rolls) return RollerData.Create(assets, role);
         if (role.Ganged) return GangData.Create(assets, role);
         bool venom = role.Symbiote;
         string name = role.Pack;

@@ -124,7 +124,7 @@ public partial class CityLife
 
     internal void HeroFires(Arm gun, GameEntry home, Node3D? holder, Vector3 muzzle, Vector3 way, in Blow blow, float blast, IMark? mark, float? feigned = null, bool quiet = false)
     {
-        var streak = gun.Streak ?? new Streak(Colors.White, 0.1f, 0.5f, 80f, 0f, 0f);
+        var streak = gun.Streak ?? new Streak(Colors.Transparent, 0.001f, 0.5f, 80f, 0f, 0f);
         if (blast > 0f) streak = streak with { Width = streak.Width * (1.5f + blast), Length = streak.Length * 1.6f };
         var shot = new Tracer
         {

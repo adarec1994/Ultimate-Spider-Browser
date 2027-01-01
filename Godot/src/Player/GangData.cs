@@ -16,7 +16,7 @@ internal enum GangPost { Thug, Lieutenant, Boss }
 internal static class GangData
 {
     internal const string Hurls = "Gang_Hurl", Slams = "Gang_Slam", Dashes = "Gang_Dash", FlipsBack = "Gang_Flip_Back", FlipsOver = "Gang_Flip_Over";
-    private const string Blow1 = "Gang_Blow_1", Blow2 = "Gang_Blow_2", Blow3 = "Gang_Blow_3", Finish = "Gang_Finish", Kick1 = "Gang_Kick_1", Kick2 = "Gang_Kick_2", FlashKick = "Gang_Flash_Kick", Sweeps = "Gang_Sweep",
+    internal const string Blow1 = "Gang_Blow_1", Blow2 = "Gang_Blow_2", Blow3 = "Gang_Blow_3", Finish = "Gang_Finish", Kick1 = "Gang_Kick_1", Kick2 = "Gang_Kick_2", FlashKick = "Gang_Flash_Kick", Sweeps = "Gang_Sweep",
         Lunges = "Gang_Lunge", LeapKick = "Gang_Leap_Kick", DropKick = "Gang_Drop_Kick", Tosses = "Gang_Toss";
 
     internal sealed record Hand(string Model, string Entity, string Idle, (string Owner, string Weapon) Shot, string Shoots, (string Owner, string Weapon)[] Melee, float Life, float Runs, float Walks, (float Run, float Walk, float Strafe) Strides);
@@ -28,7 +28,7 @@ internal static class GangData
         new("Gang_FTB_boss", "Gang_FTB_boss", "gftboss_idlnm", ("Gang_FTB_boss", "fou_grenade"), "", [("Gang_FTB_boss", "fou_sword")], 140f, 8.6f, 2.4f, (5.4f, 1.85f, 3.2f))
     ];
 
-    private static readonly Piece[] Kicks =
+    internal static readonly Piece[] Kicks =
     [
         new(Kick1, Kick1, School.Acrobat, "ss_kick1", 0.08f, Lands: 0.25f, Limb: RightFoot, Beats: [0.4f, 0.47f, 0.55f]), new(Kick2, Kick2, School.Acrobat, "ss_kcksider", 0.47f, 1.4f, 1.1f, Lands: 0.23f, Limb: RightFoot, Beats: [0.4f, 0.5f, 0.6f]),
         new(Tosses, Tosses, School.Acrobat, "ss_defkckthrow", Lands: 0.33f, Limb: RightFoot, Beats: [1.05f, 1.15f])
@@ -80,17 +80,17 @@ internal static class GangData
         ];
     }
 
-    private static Strike[] Heavy()
+    internal static Strike[] Heavy(float harm = 1f)
     {
         string[] ends = [Finish, Kick2, Lunges, Tosses], dodged = [RollsLeft, RollsRight], links = [Blow1, Blow2, Blow3, Kick1], fresh = [.. Still, .. ends, .. dodged];
         return
         [
-            new(Blow1, Punch, fresh, 0f, Near, 10f, "Wounded_Big_Left", 1.25f, 0.7f), new(Blow2, Punch, [Blow1], 0f, Near, 11f, "Wounded_Big_Right", 1.3f, 0.7f), new(Blow3, Punch, [Blow2], 0f, Near, 12f, "Wounded_Big_Left", 1.25f, 0.8f),
-            new(Finish, Punch, [Blow3], 0f, Near, 20f, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f),
-            new(Kick1, Kick, fresh, 0f, Near + 0.6f, 9f, "Wounded_Big_Right", 1.3f, 0.6f), new(Kick2, Kick, [Kick1], 0f, Near + 0.6f, 13f, "Knock_Down_Blow", 1.35f, 0.7f, Style.Heavy, Away: 9f, Up: 4f),
-            new(Finish, Kick, [Blow1, Blow2, Blow3], 0f, Near, 18f, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f), new(Finish, Punch, [Kick1], 0f, Near + 0.6f, 18f, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f),
-            new(Lunges, Punch, fresh, Near, Far, 14f, "Knock_Down_Blow", 1.35f, 0.8f, Style.Heavy, Away: 9f, Up: 4f), new(Lunges, Kick, fresh, Near + 0.6f, Far, 14f, "Knock_Down_Blow", 1.35f, 0.8f, Style.Heavy, Away: 9f, Up: 4f),
-            new(Tosses, Grab, [.. fresh, .. links], 0f, Near, 14f, "Knock_Down_Blow", 0.95f, 0.6f, Style.Heavy, Away: -7f, Up: 7f), new(Finish, Punch, [Parry], 0f, 5f, 22f, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 11f, Up: 5f)
+            new(Blow1, Punch, fresh, 0f, Near, 10f * harm, "Wounded_Big_Left", 1.25f, 0.7f), new(Blow2, Punch, [Blow1], 0f, Near, 11f * harm, "Wounded_Big_Right", 1.3f, 0.7f), new(Blow3, Punch, [Blow2], 0f, Near, 12f * harm, "Wounded_Big_Left", 1.25f, 0.8f),
+            new(Finish, Punch, [Blow3], 0f, Near, 20f * harm, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f),
+            new(Kick1, Kick, fresh, 0f, Near + 0.6f, 9f * harm, "Wounded_Big_Right", 1.3f, 0.6f), new(Kick2, Kick, [Kick1], 0f, Near + 0.6f, 13f * harm, "Knock_Down_Blow", 1.35f, 0.7f, Style.Heavy, Away: 9f, Up: 4f),
+            new(Finish, Kick, [Blow1, Blow2, Blow3], 0f, Near, 18f * harm, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f), new(Finish, Punch, [Kick1], 0f, Near + 0.6f, 18f * harm, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 10f, Up: 5f),
+            new(Lunges, Punch, fresh, Near, Far, 14f * harm, "Knock_Down_Blow", 1.35f, 0.8f, Style.Heavy, Away: 9f, Up: 4f), new(Lunges, Kick, fresh, Near + 0.6f, Far, 14f * harm, "Knock_Down_Blow", 1.35f, 0.8f, Style.Heavy, Away: 9f, Up: 4f),
+            new(Tosses, Grab, [.. fresh, .. links], 0f, Near, 14f * harm, "Knock_Down_Blow", 0.95f, 0.6f, Style.Heavy, Away: -7f, Up: 7f), new(Finish, Punch, [Parry], 0f, 5f, 22f * harm, "Knock_Down_Blow", 1.3f, 1.1f, Style.Heavy, Away: 11f, Up: 5f)
         ];
     }
 
@@ -118,7 +118,7 @@ internal static class GangData
     private static readonly (string, float)[][] Idles = [[("Fidget1", 0.05f), ("Fidget2", 0.05f), ("Fidget3", 0.05f), ("idle", 0.85f)], [("Fidget1", 0.07f), ("Fidget2", 0.05f), ("idle", 0.88f)], [("Fidget1", 0.08f), ("Fidget2", 0.05f), ("Fidget3", 0.03f), ("idle", 0.84f)]];
 
     internal static int Post(HeroRole role) => Math.Max(0, Array.IndexOf(HeroRole.MeiHua, role));
-    internal static (string Model, string Clip) Stands(HeroRole role) => (Hands[Post(role)].Model, Hands[Post(role)].Idle);
+    internal static (string Model, string Clip) Stands(HeroRole role) => role.Rolls ? RollerData.Stands(role) : (Hands[Post(role)].Model, Hands[Post(role)].Idle);
 
     internal static Gangster Create(GameAssets assets, HeroRole role)
     {
@@ -152,7 +152,11 @@ internal static class GangData
         return held;
     }
 
-    internal static void Arm(GameAssets assets, GameEntry pack, HeroRole role, Skeleton3D rig) => Carry(assets, pack, (GangPost)Post(role), rig);
+    internal static void Arm(GameAssets assets, GameEntry pack, HeroRole role, Skeleton3D rig)
+    {
+        if (role.Rolls) RollerData.Arm(assets, pack, role, rig);
+        else Carry(assets, pack, (GangPost)Post(role), rig);
+    }
 
     private static void Heard(GameAssets assets, HeroRole role, GangPost post, SoundTable sounds)
     {
