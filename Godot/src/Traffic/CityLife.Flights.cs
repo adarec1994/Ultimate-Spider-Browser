@@ -199,6 +199,21 @@ public partial class CityLife
         return best == null ? null : new CarLoad(this, best);
     }
 
+    internal ILoad? Liftable(Vector3 from, Vector3 look, float reach)
+    {
+        Ride? best = null;
+        float nearest = reach;
+        foreach (var ride in _cars)
+        {
+            if (ride.Car is not { Active: true, Disabled: false } || ride.Flight != null || ride.Occupied && !ride.Told || ride.Rooted || ride.View.Model.Handle == null) continue;
+            var way = ride.View.GlobalPosition - from;
+            float far = way.Length(), ahead = new Vector3(way.X, 0f, way.Z).Normalized().Dot(look);
+            if (far * (1.6f - 0.6f * ahead) >= nearest || ahead < 0.5f) continue;
+            (best, nearest) = (ride, far * (1.6f - 0.6f * ahead));
+        }
+        return best == null ? null : Grasp(new CarLoad(this, best));
+    }
+
     ILoad? IBrawlWorld.Load(Brawler who, Vector3? target)
     {
         const float Upright = 0.9f, FromTarget = 95f;

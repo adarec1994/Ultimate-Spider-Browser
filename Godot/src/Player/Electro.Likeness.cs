@@ -24,6 +24,11 @@ public partial class Electro
 
     internal override void Shows(uint what, Vector3 at)
     {
+        if (what is >= Shown and < ClassicLast)
+        {
+            if (Afar != null) ClassicLearns(what, at);
+            return;
+        }
         if (what is >= Tells and < Told)
         {
             Learns(what, at);
@@ -68,7 +73,7 @@ public partial class Electro
 
     private void Glow(bool on)
     {
-        if (on == Glowing) return;
+        if (Classic && on || on == Glowing) return;
         _glowed = 0f;
         for (int i = 0; i < 2; ++i)
         {
@@ -118,6 +123,11 @@ public partial class Electro
 
     private void Glimmers()
     {
+        if (Classic)
+        {
+            ClassicGlimmers();
+            return;
+        }
         Clouds(!Stricken && !Down && (_bare || !Grounded));
         if (_trail is { } trail && IsInstanceValid(trail)) trail.Emitting = _fast || Afar != null && Velocity.Length() > Setoff;
         for (int i = 0; i < 2; ++i)
@@ -135,6 +145,7 @@ public partial class Electro
         base.Likens(dt);
         _glowed += dt;
         _drained += dt;
+        if (Classic && _heft > 0f && (_heft -= dt) <= 0f) Hands(false);
         if (Glowing && _glowed > Longest) Glow(false);
         if (Feeding && _drained > 1.5f) Starves();
         Glimmers();

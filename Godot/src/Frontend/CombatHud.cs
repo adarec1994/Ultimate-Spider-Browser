@@ -98,7 +98,7 @@ public partial class CombatHud : Control
         string text = _anew.GetValueOrDefault(id) ?? Encoding.Latin1.GetString(_strings, start, end - start);
         foreach (var (button, key) in Keys) text = text.Replace(button, $"\"{key}\"");
         if (id is 730 or 745 && _hero != null) text = text.Replace(Player.HeroRole.Spider.Title, Player.HeroRole.Of(_hero).Title);
-        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or Mercenary or Gangster or HighRoller or HumanTorch) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
+        if (id is 428 or 746 or 764 or 765 && _hero is Carnage or Rhino or Beetle or Electro or Boomerang or Shocker or ShieldAgent or Officer or Mercenary or Gangster or HighRoller or HumanTorch or Octopus) text = text.Replace(Player.HeroRole.Venom.Title, Player.HeroRole.Of(_hero).Title);
         if (id == 614 && _hero is Officer) text = "RAM OR SHOOT THE CAR TO STOP IT!";
         if (id == 614 && _hero is Sable) text = "SHOOT THE CAR TO STOP IT!";
         return text;
@@ -122,12 +122,12 @@ public partial class CombatHud : Control
         return panel;
     }
 
-    private HudPanel? GuestPanel(Player.HeroRole role, string name)
+    private HudPanel? GuestPanel(Player.HeroRole role, string name, string? dress = null)
     {
-        string key = $"{role.Name}/{name}";
+        string key = $"{role.Name}/{name}{dress}";
         if (_panels.TryGetValue(key, out var panel)) return panel;
         panel = HudPanel.Load(_assets, name);
-        if (panel != null && GuestFigure.Load(role.Figure) is { } figure)
+        if (panel != null && GuestFigure.Load(dress ?? role.Figure) is { } figure)
         {
             panel.Refit("HG_hero_spiderman_icon", figure.GetMeta(GuestFigure.GaugeKey).As<Texture2D>());
             panel.Refit("HG_hero_spiderman_icon_white", figure.GetMeta(GuestFigure.GaugeFlashKey).As<Texture2D>());
@@ -160,7 +160,7 @@ public partial class CombatHud : Control
 
     internal void Changes(SpiderMan hero)
     {
-        if (_gaugeOn && hero == _hero) _gauge = GaugeOf(Player.HeroRole.Of(hero), _worn, hero is Electro { Bare: true } or Officer { Stout: true });
+        if (_gaugeOn && hero == _hero) _gauge = GaugeOf(Player.HeroRole.Of(hero), _worn, hero is Electro { Bare: true } or Officer { Stout: true }, hero is Electro { Classic: true } ? ClassicData.Figure : null);
     }
 
     internal void Follow(SpiderMan? hero, int level)
@@ -175,17 +175,18 @@ public partial class CombatHud : Control
         bool venom = hero.Huge, sable = hero is Sable;
         var role = Player.HeroRole.Of(hero);
         bool peter = !venom && !role.Guest && !role.Roams && level == 5;
-        var gauge = peter ? Panel("hg_hero_peter") : GaugeOf(role, level, hero is Electro { Bare: true } or Officer { Stout: true });
+        var gauge = peter ? Panel("hg_hero_peter") : GaugeOf(role, level, hero is Electro { Bare: true } or Officer { Stout: true }, hero is Electro { Classic: true } ? ClassicData.Figure : null);
         if (gauge != _gauge) _open = 0f;
         if (!_gaugeOn || hero != _hero) Play("FE_HEALTH_METER_OPEN");
         (_gauge, _hero, _gaugeOn) = (gauge, hero, true);
         _icon = sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(venom ? "venom" : peter ? "peter" : "spiderman")}_icon_white";
     }
 
-    private HudPanel? GaugeOf(Player.HeroRole role, int level, bool bare = false)
+    private HudPanel? GaugeOf(Player.HeroRole role, int level, bool bare = false, string? dress = null)
     {
         level = Math.Clamp(level, 0, 3);
-        return role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") : role == Player.HeroRole.Goblin ? Faced("goblin") :
+        if (role == Player.HeroRole.Octopus) dress = OctopusData.Figure;
+        return dress != null ? GuestPanel(role, Gauges[level], dress) : role.Guest ? GuestPanel(role, Gauges[level]) : role == Player.HeroRole.Sable ? Sables(level) : role == Player.HeroRole.Carnage ? Faced("carnage") : role == Player.HeroRole.Rhino ? Faced("rhino") : role == Player.HeroRole.Goblin ? Faced("goblin") :
             role == Player.HeroRole.Wolverine ? Faced("wolverine", Gauges[level], "spiderman") : role == Player.HeroRole.Beetle ? Faced("beetle", Gauges[level], "spiderman") : role == Player.HeroRole.Boomerang ? Masked("boomerang", Gauges[level], BoomerangMark.Face) : role == Player.HeroRole.Torch ? Masked("torch", Gauges[level], TorchMark.Face) : role.Hired ? Masked(role.Name, Gauges[level], plain => MercMark.Face(plain, Array.IndexOf(Player.HeroRole.Mercs, role))) : role.Ganged ? Masked(role.Name, Gauges[level], plain => GangMark.Face(plain, role)) : role == Player.HeroRole.Officer ? Masked(bare ? "officer_fat" : "officer", Gauges[level], plain => CopMark.Face(plain, bare)) : role == Player.HeroRole.Agent ? Masked("agent", Gauges[level], ShieldMark.Face) : role == Player.HeroRole.Shocker ? Faced("shocker", Gauges[level], "spiderman") : role == Player.HeroRole.Electro ? Faced(bare ? "electro_nosuit" : "electro_suit", Gauges[level], "spiderman") : Panel(role.Symbiote ? "hg_hero_venom" : Gauges[level]);
     }
 
@@ -216,7 +217,7 @@ public partial class CombatHud : Control
     private void DrawMate(Transform2D page, Fellow fellow, float lower)
     {
         var ally = fellow.Ally;
-        if (GaugeOf(ally.Role, 0, ally.Suit == Player.HeroCostume.Officer[1]) is not { } gauge) return;
+        if (GaugeOf(ally.Role, 0, ally.Suit == Player.HeroCostume.Officer[1], ally.Role == Player.HeroRole.Electro && ally.Suit == Player.HeroCostume.Electro[1] ? ClassicData.Figure : null) is not { } gauge) return;
         float time = Math.Min(fellow.Open, gauge.Length(0));
         bool settled = time >= gauge.Length(0);
         string icon = ally.Role == Player.HeroRole.Sable ? "HG_TP_sable_icon_white" : $"HG_hero_{(ally.Role.Symbiote ? "venom" : "spiderman")}_icon_white";

@@ -21,6 +21,7 @@ internal sealed record GuestKit(string Prefix, string Home)
     internal required WebLook Bubble { get; init; }
     internal bool Shocks { get; init; }
     internal bool TwinZip { get; init; }
+    internal bool Earns { get; init; }
     internal Handheld? Holds { get; init; }
 
     internal string Moves => Home + "/moves.res";

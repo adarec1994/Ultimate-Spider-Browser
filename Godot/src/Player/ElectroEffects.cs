@@ -80,14 +80,43 @@ internal sealed class ElectroEffects(GameAssets assets, GameEntry suited, GameEn
     }
 }
 
-internal sealed partial class ElectroArc(ElectroEffects look, bool free, Func<Vector3> from, Func<Vector3> to, float lasts, float strong = 1f) : Node3D
+internal sealed partial class ElectroArc(ElectroEffects look, bool free, Func<Vector3> from, Func<Vector3> to, float lasts, float strong = 1f, bool amber = false) : Node3D
 {
     private const float Often = 0.045f, Piece = 4.5f, Broad = 2.6f, Bows = 0.07f;
     private const int Most = 14;
     private readonly List<Node3D> _strands = [];
     private float _age, _next;
 
+    private static readonly Dictionary<Texture2D, ShaderMaterial> _ambers = [];
+    private static Shader? _amber;
+
     public override void _Ready() => TopLevel = true;
+
+    internal void Lasts(float more) => lasts = MathF.Max(lasts, _age + more);
+    internal void Ends() => lasts = 0f;
+
+    private static Texture2D? Picture(Material? from) => from switch
+    {
+        BaseMaterial3D plain => plain.AlbedoTexture,
+        ShaderMaterial { Shader: { } shader } made => shader.GetShaderUniformList().Select(u => made.GetShaderParameter(u.AsGodotDictionary()["name"].AsString()).As<GodotObject>()).OfType<Texture2D>().FirstOrDefault(),
+        _ => null
+    };
+
+    private static void Hues(Node3D strand)
+    {
+        foreach (var part in ElectroEffects.Parts(strand))
+            for (int i = 0; i < (part.Mesh?.GetSurfaceCount() ?? 0); ++i)
+            {
+                if (Picture(part.GetActiveMaterial(i)) is not { } picture) continue;
+                if (!_ambers.TryGetValue(picture, out var paint))
+                {
+                    _amber ??= new Shader { Code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_mix;\nuniform sampler2D picture : source_color, filter_linear_mipmap, repeat_enable;\nvoid fragment() {\n\tvec4 ink = texture(picture, UV);\n\tfloat glow = max(ink.r, max(ink.g, ink.b)) * ink.a;\n\tALBEDO = mix(vec3(1.0, 0.45, 0.02), vec3(1.0, 0.86, 0.12), smoothstep(0.3, 0.9, glow));\n\tALPHA = smoothstep(0.1, 0.4, glow);\n}\n" };
+                    _ambers[picture] = paint = new ShaderMaterial { Shader = _amber };
+                    paint.SetShaderParameter("picture", picture);
+                }
+                part.SetSurfaceOverrideMaterial(i, paint);
+            }
+    }
 
     public override void _Process(double delta)
     {
@@ -106,6 +135,7 @@ internal sealed partial class ElectroArc(ElectroEffects look, bool free, Func<Ve
         while (_strands.Count < many && look.Strand(free, _strands.Count % 3) is { } made)
         {
             AddChild(made);
+            if (amber) Hues(made);
             _strands.Add(made);
         }
         way /= far;

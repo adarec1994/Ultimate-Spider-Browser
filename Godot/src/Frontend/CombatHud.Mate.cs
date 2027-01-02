@@ -55,7 +55,7 @@ public partial class CombatHud
                 if (MathF.Abs(at.X - taken.X) < 2f * SignRoom && MathF.Abs(at.Y - taken.Y) < SignRoom) at.Y = taken.Y - SignRoom;
             _signs.Add(at);
         }
-        Head(this, page, ally.Role, at, SignHead);
+        Head(this, page, ally.Role, at, SignHead, Classic(ally));
         if (_body == null) return;
         float far = (_city.ActiveHero is { } me ? me.GlobalPosition + me.RootOffset : camera.GlobalPosition).DistanceTo(ally.Place);
         string name = ally.Title;

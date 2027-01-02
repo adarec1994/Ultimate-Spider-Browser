@@ -51,7 +51,7 @@ public partial class Electro
 
     private void Wears(bool bare)
     {
-        if (_bare == bare && _shed == bare || Shapes.Length < 2) return;
+        if (Classic || _bare == bare && _shed == bare || Shapes.Length < 2) return;
         _bare = _shed = bare;
         var part = Rig.GetNode<MeshInstance3D>("Geometry");
         (part.Mesh, part.Skin, part.MaterialOverride) = Shapes[bare ? 1 : 0];
@@ -107,6 +107,11 @@ public partial class Electro
 
     protected override void PressAttack(string button)
     {
+        if (Classic)
+        {
+            ClassicPress(button);
+            return;
+        }
         if (button == "Kick")
         {
             if (!Busy) _bursting = 0f;
@@ -142,6 +147,11 @@ public partial class Electro
 
     public void HoldFeed(bool held)
     {
+        if (Classic)
+        {
+            ClassicFeed(held);
+            return;
+        }
         if (held)
         {
             if (!Busy && !Stricken && !Down) _feeding = 0f;
@@ -167,6 +177,7 @@ public partial class Electro
         _refire -= dt;
         _cheers -= dt;
         if ((Stricken || Down || Underwater) && _act != Act.None) Leaves();
+        if (Classic && (Stricken || Down || Underwater) && Occupied) Ends();
     }
 
     private void Powers(bool both, float dt)

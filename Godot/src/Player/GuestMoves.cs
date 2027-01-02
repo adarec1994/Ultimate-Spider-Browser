@@ -46,6 +46,8 @@ internal static class GuestMoves
             float plain = Enumerable.Range(1, Hits).Sum(i => whole * (Mixed(i) == Punch ? punch : kick));
             return (From: body.Repertoire.First(a => a.Name == Punch + n).Cue.Level, Punch: punch, Kick: kick, Bonus: (rate * mix - plain) / Built(Hits));
         }).ToArray();
+        var shares = kit.Earns ? new[] { Punch, Kick }.SelectMany(button => Enumerable.Range(1, Hits).SelectMany(last => Enumerable.Range(1, last).Select(hit =>
+            (Key: (button, hit, last), Value: Takes(body, library, button, hit, last, Hers) / Takes(body, library, button, hit, last, His))))).ToDictionary(s => s.Key, s => s.Value) : [];
 
         foreach (var (button, limbs) in new[] { (Punch, kit.Punches), (Kick, kit.Kicks) })
             for (int i = 1; i <= Hits; ++i)
@@ -74,10 +76,15 @@ internal static class GuestMoves
         Fly(kit, body, motion, library);
         body.Tricks = state => kit.Air.TryGetValue(state, out var tricks) ? Pick(state, GD.RandRange(0, tricks.Length - 1)) : state;
         body.IdleWeights = new Dictionary<string, float> { ["Fidget1"] = 0.1f, ["Fidget2"] = 0.1f, ["idle"] = 0.8f };
-        body.Repertoire = [.. body.Repertoire.Select(a => Button(a) != null ? a with { Cue = a.Cue with { Level = 0 } } : a)];
+        if (!kit.Earns) body.Repertoire = [.. body.Repertoire.Select(a => Button(a) != null ? a with { Cue = a.Cue with { Level = 0 } } : a)];
         body.Weighs = (attack, flair, level) =>
         {
             if (Button(attack) is not { } button) return attack.Damage + flair;
+            if (kit.Earns)
+            {
+                int last = Enumerable.Range(1, Hits).Last(n => weights[n - 1].From <= level + 0.0001f), hit = attack.Name[^1] - '0';
+                return (attack.Damage + flair) * shares[(button, Math.Min(hit, last), last)];
+            }
             var now = weights.Last(w => w.From <= level + 0.0001f);
             return attack.Damage * (button == Punch ? now.Punch : now.Kick) + flair * now.Bonus;
         };
@@ -138,32 +145,41 @@ internal static class GuestMoves
 
     private static string? Button(Attack attack) => attack.Name.Length == 0 || attack.Name[^1] is < '1' or > '5' ? null : attack.Name[..^1] switch { Punch => Punch, Kick => Kick, _ => null };
 
-    private static float Lasts(SpiderMan body, AnimationLibrary library, int hits, Func<int, string> button, Func<string, int, string> clip)
+    private static float Takes(SpiderMan body, AnimationLibrary library, string button, int hit, int last, Func<string, int, string> clip)
+    {
+        float Lands(int i) => library.GetAnimation(clip(button, i)).GetMeta("attack_times").AsFloat32Array()[0];
+        float time = Lands(hit);
+        if (hit > 1) time += Lasts(body, library, button, hit - 1, clip(button, hit - 1), true) - Lands(hit - 1);
+        if (hit == last) time += Lasts(body, library, button, hit, clip(button, hit), false) - Lands(hit);
+        return time;
+    }
+
+    private static float Lasts(SpiderMan body, AnimationLibrary library, int hits, Func<int, string> button, Func<string, int, string> clip) =>
+        Enumerable.Range(1, hits).Sum(i => Lasts(body, library, button(i), i, clip(button(i), i), i < hits));
+
+    private static float Lasts(SpiderMan body, AnimationLibrary library, string button, int hit, string clip, bool chained)
     {
         float dt = 1f / Engine.PhysicsTicksPerSecond;
         int ticks = 0;
-        for (int i = 1; i <= hits; ++i)
+        string state = $"{button}{hit}Close";
+        var move = library.GetAnimation(clip);
+        float length = (float)move.Length, time = 0f;
+        float[] beats = chained ? move.GetMeta("chain_times").AsFloat32Array() : [];
+        do
         {
-            string state = $"{button(i)}{i}Close";
-            var move = library.GetAnimation(clip(button(i), i));
-            float length = (float)move.Length, time = 0f;
-            float[] beats = i < hits ? move.GetMeta("chain_times").AsFloat32Array() : [];
-            do
-            {
-                time += dt;
-                ++ticks;
-            }
-            while (body.Logic.Next(GameAssets.Hash(state), body.Kinds[state], Read) == null && time < length + 1f / 30f && !Array.Exists(beats, b => b > time - dt && b < time + dt));
-
-            float Read(uint what) => what switch
-            {
-                MoveRules.Since or MoveRules.Moment => time,
-                MoveRules.Share => time / length,
-                MoveRules.Left => 30f * (length - time),
-                _ => 0f
-            };
+            time += dt;
+            ++ticks;
         }
+        while (body.Logic.Next(GameAssets.Hash(state), body.Kinds[state], Read) == null && time < length + 1f / 30f && !Array.Exists(beats, b => b > time - dt && b < time + dt));
         return ticks * dt;
+
+        float Read(uint what) => what switch
+        {
+            MoveRules.Since or MoveRules.Moment => time,
+            MoveRules.Share => time / length,
+            MoveRules.Left => 30f * (length - time),
+            _ => 0f
+        };
     }
 
     private static ClipSignal[] Tread(ClipSignal[] his, Animation move)

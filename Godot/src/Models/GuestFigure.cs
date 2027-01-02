@@ -22,6 +22,7 @@ internal static class GuestFigure
             pack.Children.FirstOrDefault(e => e.Type == 21 && e.Hash == GameAssets.Hash(Host)) is not { } host)
             throw new InvalidDataException($"Missing {Host} model.");
 
+        Grow(live, figure);
         var skin = new Skin();
         foreach (string bone in figure.GetMeta(BonesKey).AsStringArray())
         {
@@ -39,6 +40,21 @@ internal static class GuestFigure
         var geometry = live.GetNode<MeshInstance3D>("Geometry");
         geometry.Mesh = mesh;
         geometry.Skin = skin;
+    }
+
+    private static void Grow(Skeleton3D live, ArrayMesh figure)
+    {
+        if (!figure.HasMeta("extra_names")) return;
+        string[] names = figure.GetMeta("extra_names").AsStringArray(), parents = figure.GetMeta("extra_parents").AsStringArray();
+        var rests = figure.GetMeta("extra_rests").AsGodotArray();
+        for (int i = 0; i < names.Length; ++i)
+        {
+            if (live.FindBone(names[i]) >= 0) continue;
+            int bone = live.AddBone(names[i]);
+            live.SetBoneParent(bone, live.FindBone(parents[i]));
+            live.SetBoneRest(bone, rests[i].AsTransform3D());
+            live.ResetBonePose(bone);
+        }
     }
 
     internal static ArrayMesh? Prop(GameAssets assets, string path, string name)

@@ -22,6 +22,7 @@ internal sealed partial class Portrait : Node
         [HeroRole.Wolverine] = new(WolverineData.Name, new(WolverineData.Idle, 0f, -30f, new(0f, -0.03f), -0.1f, 2f, 18f, "head"), new("w_tableslash", 0.33f, 70f, new(0f, -0.25f), 0.3f, 6f, 18.4f, "spine2")),
         [HeroRole.Goblin] = new(GoblinData.Name, new("gg_taunt_1", 0.2f, -30f, new(0f, 0.1f), -0.1f, 4.6f, 18f, "head"), new("gg_pch_rt", 0.5f, -60f, new(0f, -0.4f), 0.3f, 10f, 18.4f, "spine1")),
         [HeroRole.Electro] = new(ElectroData.Name, new("elcst_flyidl", 0f, -30f, new(0f, 0f), -0.1f, 2.4f, 18f, "head"), new("elcst_flyrtbolt_fire", 0.27f, 50f, new(0f, -0.4f), 0.3f, 7f, 18.4f, "spine1")),
+        [HeroRole.Octopus] = new(ElectroData.Name, new("idle", 0f, -30f, new(0f, 0.02f), -0.1f, 2.5f, 18f, "head"), new("combo1", 0.25f, 30f, new(0f, -0.2f), 0.3f, 13f, 18.4f, "spine1")),
         [HeroRole.Boomerang] = new(BoomerangData.Name, new(BoomerangData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("boom_boomthrow", 0.4f, 50f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
         [HeroRole.Torch] = new(TorchData.Name, new(TorchData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new("js_win01", 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.6f, 18.4f, "spine1")),
         [HeroRole.Agent] = new(ShieldData.Name, new(ShieldData.Idle, 0f, -30f, new(0f, 0f), -0.1f, 2f, 18f, "head"), new(ShieldData.Idle, 0.5f, 25f, new(0f, -0.3f), 0.3f, 6.4f, 18.4f, "spine1")),
@@ -64,6 +65,7 @@ internal sealed partial class Portrait : Node
             if (!own.Model.Equals(sitter.Who, StringComparison.OrdinalIgnoreCase)) sitter = suit == HeroCostume.Officer[1] ? new(own.Model, sitter.Bust with { Clip = own.Clip, Far = 2.5f }, sitter.Figure with { Clip = own.Clip, Far = 7.6f, Off = new(0f, -0.22f) }) :
                 new(own.Model, sitter.Bust with { Clip = own.Clip }, sitter.Figure with { Clip = own.Clip });
         }
+        if (suit.Figure.Length > 0 && role == HeroRole.Electro) sitter = new(sitter.Who, sitter.Bust with { Clip = "idle", Far = 2.3f }, sitter.Figure with { Clip = "storm", Time = 0.5f });
         var album = _albums[(role, suit)] = new Album();
         try
         {
@@ -87,9 +89,10 @@ internal sealed partial class Portrait : Node
         var cap = role == HeroRole.Officer ? OfficerData.Cap(assets, pack) : role.Hired ? MercData.Dressed(assets, pack, role) : role.Ganged ? GangData.Dressed(assets, pack, suit) : null;
         var body = assets.Build(model, out _, out _, animate: false, parts: cap?.Parts);
         if (cap != null) Wardrobe.Dress(body.GetNode<MeshInstance3D>("Geometry"), Wardrobe.AllPictures(assets, pack, model), cap, role.Ganged ? suit.Cut : OfficerData.Badge);
+        if (suit.Figure.Length > 0 && body is Skeleton3D frame) GuestFigure.Dress(assets, frame, suit.Figure, suit.Pack);
         view.AddChild(body);
         var middle = Vector3.Zero;
-        if (body is Skeleton3D rig && assets.Borrow(model, GameAssets.Hash(shot.Clip)) is var (_, pose, _))
+        if (body is Skeleton3D rig && (suit.Figure.Length > 0 ? role == HeroRole.Octopus ? OctopusData.Clip(shot.Clip) : ClassicData.Clip(shot.Clip) : assets.Borrow(model, GameAssets.Hash(shot.Clip))?.Clip) is { } pose)
         {
             for (int track = 0; track < pose.GetTrackCount(); ++track)
             {

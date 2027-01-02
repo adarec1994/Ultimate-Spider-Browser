@@ -15,10 +15,14 @@ public partial class CombatHud
     private static readonly Rect2I Face = new(2, 8, 56, 56);
     private readonly Dictionary<HeroRole, Texture2D?> _badges = [];
 
-    internal static Color Tint(HeroRole role) => role == HeroRole.Carnage ? CarnageMark.Light : role == HeroRole.Rhino ? RhinoMark.Light : role == HeroRole.Goblin ? GoblinMark.Light : role == HeroRole.Electro ? ElectroMark.Light : role == HeroRole.Boomerang ? BoomerangMark.Light : role == HeroRole.Shocker ? ShockerMark.Light : role.Hired ? MercMark.Light : role.Ganged ? GangMark.Light(role) : role == HeroRole.Officer ? CopMark.Light : role == HeroRole.Agent ? ShieldMark.Light : role == HeroRole.Torch ? TorchMark.Light : role == HeroRole.Wolverine ? WolverineMark.Light : role == HeroRole.Beetle ? BeetleMark.Light : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
+    internal static Color Tint(HeroRole role) => role == HeroRole.Carnage ? CarnageMark.Light : role == HeroRole.Rhino ? RhinoMark.Light : role == HeroRole.Goblin ? GoblinMark.Light : role == HeroRole.Electro ? ElectroMark.Light : role == HeroRole.Octopus ? OctopusMark.Light : role == HeroRole.Boomerang ? BoomerangMark.Light : role == HeroRole.Shocker ? ShockerMark.Light : role.Hired ? MercMark.Light : role.Ganged ? GangMark.Light(role) : role == HeroRole.Officer ? CopMark.Light : role == HeroRole.Agent ? ShieldMark.Light : role == HeroRole.Torch ? TorchMark.Light : role == HeroRole.Wolverine ? WolverineMark.Light : role == HeroRole.Beetle ? BeetleMark.Light : role.Symbiote ? Color.Color8(0xB0, 0x8C, 0xE8) : role == HeroRole.Sable ? Color.Color8(0xD8, 0xDC, 0xE4) : role.Kit is { } kit ? kit.Tint : Color.Color8(0x7C, 0xC4, 0xF0);
 
-    internal Texture2D? Badge(HeroRole role)
+    private Texture2D? _classicBadge;
+    private static bool Classic(Ally ally) => ally.Role == HeroRole.Electro && ally.Suit == HeroCostume.Electro[1];
+
+    internal Texture2D? Badge(HeroRole role, bool classic = false)
     {
+        if (classic) return _classicBadge ??= GaugeOf(role, 0, false, ClassicData.Figure)?.Picture("HG_hero_spiderman_icon")?.GetImage() is { } mask ? Ringed(mask, Tint(role)) : null;
         if (_badges.TryGetValue(role, out var badge)) return badge;
         if (!role.Guest && !role.Roams) return _badges[role] = Panel("race_meter")?.Picture(role.Symbiote ? "rm_venom_player_icon" : "rm_spidey_player_icon");
         if (role.Guest && GuestFigure.Art(role.Figure, "race")?.GetImage() is { } shot) return _badges[role] = Ringed(shot, Tint(role), true);
@@ -56,9 +60,9 @@ public partial class CombatHud
         return ImageTexture.CreateFromImage(made);
     }
 
-    internal void Head(CanvasItem canvas, Transform2D page, HeroRole role, Vector2 at, float size)
+    internal void Head(CanvasItem canvas, Transform2D page, HeroRole role, Vector2 at, float size, bool classic = false)
     {
-        if (Badge(role) is not { } badge) return;
+        if (Badge(role, classic) is not { } badge) return;
         float wide = BadgeWide * size;
         canvas.DrawSetTransformMatrix(page);
         canvas.DrawTextureRect(badge, new Rect2(at - Vector2.One * (wide * 0.5f), Vector2.One * wide), false);
@@ -82,8 +86,8 @@ public partial class CombatHud
             return !name.EndsWith("_icon") && !name.Contains("_player_") && !name.Contains("_comp_") ||
                 name == $"rm_{runner}_player_icon" && !badged || name == $"rm_{runner}_player_back" || name == $"rm_{rival}_comp_icon" || name == $"rm_{rival}_comp_back";
         }, moved: name => name.EndsWith("_player_icon") ? new Vector2(Track * own, 0f) : name.EndsWith("_comp_icon") ? new Vector2(Track * boss, 0f) : Vector2.Zero);
-        if (badged) Head(canvas, page, self, new Vector2(350f + Track * own, 93f), 1f);
-        for (int i = 0; settled && i < mates.Length; ++i) Head(canvas, page, mates[i].Role, new Vector2(350f + Track * mates[i].At, 93f + HudPanel.RaceRow * (i + 1)), 1f);
+        if (badged) Head(canvas, page, self, new Vector2(350f + Track * own, 93f), 1f, _hero is Electro { Classic: true });
+        for (int i = 0; settled && i < mates.Length; ++i) Head(canvas, page, mates[i].Role, new Vector2(350f + Track * mates[i].At, 93f + HudPanel.RaceRow * (i + 1)), 1f, _city.Others.Any(o => o.Role == mates[i].Role && Classic(o)));
         return true;
     }
 }

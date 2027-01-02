@@ -7,7 +7,7 @@ namespace SpiderBrowser.Player;
 
 internal static class HeroFigure
 {
-    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : role == HeroRole.Rhino ? (RhinoData.Name, RhinoData.Idle) : role == HeroRole.Goblin ? (GoblinData.Name, GoblinData.Idle) : role == HeroRole.Wolverine ? (WolverineData.Name, WolverineData.Idle) : role == HeroRole.Electro ? (ElectroData.Name, ElectroData.Idle) : role == HeroRole.Boomerang ? (BoomerangData.Name, BoomerangData.Idle) : role == HeroRole.Shocker ? (ShockerData.Name, ShockerData.Idle) : role == HeroRole.Torch ? (TorchData.Name, TorchData.Stands) : role == HeroRole.Agent ? (ShieldData.Name, ShieldData.Idle) : role == HeroRole.Officer ? (OfficerData.Name, OfficerData.Idle) : role.Hired ? (MercData.Model, MercData.Idle) : role.Ganged ? GangData.Stands(role) : role == HeroRole.Beetle ? (BeetleData.Name, "btl_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
+    private static (string Model, string Clip) Of(HeroRole role) => role == HeroRole.Sable ? ("sable", "ss_idl") : role == HeroRole.Carnage ? (CarnageData.Name, CarnageData.Idle) : role == HeroRole.Rhino ? (RhinoData.Name, RhinoData.Idle) : role == HeroRole.Goblin ? (GoblinData.Name, GoblinData.Idle) : role == HeroRole.Wolverine ? (WolverineData.Name, WolverineData.Idle) : role == HeroRole.Electro || role == HeroRole.Octopus ? (ElectroData.Name, ElectroData.Idle) : role == HeroRole.Boomerang ? (BoomerangData.Name, BoomerangData.Idle) : role == HeroRole.Shocker ? (ShockerData.Name, ShockerData.Idle) : role == HeroRole.Torch ? (TorchData.Name, TorchData.Stands) : role == HeroRole.Agent ? (ShieldData.Name, ShieldData.Idle) : role == HeroRole.Officer ? (OfficerData.Name, OfficerData.Idle) : role.Hired ? (MercData.Model, MercData.Idle) : role.Ganged ? GangData.Stands(role) : role == HeroRole.Beetle ? (BeetleData.Name, "btl_idl") : (role.Pack, role.Pack == "VENOM" ? "venidl" : "usmidl");
 
     internal static Node3D Stand(GameAssets assets, HeroRole role, HeroCostume suit)
     {
@@ -28,6 +28,7 @@ internal static class HeroFigure
                 GangData.Arm(assets, pack, role, rig);
             }
             else if (role.Guest) suit.Dress(assets, rig);
+            else if (suit.Figure.Length > 0) GuestFigure.Dress(assets, rig, suit.Figure, suit.Pack);
             else if (!role.Roams && suit != HeroCostume.Default(role.Symbiote)) suit.Dress(assets, rig);
         }
         catch
@@ -35,7 +36,7 @@ internal static class HeroFigure
             figure.Free();
             throw;
         }
-        var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
+        var clip = role.Kit is { } kit ? GD.Load<AnimationLibrary>(kit.Moves).GetAnimation(kit.Clip("idle")) : suit.Figure.Length > 0 && role == HeroRole.Octopus ? OctopusData.Clip("idle") : suit.Figure.Length > 0 && role == HeroRole.Electro ? ClassicData.Clip("idle") : assets.Borrow(model, GameAssets.Hash(idle))?.Clip;
         if (clip == null) return figure;
         clip.LoopMode = Animation.LoopModeEnum.Linear;
         if (role == HeroRole.Carnage) CarnageWisps.Grow(rig, assets, model, bone => Carnage.Stance(clip, rig, bone, 0f));

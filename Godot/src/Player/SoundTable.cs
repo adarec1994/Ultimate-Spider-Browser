@@ -137,6 +137,22 @@ internal sealed class SoundTable(GameAssets assets, string[] banks)
             if (cast(group.Name, group.Choices) is var choices && choices != group.Choices) _groups[key] = group.With(choices);
     }
 
+    private readonly Dictionary<uint, Group?> _kept = [];
+
+    internal void Lends(IReadOnlyDictionary<string, Choice[]>? own)
+    {
+        foreach (var (key, group) in _kept)
+            if (group != null) _groups[key] = group;
+            else _groups.Remove(key);
+        _kept.Clear();
+        foreach (var (name, choices) in own ?? new Dictionary<string, Choice[]>())
+        {
+            uint key = GameAssets.Hash(name);
+            _kept[key] = _groups.GetValueOrDefault(key);
+            _groups[key] = new Group(name, 1, choices);
+        }
+    }
+
     internal void Add(string name, params string[] samples) =>
         _groups[GameAssets.Hash(name)] = new Group(name, 1, Array.ConvertAll(samples, s => new Choice(GameAssets.Hash(s), 1f, 0.05f)));
 

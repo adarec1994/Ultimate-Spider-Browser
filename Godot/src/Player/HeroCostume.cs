@@ -46,6 +46,14 @@ internal sealed record HeroCostume(int Label, string Pack, string Icon)
         new(0, "SPIDER_GIRL_2099", "") { Figure = "res://characters/spider_girl/spider_girl_2099.res", Title = "SPIDER-GIRL 2099" }
     ];
 
+    internal static readonly HeroCostume[] Electro =
+    [
+        new(0, "ELECTRO_SUIT", "U_I_BIG_ELEC_SUIT") { Title = "ELECTRO", Stands = new("ELECTRO_SUIT_PACK", "ELECTRO_SUIT", "elcst_idl") },
+        new(0, "ELECTRO_CLASSIC", "") { Figure = ClassicData.Figure, Title = "CLASSIC" }
+    ];
+
+    internal static readonly HeroCostume[] Octopus = [new(0, "DOCTOR_OCTOPUS", "") { Figure = OctopusData.Figure, Title = "DOCTOR OCTOPUS" }];
+
     internal static readonly HeroCostume[] Officer =
     [
         new(0, "GMU_COP_THIN", "U_I_BIG_COP") { Title = "THIN", Stands = new("CITY_THIN_COP", "GMU_COP_THIN", "gmu_ctidl") },

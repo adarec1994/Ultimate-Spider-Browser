@@ -21,8 +21,9 @@ public partial class CityWorld
     public string HeroName => Role.Name;
     public string HeroTitle(string name) => HeroRole.Named(name)?.Title ?? "";
     public Texture2D? HeroPortrait(string name) => HeroRole.Named(name) is not { } role ? null
-        : role.Guest ? GuestFigure.Portrait(role.Figure) : Picture(role.Icon);
+        : role.Guest ? GuestFigure.Portrait(role.Figure) : role == HeroRole.Octopus ? GuestFigure.Portrait(OctopusData.Figure) : Picture(role.Icon);
     public bool ChooseHero(string name) => HeroRole.Named(name) is { } role && ChooseHero(role);
+    public bool ChooseHero(string name, int suit) => HeroRole.Named(name) is { } role && suit >= 0 && suit < role.Suits.Length && ChooseHero(role, role.Suits[suit]);
     internal bool Unlocked => Story == null || Story.Finished || AllCharacters && OS.HasFeature("editor");
     internal bool CanSwitchHero => _playing && _hero is { Down: false } && Tokens?.Racing != true && !(Visiting && Hud?.Darkens == true) && (Story == null || Story.CanSwitch);
     private bool _playing;
@@ -60,7 +61,7 @@ public partial class CityWorld
     {
         if (Engine.IsEditorHint() || _runtime == null || !BuildCollision || !PlayAsSpiderMan) return null;
         var role = StartingRole();
-        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent || role == HeroRole.Officer || role.Hired || role.Ganged || role == HeroRole.Torch ? HeroRole.Spider.Pack : role.Pack);
+        return role == HeroRole.Sable || role.Massive ? null : _runtime.PrepareHero(role == HeroRole.Carnage || role == HeroRole.Wolverine || role == HeroRole.Beetle || role == HeroRole.Electro || role == HeroRole.Boomerang || role == HeroRole.Shocker || role == HeroRole.Agent || role == HeroRole.Officer || role.Hired || role.Ganged || role == HeroRole.Torch || role == HeroRole.Octopus ? HeroRole.Spider.Pack : role.Pack);
     }
 
     private void BuildPlayer()

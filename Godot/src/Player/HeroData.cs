@@ -22,6 +22,7 @@ internal static class HeroData
         if (role == HeroRole.Wolverine) return WolverineData.Create(assets);
         if (role == HeroRole.Beetle) return BeetleData.Create(assets);
         if (role == HeroRole.Electro) return ElectroData.Create(assets);
+        if (role == HeroRole.Octopus) return OctopusData.Create(assets);
         if (role == HeroRole.Boomerang) return BoomerangData.Create(assets);
         if (role == HeroRole.Shocker) return ShockerData.Create(assets);
         if (role == HeroRole.Torch) return TorchData.Create(assets);

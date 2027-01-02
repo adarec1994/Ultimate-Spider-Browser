@@ -88,6 +88,12 @@ internal static class ElectroData
                 moves.AddAnimation(made, ClipWork.Cut(library.GetAnimation(piece.Clip), piece.From, piece.To, piece.Round, piece.Speed));
                 State(piece.State, made, GameAssets.Hash(piece.Kind), piece.Blend, 0u);
             }
+            ClassicData.Teach((state, clip) =>
+            {
+                string made = Prefix + state;
+                moves.AddAnimation(made, clip);
+                State(state, made, GameAssets.Hash(Works), Soft, 0u);
+            });
             Learn(assets, school, rig, (state, clip, kind) =>
             {
                 string made = Prefix + state;
@@ -118,7 +124,7 @@ internal static class ElectroData
         }
     }
 
-    private static void Learn(GameAssets assets, GameEntry school, Skeleton3D rig, Action<string, Animation, uint> keep)
+    internal static void Learn(GameAssets assets, GameEntry school, Skeleton3D rig, Action<string, Animation, uint> keep)
     {
         GameEntry Resource(uint type) => school.Children.First(e => e.Type == type && e.Hash == GameAssets.Hash(Teacher));
         if (assets.School(Resource(21)) is not (var theirs, var frame)) throw new InvalidDataException("Nobody teaches Electro to fall.");
@@ -132,7 +138,7 @@ internal static class ElectroData
         finally { frame.Free(); }
     }
 
-    private static Tuning Learned(byte[] table, IReadOnlyDictionary<uint, string> names)
+    internal static Tuning Learned(byte[] table, IReadOnlyDictionary<uint, string> names)
     {
         var tuning = HeroData.ReadTuning(table, names);
         foreach (string never in new[] { "crawl", "wallrun", "wall_run", "web_tie", "web_yank", "super_jump", "swing", "dodge", "dodge_web" }) tuning["loco_allow_" + never] = 0f;
@@ -143,7 +149,7 @@ internal static class ElectroData
 
     private static (Mesh Mesh, Skin? Skin, Material? Paint) Look(MeshInstance3D part) => (part.Mesh, part.Skin, part.MaterialOverride);
 
-    private static SoundTable Heard(GameAssets assets, byte[] entity, byte[] teacher)
+    internal static SoundTable Heard(GameAssets assets, byte[] entity, byte[] teacher)
     {
         var sounds = new SoundTable(assets, ["STREAMS_SFX", "STREAMS_VOICE_EN", "STREAMS_MISC_EN"]);
         sounds.Read(entity);

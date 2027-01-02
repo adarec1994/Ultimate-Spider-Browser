@@ -24,11 +24,11 @@ public partial class Electro : SpiderMan
     internal override bool KeepsHealth => true;
     internal override bool Feared => true;
     private protected override bool Clings => false;
-    private protected override bool Floats => !Down && !Health.Gone;
+    private protected override bool Floats => !Down && !Health.Gone && (!Classic || _fast || _hovers2);
     private protected override float Framed => _fast ? 1.2f : 0.95f;
     private protected override float Ties => 0.1f;
-    protected override bool Evades => _act is Act.Vanishes or Act.Appears || _act == Act.Dodges && _since < Untouched;
-    protected override bool Unmoved => _act is not (Act.None or Act.Bolts or Act.Dodges);
+    protected override bool Evades => Classic ? _deed == Deed.Dash && _part != "dash_out" || _deed == Deed.Dodge && _partTime < Untouched : _act is Act.Vanishes or Act.Appears || _act == Act.Dodges && _since < Untouched;
+    protected override bool Unmoved => Classic ? _deed is not (Deed.None or Deed.Stream or Deed.Dodge or Deed.Lands or Deed.Combo) : _act is not (Act.None or Act.Bolts or Act.Dodges);
     private protected override string? Otherwise(string category) => ElectroData.Reeling;
     protected private override Gait? Manner => _fast ? Gait.Swing : IsOnFloor() ? null : Gait.Jump;
 
@@ -63,6 +63,8 @@ public partial class Electro : SpiderMan
     private void Forgets()
     {
         Leaves();
+        if (Classic) Ends();
+        (_hovers2, _leapt) = (false, false);
         (_fast, _pace, _roll, _tilt) = (false, 0f, 0f, 0f);
     }
 
@@ -75,19 +77,25 @@ public partial class Electro : SpiderMan
         ResetPhysicsInterpolation();
     }
 
-    protected override string FallPose() => _bare ? ElectroData.BareHovers : ElectroData.Hovers;
+    protected override string FallPose() => Classic ? Named("fall") : _bare ? ElectroData.BareHovers : ElectroData.Hovers;
     protected override void PressGrab() { }
     protected override void TryWall(Vector3 direction) { }
     protected override void HardLanding(float drop) { }
 
     protected override void Land(float impact, Vector2 move)
     {
-        if (impact < -4f) LandSound();
+        if (Classic) ClassicLand(impact);
+        else if (impact < -4f) LandSound();
     }
 
     protected override void Jump(Vector3 direction)
     {
         JumpBuffer = 0f;
+        if (Classic)
+        {
+            ClassicJump(direction);
+            return;
+        }
         if (!direction.IsZeroApprox() && !_fast && Dodge(direction)) return;
         if (!IsOnFloor() || Busy) return;
         Velocity = Velocity.Slide(Up) + Up * 6f;
@@ -98,7 +106,8 @@ public partial class Electro : SpiderMan
     {
         bool both = Controls.Zip;
         Controls.Zip = Controls.ThrowWeb = Controls.Pending = false;
-        Powers(both, dt);
+        if (Classic) ClassicPowers(both, dt);
+        else Powers(both, dt);
     }
 
     private float? Over(float reach)
@@ -118,13 +127,13 @@ public partial class Electro : SpiderMan
 
     protected override void GroundAirStep(Vector3 direction, float speed, float dt)
     {
-        if (Leads(dt)) return;
+        if (Classic ? ClassicWalks(direction, speed, dt) : Leads(dt)) return;
         bool wants = Controls.Swing != 0 && !Busy;
         float lift = (Rises ? 1f : 0f) - (Sinks ? 1f : 0f);
         if (wants && !_fast)
         {
             _pace = MathF.Max(Setoff, Velocity.Length());
-            Sounds?.Play("BURST", 1f, 2);
+            if (!Classic) Sounds?.Play("BURST", 1f, 2);
             Pads.Shake(0.3f, 0.2f, 0.15f);
         }
         else if (!wants && _fast && Velocity.Length() > Glides + 6f) Sounds?.Play("BRAKE", 0.8f, 2);
@@ -195,6 +204,11 @@ public partial class Electro : SpiderMan
             base.Animate(dt, move, walk);
             return;
         }
+        if (Classic)
+        {
+            ClassicAnimate(dt);
+            return;
+        }
         string state = Cruises(dt);
         float tilt = _tilt;
         if (Pose() is { } posed) (state, tilt, _tilt) = (posed, Inclined, Inclined);
@@ -206,7 +220,7 @@ public partial class Electro : SpiderMan
 
     private void Hums()
     {
-        if (Afar != null || Down || Sounds == null || IsOnFloor() && Velocity.Length() < 1f || _act is Act.Jolts or Act.Drains) return;
+        if (Classic || Afar != null || Down || Sounds == null || IsOnFloor() && Velocity.Length() < 1f || _act is Act.Jolts or Act.Drains) return;
         float share = Math.Clamp((Velocity.Length() - 2f) / 18f, 0f, 1f);
         if (share > 0.4f) Sounds.Hold(_bare ? "electro_disk_bare" : "electro_disk", 0.45f * Mathf.Lerp(0.3f, 1f, share), Mathf.Lerp(0.9f, 1.08f, share));
         else Sounds.Hold("electro_hover", 0.3f, Mathf.Lerp(1f, 1.15f, share));
@@ -236,9 +250,15 @@ public partial class Electro : SpiderMan
         base._PhysicsProcess(delta);
         Glimmers();
         if (Frozen || RaceLocked) return;
-        Works(dt);
+        if (Classic) ClassicWorks(dt);
+        else Works(dt);
         Hums();
         Mends(dt);
+        if (Classic)
+        {
+            ClassicSays(dt);
+            return;
+        }
         if (s_shown || _clock < 1.5f || City is not { Hud: { } hud } city || city.ActiveHero != this) return;
         s_shown = true;
         hud.Say(Moveset, 10f, own: true);
